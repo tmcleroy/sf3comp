@@ -199,6 +199,29 @@ inline void FinishSideArt(const std::string &folder, const SideArtPlan &plan, do
     }
 }
 
+// Export pictures (the Game page's Pictures page): each picture made for the plan copied to `out` as "<game> <name>.png",
+// a name that is a file name everywhere ("Fighter: Chun-Li" as "Fighter Chun-Li"); the number copied, or -1 with none
+inline int ExportSideArt(const std::string &folder, const SideArtPlan &plan, const std::string &out, const std::string &game) {
+    std::error_code e;
+    const std::filesystem::path to = SideArtPath(out);
+    std::filesystem::create_directories(to, e);
+    int copied = 0;
+    for (const SideArtMoment &m : plan.moments) {
+        std::string name;
+        for (const char c : game + " " + m.name) {
+            const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ' ';
+            if (ok && !(c == ' ' && (name.empty() || name.back() == ' '))) {
+                name += c;
+            }
+        }
+        e.clear();
+        std::filesystem::copy_file(SideArtPath(folder) / m.file, to / std::filesystem::u8path(name + ".png"),
+                                   std::filesystem::copy_options::overwrite_existing, e);
+        copied += e ? 0 : 1;
+    }
+    return copied ? copied : -1;
+}
+
 class SideArt {
 public:
     // How they are shown (the features: main.cpp): `split` one picture cut in two, its left half on the left and its

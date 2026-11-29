@@ -338,6 +338,18 @@ void RegisterPortFeatures() {
                                   "Opens exports/scenes beside your saves, where Save scene and Record clip write, in your file "
                                   "manager.",
                                   nullptr});
+    // (the Pictures page: Side art's pictures as files, Port::ExportPictures; where the game has side art and the
+    // system can run this program again)
+#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
+    TheGame().pages.push_back({"Pictures", "Game", "The game's own pictures as PNG files, and the folder they go to."});
+    TheGame().commands.push_back({"pictures_export", "Pictures", "Export pictures",
+                                  "Writes the game's own pictures (its title, the art of its opening, each fighter's portrait from "
+                                  "character select: Side art's) as PNG files, exactly as the board shows them, to exports/pictures "
+                                  "beside your saves. Made from your ROM set the first time, unseen, in a few seconds.",
+                                  nullptr});
+    TheGame().commands.push_back({"pictures_show_folder", "Pictures", "Show pictures folder",
+                                  "Opens exports/pictures beside your saves, where Export pictures writes, in your file manager.", nullptr});
+#endif
     // (SVG beside the PNGs: cps2recomp's issue #368, image_files.h's WriteSvg)
     TheGame().features.push_back({"export_svg", "Game", "SVG pictures too",
                                   "Screenshots (F12) and Save scene also write SVG pictures beside their PNGs: each pixel a square, so they "
@@ -989,6 +1001,17 @@ void Port::RunCommand(size_t index) {
     }
     if (index < commands.size() && !strcmp(commands[index].name, "scene_show_folder")) {
         const std::string folder = PlayerFolder() + "exports/scenes";
+        std::error_code error;
+        std::filesystem::create_directories(std::filesystem::path(std::u8string(folder.begin(), folder.end())), error);
+        OpenFolder(folder);
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "pictures_export")) {
+        ExportPictures();
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "pictures_show_folder")) {
+        const std::string folder = PlayerFolder() + "exports/pictures";
         std::error_code error;
         std::filesystem::create_directories(std::filesystem::path(std::u8string(folder.begin(), folder.end())), error);
         OpenFolder(folder);

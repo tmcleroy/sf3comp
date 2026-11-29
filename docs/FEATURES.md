@@ -15,6 +15,7 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Display | Scaling, picture shape (4:3 or square pixels), bezels, side art (the game's own pictures beside the picture: below), RetroArch shaders (and your own presets, from one shaders folder every game shares, chosen by name), zoom on a fighter or both, vsync, window size |
 | Sound | Custom soundtrack (your own files, by song or as a playlist) |
 | Screenshots | F12, as PNG; SVG pictures too |
+| Pictures | Export pictures (the game's own pictures, Side art's, as PNG files), show the pictures folder |
 | Scene export | Save scene (Shift+F12), record clip (Ctrl+F12) and its length, show the scenes folder |
 | Video | Record video (Alt+F12), video size, save replay (Alt+Shift+F12) and its length, show the videos folder |
 | Online | Ping and input delay shown, names hidden |
@@ -78,6 +79,11 @@ made again when `game.cfg`'s moments change.
 | Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right) |
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
 | Side art picture | As the game has them (the title on the left, the next on the right); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
+
+**Export pictures** (Game > Pictures) writes the same pictures as PNG files, exactly as the board shows them, to
+`exports/pictures` beside the saves, as "<game> <name>.png" ("Street Fighter III 3rd Strike Fighter Chun-Li.png"),
+making them first, in the same unseen run, where they are not made yet; **Show pictures folder** opens that folder.
+For tests, `--keys TICK:cpictures_export` chooses it.
 
 Your own `left.png`, `right.png` or `split.png` in `side-art/` is shown in place of what was made. Side art is
 painted over the bezel, where there is one, and with it on the window opens 16:9. Not on Android, where the game

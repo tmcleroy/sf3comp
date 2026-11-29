@@ -165,9 +165,12 @@ struct Port {
     // The Display page's Side art (side_art.h): its pictures, the run of this program making them, and the folder
     SideArt sideArt;
     SDL_Process *sideArtMaking = nullptr;
-    bool sideArtTried = false;
+    bool sideArtTried = false, picturesWanted = false;
     std::string SideArtFolder() const; // (side-art/ beside the saves)
     void SideArtFrame(); // (a picture's time, with Side art on: made if need be, loaded, chosen; frontend_sdl.cpp)
+    bool MakeSideArt();  // (this program run again to make them: false if it could not be started)
+    void SideArtPoll();  // (every picture's time: whether that run has ended, for Side art and Export pictures)
+    void ExportPictures(); // (the Pictures page's Export pictures: made first if need be)
     uint64_t movieNext = 0; // (the frame the movie played last was before)
     uint16_t lastRecorded[cps3recomp::Machine::kMaxPlayers] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
     FILE *hashFile = nullptr;
