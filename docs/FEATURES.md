@@ -81,8 +81,9 @@ made again when `game.cfg`'s moments change.
 
 Your own `left.png`, `right.png` or `split.png` in `side-art/` is shown in place of what was made. Side art is
 painted over the bezel, where there is one, and with it on the window opens 16:9. Not on Android, where the game
-cannot run itself again. Each game's moments: 3rd Strike (and its later set, and 4rd Strike) the title, Gill, Akuma,
-Dudley, Sean and the handshake from the opening, and all 19 fighters' portraits; New Generation the title, Alex and
+cannot run itself again. Each game's moments: 3rd Strike (and its later set) the title, Gill, Akuma, Dudley,
+Sean and the handshake from the opening, and all 19 fighters' portraits; 4rd Strike the same pictures and 20 of its
+21 (Gill's among them; not the one it names SUV); New Generation the title, Alex and
 10 portraits (Yang shares Yun's place at character select: none of his own); 2nd Impact the title, Hugo and 13
 portraits.
 
