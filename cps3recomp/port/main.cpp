@@ -208,6 +208,46 @@ void RegisterPortFeatures() {
                                   "first .png or .bmp in the bezels folder beside the game's settings, as large as covers the "
                                   "screen, its middle in the middle (a 16:9 picture with a 4:3 hole suits a 16:9 screen).",
                                   0, std::vector<const char *>(std::begin(kBezelChoices), std::end(kBezelChoices))});
+    // (side_art*: side_art.h, the game's own pictures beside the picture, made from the player's ROM set by this program
+    // run again; not on Android, where it cannot be)
+#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
+    {
+        static const std::vector<std::string> names = SideArtNames(ReadSideArtPlan(GAME_SIDE_ART_LINES));
+        static std::vector<const char *> pictures = {"As the game has them"};
+        static const bool fighters = TheGame().fighterName && std::string(GAME_SIDE_ART_LINES).find(kSideArtFighter) != std::string::npos;
+        if (pictures.size() == 1) {
+            if (fighters) {
+                pictures.push_back("Follow the fighters");
+            }
+            for (const std::string &name : names) {
+                pictures.push_back(name.c_str());
+            }
+        }
+        TheGame().features.push_back({"side_art", "Display", "Side art",
+                                      "The game's own pictures beside the picture, in the room a 4:3 picture leaves in a wide window "
+                                      "(with widescreen on, only what is left beside its wider picture): its title, the art of its "
+                                      "opening and its fighters' portraits. On: one each side. Split: one picture across both sides, its "
+                                      "left half on the left and its right half on the right. Made from your ROM set the first time (a "
+                                      "few seconds, unseen) and kept in the game's saves folder (side-art/); your own left.png, "
+                                      "right.png or split.png there is shown instead. Over the bezel, where there is one; with it on "
+                                      "the window opens 16:9.",
+                                      0, {"Off", "On", "Split"}});
+        TheGame().features.push_back({"side_art_size", "Display", "Side art size",
+                                      "Fit: each picture whole, as large as fits, over a blurred copy of itself. Fill: made as large as "
+                                      "fills the side, cut where it is larger.",
+                                      0, {"Fit", "Fill"}});
+        if (pictures.size() > 2) {
+            TheGame().features.push_back({"side_art_picture", "Display", "Side art picture",
+                                          fighters ? "Which pictures: as the game has them (the first on the left, the second on the right; "
+                                                     "Split: the first); Follow the fighters: in a match, each player's fighter's portrait "
+                                                     "on their side (from character select), the game's own between matches; or one of them "
+                                                     "for both sides."
+                                                   : "Which pictures: as the game has them (the first on the left, the second on the right; "
+                                                     "Split: the first), or one of them for both sides.",
+                                          0, pictures});
+        }
+    }
+#endif
     // (display_shader: Port::ShaderPreset, shading.h; the presets are in shaders/ beside the program, kShaderPresets.
     // librashader is in each release, tools/librashader.sh; on Android the presets are unpacked by GameActivity.java)
     TheGame().features.push_back({"display_shader", "Display", "Shader",
@@ -643,6 +683,12 @@ std::string Port::ShaderPreset(std::string *why) const {
 }
 
 // Your own bezel's folder (bezel.h): "bezels" beside settings.ini
+// Side art's pictures (side_art.h): side-art/ in the folder the saves are in (beside the program's own folder when
+// there is none: a run of the program by itself)
+std::string Port::SideArtFolder() const {
+    return PlayerFolder() + "side-art";
+}
+
 std::string Port::BezelFolder() const {
     return PathText(TextPath(opt.settingsPath).parent_path() / "bezels");
 }
@@ -3576,6 +3622,19 @@ void Port::RunFrame() {
         WritePng(onlineShot.c_str(), shown.data(), static_cast<uint32_t>(ShownWidth()), Video::kHeight);
         onlineShot.clear();
     }
+    // (--make-side-art: each of this run's moments at its frame, the picture cut to its part: side_art.h)
+    if (const auto [first, last] = sideArtAt.equal_range(frame); first != last) {
+        std::vector<uint32_t> shown;
+        Shown(shown);
+        for (auto it = first; it != last; ++it) {
+            const SideArtMoment &m = sideArtPlan.moments[it->second];
+            if (SaveSideArt(opt.sideArtOut, m, shown, ShownWidth(), Video::kHeight)) {
+                sideArtSaved++;
+            } else {
+                fprintf(stderr, "side art: %s not written\n", m.file.c_str());
+            }
+        }
+    }
     if (opt.shotEvery && frame % opt.shotEvery == 0) {
         char shot[512];
         snprintf(shot, sizeof(shot), "%s%06llu.png", opt.shotPrefix.c_str(), static_cast<unsigned long long>(frame));
@@ -3586,6 +3645,11 @@ void Port::RunFrame() {
 }
 
 void Port::Finish() {
+    if (sideArtMaking) { // (Side art's pictures being made: the run ended with this one, to be made again next time)
+        SDL_KillProcess(sideArtMaking, true);
+        SDL_DestroyProcess(sideArtMaking);
+        sideArtMaking = nullptr;
+    }
     ReplayEnd();
     if (net && !connecting) {
         net->Leave();
@@ -3731,7 +3795,9 @@ void Usage() {
             "  --audio-dump FILE      write the sound to a WAV file\n"
             "  --record-video F.mp4   record the whole run as a video (the Video page's size), headless or not; with\n"
             "                         --movie, a movie's play as a video\n"
-            "  --dump-program FILE    write the deciphered 68000 program and stop\n",
+            "  --dump-program FILE    write the deciphered 68000 program and stop\n"
+            "  --make-side-art DIR    (Side art) the run through game.cfg's side art moments, headless: their pictures\n"
+            "                         written to DIR, and side-art.txt; --side-art-run N: only that run's (side_art.h)\n",
             GAME_NAME, GAME_ROM_SET);
 }
 
@@ -3739,10 +3805,17 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto next = [&]() -> const char * { return i + 1 < argc ? argv[++i] : ""; };
+        if (a == "--rom" || a == "--rom2" || a == "--guest") {
+            o.romArgs.insert(o.romArgs.end(), {a, i + 1 < argc ? argv[i + 1] : ""}); // (for Side art's run: side_art.h)
+        }
         if (a == "--rom") {
             o.romPath = next();
         } else if (a == "--rom2") {
             o.extraRomPath = next();
+        } else if (a == "--make-side-art") {
+            o.sideArtOut = next();
+        } else if (a == "--side-art-run") {
+            o.sideArtRun = atoi(next());
         } else if (a == "--guest") {
             const std::string guest = next();
             if (const size_t equals = guest.find('='); equals != std::string::npos) {
@@ -3995,6 +4068,122 @@ bool StartLauncher() {
 }
 #endif
 
+// --make-side-art FOLDER (side_art.h): the run is the moments': headless and silent, from the power on with the board
+// as a new one has it and no settings of the player's, widescreen off, the moments' features and controls (a movie
+// of them, written to the folder), up to the last moment's frame. Moments that need runs of their own: this program
+// run again for each (--side-art-run N), one after another, and side-art.txt written when they all have. Returns
+// the exit code where that is all (-1: the run goes on, as the options now say)
+int StartSideArt(port::Port &p) {
+    using namespace port;
+    p.opt.sideArtRun = std::max(p.opt.sideArtRun, -1);
+#ifdef GAME_SIDE_ART_LINES
+    p.sideArtPlan = ReadSideArtPlan(GAME_SIDE_ART_LINES);
+#endif
+    const SideArtPlan &plan = p.sideArtPlan;
+    if (plan.moments.empty()) {
+        fprintf(stderr, "side art: none for this game (game.cfg has no side_art_1)\n");
+        return 2;
+    }
+    const std::vector<std::string> runs = plan.Runs();
+    std::error_code e;
+    std::filesystem::create_directories(TextPath(p.opt.sideArtOut), e);
+    if (runs.size() > 1 && p.opt.sideArtRun < 0) {
+        for (size_t r = 0; r < runs.size(); r++) {
+            std::vector<std::string> args = {p.opt.self, "--make-side-art", p.opt.sideArtOut, "--side-art-run", std::to_string(r)};
+            args.insert(args.end(), p.opt.romArgs.begin(), p.opt.romArgs.end());
+            std::vector<const char *> list;
+            for (const std::string &arg : args) {
+                list.push_back(arg.c_str());
+            }
+            list.push_back(nullptr);
+            SDL_Process *run = SDL_CreateProcess(list.data(), false);
+            int code = 1;
+            if (!run || !SDL_WaitProcess(run, true, &code) || code != 0) {
+                fprintf(stderr, "side art: run %zu of %zu failed\n", r + 1, runs.size());
+                if (run) {
+                    SDL_DestroyProcess(run);
+                }
+                return 1;
+            }
+            SDL_DestroyProcess(run);
+        }
+        FinishSideArt(p.opt.sideArtOut, plan, 4.0 / 3.0 * Video::kHeight / Video::kWidth);
+        printf("side art: %zu pictures in %zu runs in %s\n", plan.moments.size(), runs.size(), p.opt.sideArtOut.c_str());
+        return 0;
+    }
+    const size_t run = p.opt.sideArtRun < 0 ? 0 : static_cast<size_t>(p.opt.sideArtRun);
+    if (run >= runs.size()) {
+        fprintf(stderr, "side art: there is no run %zu\n", run);
+        return 2;
+    }
+    const SideArtMoment *first = nullptr;
+    for (size_t i = 0; i < plan.moments.size(); i++) {
+        if (plan.moments[i].Run() == runs[run]) {
+            first = first ? first : &plan.moments[i];
+            p.sideArtAt.emplace(plan.moments[i].frame, i);
+            p.opt.frames = std::max(p.opt.frames, plan.moments[i].frame + 1);
+        }
+    }
+    p.opt.headless = p.opt.mute = true;
+    p.opt.settingsPath.clear();
+    p.opt.eepromPath.clear();
+    p.opt.features = "-widescreen" + (plan.features.empty() ? std::string() : "," + plan.features) +
+                     (first->features.empty() ? std::string() : "," + first->features);
+    // (the controls: FRAME:COUNT:BITS[:PLAYER], each held from FRAME for COUNT frames, as a movie's changes)
+    struct Hold {
+        uint64_t from, count;
+        unsigned bits;
+        int player;
+    };
+    std::vector<Hold> holds;
+    std::set<uint64_t> edges = {0};
+    std::stringstream presses(first->press);
+    for (std::string press; presses >> press;) {
+        unsigned long long from = 0, count = 1;
+        unsigned bits = 0;
+        int player = 1;
+        if (sscanf(press.c_str(), "%llu:%llu:%i:%d", &from, &count, &bits, &player) >= 3) {
+            holds.push_back({from, count, bits, std::clamp(player, 1, +Machine::kMaxPlayers) - 1});
+            edges.insert({from, from + count});
+        }
+    }
+    const std::string movie = PathText(TextPath(p.opt.sideArtOut) / ("press-" + std::to_string(run) + ".txt"));
+    if (FILE *f = fopen(movie.c_str(), "w")) {
+        for (const uint64_t at : edges) {
+            unsigned pads[Machine::kMaxPlayers] = {};
+            for (const Hold &h : holds) {
+                if (at >= h.from && at < h.from + h.count) {
+                    pads[h.player] |= h.bits;
+                }
+            }
+            fprintf(f, "%llu %x %x %x %x\n", static_cast<unsigned long long>(at), pads[0], pads[1], pads[2], pads[3]);
+        }
+        fclose(f);
+        p.opt.moviePlay = movie;
+    }
+    return -1;
+}
+
+// ... and its end: every picture of the run's written, or it failed (side-art.txt only for a whole set, so that the
+// game tries again); a run of several only its pictures, the first run's caller writing side-art.txt
+int EndSideArt(const port::Port &p) {
+    using namespace port;
+    std::error_code e;
+    std::filesystem::remove(TextPath(p.opt.moviePlay), e);
+    if (p.sideArtSaved != p.sideArtAt.size()) {
+        fprintf(stderr, "side art: %zu of %zu pictures made\n", p.sideArtSaved, p.sideArtAt.size());
+        return 1;
+    }
+    if (p.opt.sideArtRun >= 0) {
+        printf("side art: run %d, %zu pictures\n", p.opt.sideArtRun, p.sideArtSaved);
+        return 0;
+    }
+    // (a pixel's shape: the board's 384 x 224 shown 4:3)
+    FinishSideArt(p.opt.sideArtOut, p.sideArtPlan, 4.0 / 3.0 * Video::kHeight / Video::kWidth);
+    printf("side art: %zu pictures in %s\n", p.sideArtSaved, p.opt.sideArtOut.c_str());
+    return 0;
+}
+
 // A start that went wrong: said on the standard error, and, with a window wanted, in a message box too (a
 // windowed program started by a double click has nowhere else to say it)
 void SayFailed(const port::Options &opt, const std::string &error) {
@@ -4034,6 +4223,12 @@ int main(int argc, char **argv) {
     port::Port p;
     if (!ParseArgs(argc, argv, p.opt)) {
         return 2;
+    }
+    p.opt.self = argv[0];
+    if (!p.opt.sideArtOut.empty()) {
+        if (const int code = StartSideArt(p); code >= 0) {
+            return code;
+        }
     }
     std::string error;
     // (the native video interface kept: the picture is drawn from it, unless --board. In a window through SDL's GPU API
@@ -4271,6 +4466,10 @@ int main(int argc, char **argv) {
         if (p.tick != p.frame) { // (slowed, sped up or stopped: the screen's pictures, which were not the game's frames)
             fprintf(stderr, "in %llu ticks of the screen\n", static_cast<unsigned long long>(p.tick));
         }
+    }
+    if (!p.opt.sideArtOut.empty()) {
+        cps3recomp::EndNativeGpu();
+        return EndSideArt(p);
     }
     cps3recomp::EndNativeGpu();
     p.Finish();

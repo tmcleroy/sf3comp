@@ -9,6 +9,7 @@
 #include "netplay.h"
 #include "own_shader.h"
 #include "bezel.h"
+#include "side_art.h"
 #include "present.h"
 #include "replay.h"
 #include "rewind.h"
@@ -49,6 +50,10 @@ struct Options {
     std::string extraRomPath;  // --rom2: the extra set (game.cfg's extra_set), if the game has one (default: beside --rom)
     std::string eepromPath;    // the board's settings memory (created when missing)
     std::string moviePlay;     // input movie to replay
+    std::string sideArtOut;    // --make-side-art FOLDER: the run through game.cfg's side art moments, headless (side_art.h)
+    int sideArtRun = -1;       // --side-art-run N: only the moments of that run of theirs (side_art.h, SideArtPlan::Runs)
+    std::string self;          // this program, as it was started (Side art runs it again: side_art.h)
+    std::vector<std::string> romArgs; // the ROM sets' arguments as given (--rom, --rom2, --guest: Side art's run is given them)
     std::string movieRecord;   // input movie to write
     std::string replayPlay;    // --replay FILE: a match replay (replay.h) played from the first frame
     std::string shotPrefix;    // PNG prefix for --shot-every
@@ -153,6 +158,16 @@ struct Port {
     uint16_t pad[cps3recomp::Machine::kMaxPlayers] = {}; // what the players hold (cps3recomp::Button bits), set by the window
     bool service = false, test = false;
     Movie playMovie, recMovie;
+    // (--make-side-art: game.cfg's moments, the frames of this run's, and how many of their pictures were written)
+    SideArtPlan sideArtPlan;
+    std::multimap<uint64_t, size_t> sideArtAt;
+    size_t sideArtSaved = 0;
+    // The Display page's Side art (side_art.h): its pictures, the run of this program making them, and the folder
+    SideArt sideArt;
+    SDL_Process *sideArtMaking = nullptr;
+    bool sideArtTried = false;
+    std::string SideArtFolder() const; // (side-art/ beside the saves)
+    void SideArtFrame(); // (a picture's time, with Side art on: made if need be, loaded, chosen; frontend_sdl.cpp)
     uint64_t movieNext = 0; // (the frame the movie played last was before)
     uint16_t lastRecorded[cps3recomp::Machine::kMaxPlayers] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
     FILE *hashFile = nullptr;

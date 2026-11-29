@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Side art** (Display page): the game's own pictures beside a 4:3 picture in a wide window, off unless chosen. Made
+  from your ROM set the first time it is on (the game program run again unseen for a few seconds) and kept beside the
+  game's saves; nothing from the game is shipped. The title and the opening's art (Gill, Akuma, the handshake...), or
+  with **Follow the fighters** each player's fighter's portrait from character select on their side while they fight.
+  One each side or one split across both; whole over a blurred copy, or filling the side; your own left.png,
+  right.png or split.png shown instead. Over the bezel where there is one. Not on Android.
 - **Timed super arts with the gauge kept full**: Yun's and Yang's 3rd (Genei-jin, Sei'ei-enbu), Oro's 1st and 3rd,
   Makoto's, Q's and Twelve's 3rd now last their whole time with training's **Gauge refills** or the **Full gauge**
   cheat on. Refilling the bar the moment the art began had ended it at once; the gauge is left to run down now and

@@ -131,6 +131,9 @@ struct Game {
     bool (*fighting)() = nullptr;
     // ... and what a replay's row says of the match, asked as it begins ("Ken vs Chun-Li"). Not given: its time alone.
     std::string (*matchLabel)() = nullptr;
+    // ... and the fighter player `player` (0: player 1) is in the match now, by the name the side art's portraits have
+    // (port/side_art.h: "Fighter: Ryu"); nullptr: none (no match on). Not given: Side art never follows the fighters.
+    const char *(*fighterName)(int player) = nullptr;
     // Online (port/netplay.h, Netplay::Command): a mode started for both players, on both machines before the same frame,
     // with the same dice (`seed`): 0 Versus (the mode ended, the board started again), 2 the tag team battle (its page's
     // rows as the host has them, the players' own fighters as their events set them). False: not this game's. Not
