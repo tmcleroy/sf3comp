@@ -88,9 +88,9 @@ bool Movie::Save(const std::string &path) const {
 }
 
 namespace {
-    constexpr uint32_t kStateVersion = 6; // (2: the colours made again from colour RAM, not kept; 3: the custom soundtrack's place;
+    constexpr uint32_t kStateVersion = 7; // (2: the colours made again from colour RAM, not kept; 3: the custom soundtrack's place;
                                           // 4: the native mixer's voices; 5: the team battle's super arts and online flag;
-                                          // 6: the training's timed super arts)
+                                          // 6: the training's timed super arts; 7: the dummy's count down before recording)
 
     bool ReadFile(const std::string &path, std::vector<uint8_t> &data) {
         FILE *f = fopen(path.c_str(), "rb");
@@ -2418,7 +2418,8 @@ bool Port::LoadState(const std::string &path, std::string &error) {
     ar.Mark(0x43505332);
     uint32_t version = 0;
     ar.Pod(version);
-    const bool known = version == kStateVersion || version == 3; // (3: the native mixer put back from the chip)
+    const bool known = version == kStateVersion || version == 6 || version == 3; // (3: the native mixer put back from the chip;
+                                                                                   // 6: only the dummy's count down missing)
     ar.version = version;
     if (ar.Ok() && known) {
         machine->Serialize(ar);
