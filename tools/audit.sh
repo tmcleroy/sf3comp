@@ -25,8 +25,9 @@ check "nothing made from a game (generated code, block databases, listings, memo
 check "block lists hold addresses and lengths only, no code" "$(grep -E '(^|/)block_addresses\.txt$' "$LIST" | while read -r f; do grep -nvE '^(#.*|[0-9A-F]{8} [0-9]{1,3})$' "$f" | sed "s|^|$f:|"; done)"
 # (games/shared: sources several games build, each naming them in its game.cfg's shared_sources)
 check "every game has its game.cfg" "$(grep -E '^games/[^/]+/' "$LIST" | cut -d/ -f2 | sort -u | grep -vx shared | while read -r g; do [ -f "games/$g/game.cfg" ] || echo "games/$g"; done)"
-# (and the launcher's country flags, recomp-common's, from flag-icons: THIRD_PARTY_NOTICES.md)
-check "no pictures but the README's, no sound or video" "$(grep -iE '\.(png|jpe?g|gif|bmp|ppm|webp|mp4|mov|webm|wav|ogg|mp3|flac)$' "$LIST" | grep -vE '^docs/screenshots/[a-z0-9-]+\.(png|jpg)$' | grep -vx 'cps3recomp/recomp-common/launcher/flags\.png' || true)"
+# (and the launcher's country flags, recomp-common's, from flag-icons: THIRD_PARTY_NOTICES.md; the app's own icon,
+# drawn from scratch by assets/icon/icon.py, and its Android forms)
+check "no pictures but the README's and the icon's, no sound or video" "$(grep -iE '\.(png|jpe?g|gif|bmp|ppm|webp|mp4|mov|webm|wav|ogg|mp3|flac)$' "$LIST" | grep -vE '^docs/screenshots/[a-z0-9-]+\.(png|jpg)$' | grep -vx 'cps3recomp/recomp-common/launcher/flags\.png' | grep -vE '^assets/icon/png/icon-[0-9]+\.png$' | grep -vE '^android/app/src/main/res/mipmap-[a-z]+/ic_launcher(_round|_foreground)?\.png$' || true)"
 # (the published checksums of the libraries the builds download, and the commits they are pinned to, are not keys;
 # a ROM file's CRC in game.cfg is 8 digits, a fact about the file; nor is the commit a fetched file is pinned to)
 check "no key-like hex strings (32 digits or more)" "$(grep_files '(^|[^0-9a-fA-F.])[0-9a-fA-F]{32,}([^0-9a-fA-F]|$)' | grep -vE 'URL_HASH SHA256=[0-9a-f]{64}|SHA256=[0-9a-f]{64}|_COMMIT=[0-9a-f]{40}$|raw\.githubusercontent\.com/[^/]+/[^/]+/[0-9a-f]{40}/|^cps3recomp/recomp-common/COMMIT:|^\.github/workflows/' || true)"
@@ -57,7 +58,7 @@ check "nothing from the PS2 decompilation's tree" "$(grep -iE '(^|/)sf33rd/|(^|/
 check "files of another project's are only the ones the notices list" "$(grep_files -l -e '^(//|#) *license: *BSD' -e 'SPDX-License-Identifier: (GPL-3\.0-or-later|AGPL|BSD|MIT|Zlib)' \
     | grep -vE '^cps3recomp/recomp-common/launcher/src/(ui\.cpp|ui\.h|embedded\.h)$|^(THIRD_PARTY_NOTICES|CONTRIBUTING)\.md$' || true)"
 check "every source file has a license line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v '^cps3recomp/third_party/' | tr '\n' '\0' | xargs -0 grep -LE 'SPDX-License-Identifier:' 2>/dev/null || true)"
-check "every source file has a copyright line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v -e '^cps3recomp/third_party/' -e '^cps3recomp/recomp-common/launcher/src/\(ui\.cpp\|ui\.h\|embedded\.h\)$' | tr '\n' '\0' | xargs -0 grep -LE 'Copyright \(C\)|Copyright \(c\)|Copyright [0-9]' 2>/dev/null || true)"
+check "every source file has a copyright line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v -e '^cps3recomp/third_party/' -e '^cps3recomp/recomp-common/launcher/src/\(ui\.cpp\|ui\.h\|embedded\.h\)$' -e '^assets/icon/icon_png\.h$' | tr '\n' '\0' | xargs -0 grep -LE 'Copyright \(C\)|Copyright \(c\)|Copyright [0-9]' 2>/dev/null || true)"
 check "third_party/ holds only what the notices list" "$(grep '^cps3recomp/third_party/' "$LIST" | grep -v '/README\.md$' | while read -r f; do grep -qF "\`$f\`" THIRD_PARTY_NOTICES.md || echo "$f"; done)"
 check "the README and the notices are there" "$(for f in README.md LICENSE THIRD_PARTY_NOTICES.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md VERSION; do [ -f "$f" ] || echo "missing: $f"; done)"
 [ "$fail" = 0 ] || { echo "audit failed"; exit 1; }

@@ -5,6 +5,9 @@
 *.bin
 *.png
 !docs/**/*.png
+# (the app's icon, drawn by assets/icon/icon.py, and its Android forms)
+!assets/icon/png/*.png
+!android/app/src/main/res/mipmap-*/*.png
 *.wav
 .DS_Store
 __pycache__/

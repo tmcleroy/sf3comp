@@ -69,6 +69,7 @@ fi
 if [ -f tools/diorama/diorama.html ]; then
     cp tools/diorama/diorama.html "$APP/Contents/Resources/"
 fi
+cp assets/icon/icon.icns "$APP/Contents/Resources/" # (Info.plist's CFBundleIconFile)
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -79,6 +80,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key><string>$NAME</string>
     <key>CFBundleIdentifier</key><string>$APP_ID</string>
     <key>CFBundleExecutable</key><string>$LAUNCHER</string>
+    <key>CFBundleIconFile</key><string>icon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>CFBundleVersion</key><string>1</string>

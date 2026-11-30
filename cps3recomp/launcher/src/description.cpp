@@ -8,6 +8,7 @@
 // the table games.h that tools/gamecfg.py --collection writes from them all.
 
 #include "launcher.h"
+#include "../../../assets/icon/icon_png.h"
 
 #include "../../machine/romset.h"
 #include "../../port/bindings.h"
@@ -337,6 +338,8 @@ launcher::Description describe_game(const GameInfo& game) {
     // (the launcher shows only what is set before a game starts: port/main.cpp's LauncherFeatureList marks them;
     // everything else is the in-game menu's)
     d.launcher_features_only = true;
+    d.icon_png = kIconPng; // (assets/icon: the window's, and beside the name in the top bar)
+    d.icon_png_size = kIconPngSize;
     d.board_category = "Board"; // (the board's own settings: a card on each game's page, not the in-game menu's)
     d.features_name = "Settings";
     d.layout = launcher::Description::Layout::Tabs;

@@ -13,6 +13,8 @@
 #include "i18n.h"
 
 #include "../runtime/game.h"
+#include "../../assets/icon/icon_png.h"
+#include "../recomp-common/icon.h"
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/gamepads.h"
 #include "../recomp-common/menu_sdl.h"
@@ -435,6 +437,7 @@ int RunWindowed(Port &port) {
                                   (opengl ? SDL_WINDOW_OPENGL : 0) | (getenv("CPS3RECOMP_HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0)); // (hidden: for tests)
         SDL_Window *made = SDL_CreateWindowWithProperties(properties);
         SDL_DestroyProperties(properties);
+        recomp::sdl::SetWindowIcon(made, kIconPng, kIconPngSize); // (assets/icon: the task bar's, a Linux desktop's)
 #ifndef __ANDROID__
         if (made) {
             Arcade().SetFullscreen(made, ArcadeChosen(), fullscreen && !borderless);
