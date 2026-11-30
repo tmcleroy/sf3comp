@@ -16,6 +16,7 @@
 #   stance       the dummy crouches, jumps, stands
 #   guard        the dummy guards player 1's normals when told to, and is hit when not
 #   record       player 1's controls recorded as player 2's, then replayed
+#   countdown    Recording starts after 3 seconds: counted down, then recorded and replayed
 #   getup        the dummy's quick stand: up sooner after a sweep
 #   stunmash     the dummy stunned again and again, mashing: out sooner, nothing held once the stun is over
 #   computer     the dummy played by the game: it attacks
@@ -74,6 +75,7 @@ run stand 2000 idle --features dummy_stand & throttle
 run guard 5000 normals --features dummy_guard=1 & throttle
 run noguard 5000 normals & throttle
 KEYS=30:ctraining_start,900:fdummy_record=1,1500:fdummy_record=0,1501:fdummy_replay=1 run record 3000 normals & throttle
+KEYS=30:ctraining_start,900:fdummy_record=1,1700:fdummy_record=0,1701:fdummy_replay=1 run countdown 3200 normals --features dummy_record_start=2 & throttle
 run getup 3000 sweeps --features dummy_getup=1 & throttle
 run nogetup 3000 sweeps & throttle
 run stunmash 6000 pokes --poke $STUN=03 --features dummy_stun_mash & throttle
@@ -118,6 +120,7 @@ judge stage stage "$OUT/stage.log" $STAGE
 judge crouch stance "$OUT/crouch.log" "$OUT/jump.log" "$OUT/stand.log"
 judge guard guard "$OUT/guard.log" "$OUT/noguard.log"
 judge record record "$OUT/record.log"
+judge countdown countdown "$OUT/countdown.log"
 judge getup getup "$OUT/getup.log" "$OUT/nogetup.log"
 judge stunmash stunmash "$OUT/stunmash.log" "$OUT/nostunmash.log"
 judge computer computer "$OUT/computer.log"

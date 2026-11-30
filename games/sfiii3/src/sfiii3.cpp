@@ -237,6 +237,7 @@ void RegisterGame() {
     order("Training mode", {"restart_at", "damage_readout", "stun_readout", "parry_readout", "input_display", "hit_boxes",
                             "frame_data", "frame_log", "frame_meter", "health_refill", "gauge_refill"});
     order("Dummy", {"dummy_stand", "dummy_crouch", "dummy_jump", "dummy_record", "dummy_replay", "dummy_replay_any", "dummy_slot",
+                    "dummy_record_start", "dummy_replay_start",
                     "dummy_guard", "dummy_guard_action", "dummy_parry", "dummy_reversal", "dummy_reversal_random", "dummy_tech",
                     "dummy_getup", "dummy_stun_mash", "dummy_computer"});
     {

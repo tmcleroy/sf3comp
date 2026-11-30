@@ -316,6 +316,8 @@ private:
         bool techPick = false, down = false;
     } m_g;
     std::vector<uint16_t> m_recordings[kSlots];
+    int32_t m_countdown = 0; // frames before Record keeps anything ("Recording starts"; in save states from 7 on)
+    uint32_t First(const std::vector<uint16_t> &recording) const;
     uint32_t Random();
     std::vector<uint16_t> &Slot();
     bool StartReplay(bool any);

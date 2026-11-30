@@ -198,6 +198,7 @@ struct Port {
     // The picture as it is, for the launcher's tile of the game (picture.png in the game's folder): on quitting
     void KeepPicture();
     std::string shotSaid;
+    bool crtPictureAsked = false; // (the menu's CRT picture: frontend_sdl.cpp opens it, recomp-common's crt_picture.h)
     int shotTicks = 0;
     // The scene export (scene.h, cps2recomp's issue #366): Shift+F12 or the Scene export page's Save scene, the picture and
     // each of its layers by itself; Ctrl+F12 or Record clip, the same for each frame of a few seconds
@@ -574,10 +575,12 @@ int WindowSize();
 Bezel DisplayBezel();
 bool BorderlessFullScreen();
 // The Arcade monitor page (recomp-common's arcade_sdl.h and arcade_screen.h): the board as it sees it (384 x 224 at
-// 59.6 Hz), the player's choices now, whether a full screen resolution is chosen (Board or Super: never a borderless
-// window then), the screen (0: the main one, 1..3: the others in the system's order) and the Compact menu switch
+// 59.6 Hz), the player's choices now, the CRT output (0 off, 1 TV, 2 arcade monitor), whether it is on (never a
+// borderless window then), the screen (0: the main one, 1..3: the others in the system's order; Auto looks for the
+// CRT) and whether the menu is compact because the player chose it (never: on the CRT itself, by itself)
 recomp::sdl::ArcadeBoard ArcadeBoardPicture();
 recomp::sdl::ArcadeChoices ArcadeChosen();
+int CrtOutput();
 bool ArcadeResolution();
 int DisplayScreen();
 bool CompactMenuChosen();

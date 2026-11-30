@@ -160,6 +160,17 @@ void RegisterDummy(const DummyOptions &options) {
                              "Player 2 does what was recorded, over and over, each time from a slot picked at random.", kFeatureExclusive});
     game.features.push_back({"dummy_slot", "Dummy", "Recording slot", "Which of three recordings Record makes and Replay plays.", 0,
                              {"1", "2", "3"}});
+    game.features.push_back({"dummy_record_start", "Dummy", "Recording starts",
+                             "When Record begins to keep what player 1 does: at once, or after counting down one or three "
+                             "seconds, in which player 1's controls already work player 2 (to put it where the recording "
+                             "should start from).",
+                             0, {"At once", "After 1 second", "After 3 seconds"}});
+    game.features.push_back({"dummy_replay_start", "Dummy", "Replays start",
+                             "Where Replay and the answer with the recording start: at the first thing pressed, without the "
+                             "standing about before it (for an answer on the first frame it can act); or as recorded, with "
+                             "that wait kept (for an answer that waits, or a timing). The standing about after the last press "
+                             "is never kept.",
+                             0, {"At the first press", "As recorded"}});
     game.features.push_back({"dummy_guard", "Dummy", "Guards",
                              "Player 2 guards player 1's attacks, standing or crouching as each needs: always; only for a moment "
                              "after being hit (to see whether a combo really is one); or one attack in two, at random.",
@@ -230,12 +241,23 @@ bool Dummy::StartReplay(bool any) {
             m_g.replaySlot = filled[Random() % static_cast<uint32_t>(count)];
         }
     }
-    m_g.replayAt = 0;
+    m_g.replayAt = First(m_recordings[m_g.replaySlot]);
     return !m_recordings[m_g.replaySlot].empty();
 }
 
+// Where a replay of a recording starts: its first press ("Replays start": at the first press), or its beginning
+uint32_t Dummy::First(const std::vector<uint16_t> &recording) const {
+    uint32_t first = 0;
+    if (FeatureValue("dummy_replay_start") == 0) {
+        while (first < recording.size() && recording[first] == 0) {
+            first++;
+        }
+    }
+    return first < recording.size() ? first : 0;
+}
+
 void Dummy::Afresh() {
-    m_g.replayAt = 0;
+    m_g.replayAt = First(m_recordings[m_g.replaySlot]);
     m_g.replayPause = 0;
     m_g.reversal = false;
     m_g.was = Doing::Free;
@@ -248,20 +270,18 @@ void Dummy::BeforeFrame(uint16_t &one, uint16_t &two, const DummyView &view) {
     const bool record = FeatureOn("dummy_record");
     const bool replayAny = FeatureOn("dummy_replay_any"), replay = FeatureOn("dummy_replay") || replayAny;
     if (record && !m_g.recording) {
-        Slot().clear(); // (switched on: a new recording)
+        Slot().clear(); // (switched on: a new recording, after the count down chosen)
+        static constexpr int32_t kCounts[] = {0, 60, 180};
+        m_countdown = kCounts[std::clamp(FeatureValue("dummy_record_start"), 0, 2)];
     }
     if (!record && m_g.recording) {
-        // (switched off: without the standing about before the first press and after the last, which is only
-        // the time it took to work the menu)
+        // (switched off: without the standing about after the last press, which is only the time it took to work the
+        // menu. The standing about before the first is kept, and left out as it plays if "Replays start" says so.)
         std::vector<uint16_t> &made = m_recordings[m_g.recordSlot];
         while (!made.empty() && made.back() == 0) {
             made.pop_back();
         }
-        size_t lead = 0;
-        while (lead < made.size() && made[lead] == 0) {
-            lead++;
-        }
-        made.erase(made.begin(), made.begin() + static_cast<std::ptrdiff_t>(lead));
+        m_countdown = 0;
     }
     if (replay && !m_g.replaying) {
         StartReplay(replayAny);
@@ -278,8 +298,10 @@ void Dummy::BeforeFrame(uint16_t &one, uint16_t &two, const DummyView &view) {
     constexpr uint16_t kHeld = kSticks | kButtons;
     const uint16_t keep = two & ~kHeld;
     if (record) {
-        // Player 1's controls work player 2, and are kept
-        if (Slot().size() < kRecordingMost) {
+        // Player 1's controls work player 2, and are kept (once the count down is over)
+        if (m_countdown > 0) {
+            m_countdown--;
+        } else if (Slot().size() < kRecordingMost) {
             Slot().push_back(Turned(one & kHeld, view.onRight));
         }
         two = static_cast<uint16_t>(keep | (one & kHeld));
@@ -314,7 +336,7 @@ void Dummy::BeforeFrame(uint16_t &one, uint16_t &two, const DummyView &view) {
         busy = true;
         if (++m_g.replayAt >= recording.size()) {
             m_g.reversal = false;
-            m_g.replayAt = 0;
+            m_g.replayAt = First(recording);
             m_g.replayPause = kReplayPause;
         }
     } else if (replay) {
@@ -402,6 +424,11 @@ void Dummy::Serialize(Archive &ar) {
     for (auto &recording : m_recordings) {
         ar.Vec(recording);
     }
+    if (ar.version == 0 || ar.version >= 7) { // (a save state from before has none)
+        ar.Pod(m_countdown);
+    } else {
+        m_countdown = 0;
+    }
 }
 
 void Dummy::Hud(std::vector<HudLine> &lines, float y) const {
@@ -410,7 +437,9 @@ void Dummy::Hud(std::vector<HudLine> &lines, float y) const {
     }
     char text[48];
     const std::vector<uint16_t> &recording = m_recordings[m_g.recording ? m_g.recordSlot : m_g.replaySlot];
-    if (m_g.recording) {
+    if (m_g.recording && m_countdown > 0) {
+        snprintf(text, sizeof(text), "REC %d  in %d", m_g.recordSlot + 1, (m_countdown + 59) / 60);
+    } else if (m_g.recording) {
         snprintf(text, sizeof(text), "REC %d  %.1f s", m_g.recordSlot + 1, static_cast<double>(recording.size()) / 60.0);
     } else if (recording.empty()) {
         snprintf(text, sizeof(text), "nothing recorded");

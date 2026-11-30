@@ -88,9 +88,9 @@ bool Movie::Save(const std::string &path) const {
 }
 
 namespace {
-    constexpr uint32_t kStateVersion = 6; // (2: the colours made again from colour RAM, not kept; 3: the custom soundtrack's place;
+    constexpr uint32_t kStateVersion = 7; // (2: the colours made again from colour RAM, not kept; 3: the custom soundtrack's place;
                                           // 4: the native mixer's voices; 5: the team battle's super arts and online flag;
-                                          // 6: the training's timed super arts)
+                                          // 6: the training's timed super arts; 7: the dummy's count down before recording)
 
     bool ReadFile(const std::string &path, std::vector<uint8_t> &data) {
         FILE *f = fopen(path.c_str(), "rb");
@@ -420,35 +420,23 @@ void RegisterPortFeatures() {
                                   "How large the window opens, in times the board's 224 lines (it can be made any size by "
                                   "dragging its edges; full screen is on the launcher's first page and F11).",
                                   0, {"3x", "2x", "4x", "5x", "6x"}});
-    // (crt_*: an arcade monitor (issue #15), recomp-common's arcade_sdl.h and arcade_screen.h (the same as cps2recomp's).
-    // Resolution, Screen, Make the mode at the board's rate and Monitor: frontend_sdl.cpp's ArcadeScreen, set on the
-    // launcher (kFeatureLauncherOnly), so a mode the monitor may not take is never chosen in the menu while playing;
-    // Keep the board's pace: frontend_sdl.cpp's pacing; Compact menu: Port::CompactMenu, recomp-common's Menu::SetCompact.
-    // The descriptions are recomp-common's, kept here as the features keep pointers to them)
-    {
-        const recomp::sdl::ArcadeBoard board = ArcadeBoardPicture();
-        static const std::string resolution = recomp::sdl::ArcadeDescription(board) + " Turn Widescreen off with it.";
-        static const std::string boardName = recomp::sdl::ArcadeBoardName(board);
-        static const std::string switchres = recomp::sdl::SwitchresDescription(board);
-        static const std::string boardPace = recomp::sdl::BoardPaceDescription(board);
-        // (the values kept in settings.ini mean what they did: 0 off, 1 the board's 384 x 224; 2, Super resolution, is new)
-        TheGame().features.push_back({"crt_resolution", "Arcade monitor", "Full screen resolution", resolution.c_str(),
-                                      kFeatureLauncherOnly, {"Off", boardName.c_str(), "Super resolution"}});
-        TheGame().features.push_back({"crt_screen", "Arcade monitor", "Screen", recomp::sdl::kScreenDescription, kFeatureLauncherOnly,
-                                      {"Main", "Second", "Third", "Fourth"}});
-        // (crt_switchres, crt_monitor: only in a build with Switchres, Windows. Set on the launcher, as the resolution
-        // is: the monitor's ranges decide what modes it makes)
-        if (recomp::sdl::SwitchresBuilt()) {
-            TheGame().features.push_back({"crt_switchres", "Arcade monitor", "Make the mode at the board's rate", switchres.c_str(),
-                                          kFeatureLauncherOnly});
-            TheGame().features.push_back({"crt_monitor", "Arcade monitor", "Monitor", recomp::sdl::kMonitorDescription, kFeatureLauncherOnly,
-                                          std::vector<const char *>(std::begin(recomp::sdl::kMonitorNames), std::end(recomp::sdl::kMonitorNames))});
-        }
-        // (crt_board_pace: frontend_sdl.cpp. Off, the default: in an arcade mode the frames are paced by the screen's
-        // refreshes, as a mode the system lists is seldom exactly the board's rate; on: by the board's clock, as in a window)
-        TheGame().features.push_back({"crt_board_pace", "Arcade monitor", "Keep the board's pace", boardPace.c_str(), 0});
-        TheGame().features.push_back({"crt_compact_menu", "Arcade monitor", "Compact menu", recomp::sdl::kCompactDescription, 0});
-    }
+    // (crt_output, crt_display: an arcade monitor or a TV of 15 kHz (frontend_sdl.cpp, recomp-common's arcade_screen.h),
+    // set on the launcher (kFeatureLauncherOnly), so a mode the monitor may not take is never chosen in the menu while
+    // playing. Everything else follows from them: full screen on that screen, a super resolution at the board's exact
+    // rate made by Switchres on Windows (no modes to install; else one the system lists, else the desktop's own), the
+    // frames synced to the screen, the menu compact)
+    // (crt_picture: frontend_sdl.cpp, recomp-common's crt_picture.h; only where Switchres made the mode)
+    TheGame().commands.push_back({"crt_picture", "Arcade monitor", "CRT picture",
+                                  "The picture's size and place on the CRT, set on the CRT itself: a test grid in place of the "
+                                  "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
+                                  "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
+                                  "CRT output on, on Windows.",
+                                  nullptr});
+    static const std::string crtOutput = recomp::sdl::CrtOutputDescription(ArcadeBoardPicture());
+    TheGame().features.push_back({"crt_output", "Arcade monitor", "CRT output", crtOutput.c_str(), kFeatureLauncherOnly,
+                                  {std::begin(recomp::sdl::kCrtOutputNames), std::end(recomp::sdl::kCrtOutputNames)}});
+    TheGame().features.push_back({"crt_display", "Arcade monitor", "CRT screen", recomp::sdl::kCrtScreenDescription, kFeatureLauncherOnly,
+                                  {std::begin(recomp::sdl::kCrtScreenNames), std::end(recomp::sdl::kCrtScreenNames)}});
     // (custom_soundtrack: soundtrack.h; for a game whose sources follow its music driver: runtime/soundtrack.h)
     if (TheGame().songCount) {
         static std::string about; // (the feature keeps a pointer to it)
@@ -485,21 +473,24 @@ recomp::sdl::ArcadeBoard ArcadeBoardPicture() {
 }
 recomp::sdl::ArcadeChoices ArcadeChosen() {
     recomp::sdl::ArcadeChoices choices;
-    choices.mode = static_cast<recomp::sdl::ArcadeMode>(std::clamp(FeatureValue("crt_resolution"), 0, 2));
+    choices.mode = recomp::sdl::CrtMode(CrtOutput());
     choices.screen = DisplayScreen();
-    choices.switchres = recomp::sdl::SwitchresBuilt() && FeatureValue("crt_switchres") != 0;
-    choices.monitor = std::clamp(FeatureValue("crt_monitor"), 0, recomp::sdl::kMonitorPresetCount - 1);
-    choices.boardPace = FeatureValue("crt_board_pace") != 0;
+    choices.switchres = recomp::sdl::SwitchresBuilt() && CrtOutput() != 0;
+    choices.monitor = recomp::sdl::CrtMonitorPreset(CrtOutput());
+    choices.boardPace = false; // (synced to the screen in an arcade mode: at the board's rate where Switchres made it)
     return choices;
 }
+int CrtOutput() {
+    return std::clamp(FeatureValue("crt_output"), 0, 2);
+}
 bool ArcadeResolution() {
-    return FeatureValue("crt_resolution") != 0;
+    return CrtOutput() != 0;
 }
 int DisplayScreen() {
-    return std::clamp(FeatureValue("crt_screen"), 0, 3);
+    return recomp::sdl::CrtScreen(FeatureValue("crt_display"), CrtOutput());
 }
 bool CompactMenuChosen() {
-    return FeatureValue("crt_compact_menu") != 0;
+    return false; // (compact on the CRT itself, by itself)
 }
 int WindowSize() {
     static const int kTimes[] = {3, 2, 4, 5, 6};
@@ -990,6 +981,14 @@ void Port::RunCommand(size_t index) {
     const auto &commands = TheGame().commands;
     if (index < commands.size() && !strcmp(commands[index].name, "online_host")) {
         HostFromMenu();
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "crt_picture")) {
+        if (recomp::sdl::SwitchresActive()) {
+            crtPictureAsked = true;
+        } else {
+            menu.Note(recomp::i18n::Tr("Only with the CRT output on, in full screen on the CRT, on Windows."));
+        }
         return;
     }
     if (index < commands.size() && !strcmp(commands[index].name, "scene_save")) {
@@ -2419,7 +2418,8 @@ bool Port::LoadState(const std::string &path, std::string &error) {
     ar.Mark(0x43505332);
     uint32_t version = 0;
     ar.Pod(version);
-    const bool known = version == kStateVersion || version == 3; // (3: the native mixer put back from the chip)
+    const bool known = version == kStateVersion || version == 6 || version == 3; // (3: the native mixer put back from the chip;
+                                                                                   // 6: only the dummy's count down missing)
     ar.version = version;
     if (ar.Ok() && known) {
         machine->Serialize(ar);
@@ -3563,7 +3563,7 @@ void Port::RunFrame() {
             if (const char *size = getenv("CPS3RECOMP_MENU_SIZE")) {
                 sscanf(size, "%dx%d", &wantWidth, &wantHeight);
             }
-            menu.SetCompact(CompactMenuChosen());
+            menu.SetCompact(CompactMenuChosen() || (wantHeight > 0 && wantHeight < 2 * Video::kHeight && ArcadeResolution()));
             MenuPicture(pixels, width, height, wantWidth, wantHeight);
             menu.Draw(pixels.data(), static_cast<int>(width), static_cast<int>(height));
             WritePng(opt.menuTest.substr(second + 1).c_str(), pixels.data(), width, height);
@@ -3767,7 +3767,7 @@ std::string LauncherFeatureList() {
     // recomp-common settings.h's kFeatureLauncher: the window, the arcade monitor's mode, the set's format before hosting)
     static const char *const kInLauncher[] = {
         "window_size", "display_vsync", "display_borderless",                         // the window and how it is drawn
-        "crt_resolution", "crt_screen", "crt_monitor", "crt_switchres",                // the arcade monitor's mode
+        "crt_output", "crt_display",                                                 // the arcade monitor's mode
         "online_first_to",                                                            // set before hosting
         "online_hide_names", "online_ping", "online_stats", "online_delay",           // how a match shows (the match's menu has none)
         // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)
