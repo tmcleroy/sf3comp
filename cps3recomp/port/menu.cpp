@@ -34,7 +34,7 @@ namespace {
             return name == "online_first_to"; // (beside Host a match; the rest: the launcher and the match's menu)
         }
         for (const char *one : {"socd", "arcade_timing", "skip_intro", "export_svg", "window_size", "display_vsync", "display_borderless",
-                                "video_size", "video_replay", "scene_clip_length", "stages_preload", "match_replays", "touch_movement"}) {
+                                "video_size", "video_replay", "scene_clip_length", "stages_preload", "match_replays", "touch_movement", "training_mode"}) {
             if (name == one) {
                 return false;
             }

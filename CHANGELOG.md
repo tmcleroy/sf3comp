@@ -12,6 +12,7 @@
   set once is on the launcher now (SOCD cleaner, Arcade timing, Straight to the opening, Load ahead, Keep my matches,
   the capture sizes, the window and VSync, the board's own settings on each game's Board card, the online names and
   readouts). The best scores are shown, not set. Hotkeys for options are off for now.
+- **Training**: the old Training session switch is gone from the menu (Start and Reset already turn a session on and off).
 - **The online match's menu is the tabbed menu too**, in the window look over the game (the CRT look at the board's own
   size, as the game's menu has it).
 - The menu on a stood-up (vertical) picture fits: its top row no longer runs into itself.
