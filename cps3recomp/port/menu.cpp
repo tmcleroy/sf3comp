@@ -54,7 +54,7 @@ namespace {
             "display_bezel", "input_lag",                                                                         // Display
             "custom_soundtrack", "fight_music",                                                                   // Sound
             "hit_boxes", "frame_data", "frame_meter", "input_display", "damage_readout", "health_refill", "gauge_refill",
-            "restart_at", "frame_log",                                                                            // Training
+            "parry_readout", "stun_readout", "red_parry_drill", "hit_confirm_drill", "restart_at", "frame_log",                                                                         // Training
         };
         for (size_t i = 0; i < std::size(kOrder); i++) {
             if (!strcmp(name, kOrder[i])) {

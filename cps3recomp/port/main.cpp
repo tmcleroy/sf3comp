@@ -3457,6 +3457,7 @@ void Port::RunFrame() {
         if (net && !connecting) {
             // (online: the match's menu, over the game, which goes on; it is left open, as the player would leave it, and
             // the picture written is the game's with it: Shown)
+            menu.SetCompact(CompactMenuChosen());
             OpenOnlineMenu();
         } else {
             menu.Open(true);
@@ -3610,7 +3611,21 @@ void Port::RunFrame() {
     if (!onlineShot.empty()) {
         std::vector<uint32_t> shown;
         Shown(shown);
-        WritePng(onlineShot.c_str(), shown.data(), static_cast<uint32_t>(ShownWidth()), Video::kHeight);
+        if (net && menu.OnlineOpen() && !menu.Compact()) {
+            // (the window look: the menu is drawn over the screen, not on the game's picture (frontend_sdl.cpp); here a 1080p
+            // screen, the game's picture in its middle at 4:3, the menu over it)
+            const int w = 1920, h = 1080, across = ShownWidth(), pw = h * across / Video::kHeight, left = (w - pw) / 2;
+            std::vector<uint32_t> screen(static_cast<size_t>(w) * h, 0xFF000000u);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < pw; x++) {
+                    screen[static_cast<size_t>(y) * w + left + x] = shown[static_cast<size_t>(y * Video::kHeight / h) * across + x * across / pw];
+                }
+            }
+            menu.Draw(screen.data(), w, h);
+            WritePng(onlineShot.c_str(), screen.data(), w, h);
+        } else {
+            WritePng(onlineShot.c_str(), shown.data(), static_cast<uint32_t>(ShownWidth()), Video::kHeight);
+        }
         onlineShot.clear();
     }
     if (opt.shotEvery && frame % opt.shotEvery == 0) {
@@ -3666,7 +3681,7 @@ std::string LauncherFeatureList() {
     static const char *const kInLauncher[] = {
         "window_size", "display_vsync", "display_borderless",                         // the window and how it is drawn
         "crt_resolution", "crt_screen", "crt_monitor", "crt_switchres",                // the arcade monitor's mode
-        "online_first_to", "online_unlisted", "online_host_delay", "online_people",   // set before hosting
+        "online_first_to",                                                            // set before hosting
         "online_hide_names", "online_ping", "online_stats", "online_delay",           // how a match shows (the match's menu has none)
         // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)
         "socd", "arcade_timing", "skip_intro", "export_svg", "video_size", "video_replay", "scene_clip_length", "stages_preload",
