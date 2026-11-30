@@ -3888,7 +3888,8 @@ void Usage() {
             "                         --movie, a movie's play as a video\n"
             "  --dump-program FILE    write the deciphered 68000 program and stop\n"
             "  --make-side-art DIR    (Side art) the run through game.cfg's side art moments, headless: their pictures\n"
-            "                         written to DIR, and side-art.txt; --side-art-run N: only that run's (side_art.h)\n",
+            "                         written to DIR, and side-art.txt; --side-art-run N: only that run's (side_art.h)\n"
+            "  --make-side-art-here   the same into side-art/ beside the saves, unless made already (the launcher's)\n",
             GAME_NAME, GAME_ROM_SET);
 }
 
@@ -3905,6 +3906,8 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
             o.extraRomPath = next();
         } else if (a == "--make-side-art") {
             o.sideArtOut = next();
+        } else if (a == "--make-side-art-here") {
+            o.sideArtHere = true; // (the launcher's Make side art: into side-art/ beside the saves, unless made already)
         } else if (a == "--side-art-run") {
             o.sideArtRun = atoi(next());
         } else if (a == "--guest") {
@@ -4175,6 +4178,10 @@ int StartSideArt(port::Port &p) {
         fprintf(stderr, "side art: none for this game (game.cfg has no side_art_1)\n");
         return 2;
     }
+    if (p.opt.sideArtHere && SideArtMade(p.opt.sideArtOut, plan)) {
+        printf("side art: made already in %s\n", p.opt.sideArtOut.c_str());
+        return 0;
+    }
     const std::vector<std::string> runs = plan.Runs();
     std::error_code e;
     std::filesystem::create_directories(TextPath(p.opt.sideArtOut), e);
@@ -4316,6 +4323,9 @@ int main(int argc, char **argv) {
         return 2;
     }
     p.opt.self = argv[0];
+    if (p.opt.sideArtHere) {
+        p.opt.sideArtOut = p.SideArtFolder(); // (the folder the game takes them from: Port::SideArtFolder)
+    }
     if (!p.opt.sideArtOut.empty()) {
         if (const int code = StartSideArt(p); code >= 0) {
             return code;

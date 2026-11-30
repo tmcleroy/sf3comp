@@ -414,7 +414,13 @@ const launcher::Collection& launcher::describe_collection() {
         c.tools = {{"Scene diorama",
                     "Opens the scenes you save in the games (Game > Scene export) in your browser as 3D cut-outs, to turn, pull apart "
                     "and photograph.",
-                    "Open diorama", "diorama.html"}};
+                    "Open diorama", "diorama.html"},
+                   // (side art, every game's at once: port/side_art.h; each game run unseen, --make-side-art-here)
+                   {"Side art",
+                    "Makes every game's side art (its title, fighters and the like, for Display > Side art and Export pictures) from "
+                    "your ROM sets now, two games at a time, instead of the first time each is played. A game whose pictures are "
+                    "made already is passed over.",
+                    "Make side art", nullptr, {"--make-side-art-here"}, 2, 2}};
         c.online_features = "Online"; // (the ping and the input delay on the screen: port/main.cpp)
         c.online_host_features = "online_first_to"; // (the set's format, under Host: Netplay::BeginSet)
         c.online_intro = "Play someone on another machine: join a match a player is hosting, or host one in any of your games for others to "
