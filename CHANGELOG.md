@@ -2,13 +2,23 @@
 
 ## Unreleased
 
+- **CRTs with one setting, nothing to install** (cps2recomp's): the Arcade monitor page's options (Full screen
+  resolution, Screen, Make the mode at the board's rate, Monitor, Keep the board's pace, Compact menu) are now two,
+  **CRT output** (Off, TV, Arcade monitor) and **CRT screen** (Auto finds the CRT by its low-resolution desktop). On
+  Windows the game makes its own mode with Switchres as it starts, a super resolution of the board's lines, 2560 x 224,
+  at exactly 59.60 Hz, as GroovyMAME does, so CRT Emudriver with EDID emulation is all it needs: no VMMaker modes. It always goes
+  full screen on the CRT, synced to the screen with a frame delay, the menu compact. Set it again on the launcher: the
+  old options are not carried over.
+- **CRT picture** (in the menu, Display > Arcade monitor; Windows, with the CRT output on): the picture's size and place
+  on the CRT, set on the CRT itself with a test grid in place of the game, as GroovyMAME's geometry does. Kept for every
+  game on the computer, the other recomp ports too.
 - **An icon**: III over COMP in fire colours, a gold outline and a deep arcade-logo drop. On macOS, Windows, Linux and
   Android, on each game's window, beside the name in the launcher and at the left of the in-game menu's top row.
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
   Resume stay in a row at the top; every option is under one of nine tabs, the same in every game: Game, Display, Sound,
   Online, Training, Modes, Stage, Cheats and Capture. LB/RB (or Q/E) change tab, X (or Delete) puts an option back as
   the Enhanced preset has it, and the mouse reaches everything. An option changed from that preset is marked. On an
-  arcade monitor (or with Compact menu on) the menu is still drawn at the board's own resolution, one tab at a time.
+  arcade monitor the menu is still drawn at the board's own resolution, one tab at a time.
 - **The in-game menu keeps what you change while playing** (cps2recomp's): the shader, picture shape and scaling,
   run-ahead, rewind, free play, the training readouts and each mode's own rows come first, most changed first. What is
   set once is on the launcher now (SOCD cleaner, Arcade timing, Straight to the opening, Load ahead, Keep my matches,

@@ -116,9 +116,9 @@ playable by either player.
 - **Native picture and sound**: the game's drawing and sound code hands its frames and voices to the port's own
   renderer and mixer; the board's video and sound chips are modelled only as the reference the checks compare
   against. Sharp or smooth scaling, 4:3 or square pixels, RetroArch shaders, and a zoom that follows the fighters.
-  An arcade monitor (CRT Emudriver) gets the board's own 384 x 224 in full screen, or a super resolution such as
-  2560 x 224, on the screen you choose, synced to the screen with a frame delay, and on Windows made at the board's
-  exact 59.60 Hz with Switchres, as GroovyMAME does: set up on the launcher's Features page.
+  A CRT of 15 kHz needs one setting (CRT output): the game goes full screen on it at the board's own 224 lines and
+  exact 59.60 Hz, synced to it with a frame delay, and on Windows the mode is made as the game starts with Switchres,
+  as GroovyMAME does, so CRT Emudriver is all it needs.
 - **Side art**: the game's own pictures beside a 4:3 picture in a wide window, made from your ROM set the first time
   (nothing from the game is shipped): its title and the art of its opening, or each player's fighter's portrait from
   character select while they fight. One each side or one split across both, whole or filling the side. **Export
