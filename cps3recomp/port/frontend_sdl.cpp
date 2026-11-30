@@ -492,7 +492,16 @@ int RunWindowed(Port &port) {
     if (offscreen) {
         preset.clear();
     }
-    SDL_Window *window = offscreen ? nullptr : makeWindow(!preset.empty(), carried ? &placed : nullptr, 0, windowHeight, port.opt.fullscreen);
+    bool startFull = port.opt.fullscreen;
+#if defined(__linux__) && !defined(__ANDROID__)
+    // (gamescope, the Steam Deck's and Steam Machine's Game Mode: it scales any window to the screen with bars of its
+    // own, so a window shaped like the picture has no room beside it for bezels or Side art; full screen there is the
+    // screen's own shape)
+    if (const char *desktop = getenv("XDG_CURRENT_DESKTOP"); (desktop && strcmp(desktop, "gamescope") == 0) || getenv("GAMESCOPE_WAYLAND_DISPLAY")) {
+        startFull = true;
+    }
+#endif
+    SDL_Window *window = offscreen ? nullptr : makeWindow(!preset.empty(), carried ? &placed : nullptr, 0, windowHeight, startFull);
     // (the checks, CPS3RECOMP_WINDOW_SIZE=WxH: the window that size, as a full screen of that shape would be)
     if (getenv("CPS3RECOMP_WINDOW_SIZE") && window && checkWidth > 0 && checkHeight > 0) {
         SDL_SetWindowSize(window, checkWidth, checkHeight);

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Bezels and Side art on the Steam Deck and Steam Machine**: in Game Mode each game now starts full screen, so the
+  screen's own shape leaves room beside the picture. Before, Game Mode scaled the 4:3 window with bars of its own and
+  the bezels and Side art had nowhere to go.
 - **An icon**: III over COMP in fire colours, a gold outline and a deep arcade-logo drop. On macOS, Windows, Linux and
   Android, on each game's window, beside the name in the launcher and at the left of the in-game menu's top row.
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
