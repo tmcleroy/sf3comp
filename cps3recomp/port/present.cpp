@@ -3,6 +3,8 @@
 
 #include "present.h"
 
+#include "backdrop.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -122,6 +124,10 @@ bool Presenter::MakePipeline(SDL_GPUTextureFormat target, std::string &error) {
     // (and the overlay's: its texture over the whole window, blended, its alpha premultiplied)
     SDL_GPUShader *overlay = MakeShader(m_device, SDL_GPU_SHADERSTAGE_FRAGMENT, k_overlay_frag_spirv, sizeof(k_overlay_frag_spirv),
                                         k_overlay_frag_msl, 1, 0);
+    // (and the blurred backdrop's: one pass of it, backdrop.h)
+    SDL_GPUShader *blur = MakeShader(m_device, SDL_GPU_SHADERSTAGE_FRAGMENT, k_backdrop_frag_spirv, sizeof(k_backdrop_frag_spirv),
+                                     k_backdrop_frag_msl, 1, 1);
+    m_targetFormat = target;
     if (vertex && fragment && overlay) {
         SDL_GPUColorTargetDescription colour = {};
         colour.format = target;
@@ -140,8 +146,13 @@ bool Presenter::MakePipeline(SDL_GPUTextureFormat target, std::string &error) {
         colour.blend_state.dst_color_blendfactor = colour.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         colour.blend_state.color_blend_op = colour.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
         m_overlayPipeline = SDL_CreateGPUGraphicsPipeline(m_device, &info);
+        if (blur) {
+            colour.blend_state = {};
+            info.fragment_shader = blur;
+            m_blurPipeline = SDL_CreateGPUGraphicsPipeline(m_device, &info); // (none: no blurred backdrop)
+        }
     }
-    for (SDL_GPUShader *shader : {vertex, fragment, overlay}) {
+    for (SDL_GPUShader *shader : {vertex, fragment, overlay, blur}) {
         if (shader) {
             SDL_ReleaseGPUShader(m_device, shader);
         }
@@ -189,6 +200,13 @@ bool Presenter::OpenGpu(SDL_Window *window, std::string &error) {
     return true;
 }
 
+void Presenter::SetBlurredBackdrop(bool on) {
+    m_blur = on;
+    if (m_shading) {
+        m_shading->SetBackdrop(on);
+    }
+}
+
 void Presenter::SetVsync(bool on) {
     if (on != m_vsync) {
         m_vsync = on;
@@ -225,6 +243,7 @@ bool Presenter::OpenShaded(SDL_Window *window, const std::string &preset, std::s
         m_shading.reset();
         return false;
     }
+    m_shading->SetBackdrop(m_blur);
     m_overlay.changed = !m_overlay.pixels.empty(); // (the overlay and backdrop, to the new window's OpenGL)
     m_backdrop.changed = !m_backdrop.pixels.empty();
     ApplyVsync();
@@ -286,6 +305,10 @@ void Presenter::Close() {
         if (m_overlayPipeline) {
             SDL_ReleaseGPUGraphicsPipeline(m_device, m_overlayPipeline);
         }
+        ReleaseBlur();
+        if (m_blurPipeline) {
+            SDL_ReleaseGPUGraphicsPipeline(m_device, m_blurPipeline);
+        }
         ReleaseLayer(m_overlay);
         ReleaseLayer(m_backdrop);
         if (m_window) {
@@ -294,7 +317,12 @@ void Presenter::Close() {
         SDL_DestroyGPUDevice(m_device);
     }
     m_device = nullptr;
-    m_pipeline = m_overlayPipeline = nullptr;
+    m_pipeline = m_overlayPipeline = m_blurPipeline = nullptr;
+    for (SDL_Texture *texture : m_blurTextures) {
+        SDL_DestroyTexture(texture);
+    }
+    m_blurTextures.clear();
+    m_blurFromW = m_blurFromH = 0;
     ReleaseLayer(m_overlay); // (sent again to whatever draws next)
     ReleaseLayer(m_backdrop);
     m_sampler = m_nearest = nullptr;
@@ -494,9 +522,142 @@ void Presenter::RenderLayer(Layer &layer) {
     SDL_RenderTexture(m_renderer, layer.rendered, nullptr, nullptr);
 }
 
+void Presenter::ReleaseBlur() {
+    for (int i = 0; i < 4; i++) {
+        if (m_bd[i] && m_device) {
+            SDL_ReleaseGPUTexture(m_device, m_bd[i]);
+        }
+        m_bd[i] = nullptr;
+        m_bdW[i] = m_bdH[i] = 0;
+    }
+    m_bdShown = nullptr;
+}
+
+// One pass of backdrop.frag from `from` into `target` (all of it), or, with `pass`, into the window's pass as it is (its
+// viewport set); `stepX`, `stepY`: the taps' distance in `from`'s uv (none: a plain copy), `map` the part of `from` drawn
+void Presenter::BlurPass(SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass, SDL_GPUTexture *target, SDL_GPUTexture *from, float stepX, float stepY,
+                         float bright, const float *map) {
+    const bool own = pass == nullptr;
+    if (own) {
+        SDL_GPUColorTargetInfo info = {};
+        info.texture = target;
+        info.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        info.store_op = SDL_GPU_STOREOP_STORE;
+        pass = SDL_BeginGPURenderPass(commands, &info, 1, nullptr);
+    }
+    SDL_BindGPUGraphicsPipeline(pass, m_blurPipeline);
+    const SDL_GPUTextureSamplerBinding binding = {from, m_sampler};
+    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+    const float uniforms[8] = {stepX, stepY, bright, 0, map[0], map[1], map[2], map[3]};
+    SDL_PushGPUFragmentUniformData(commands, 0, uniforms, sizeof uniforms);
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    if (own) {
+        SDL_EndGPURenderPass(pass);
+    }
+}
+
+// The picture (the top left `width` x `height` of `picture`, a texture `textureW` x `textureH`, drawn over `where`) into
+// a quarter, an eighth and a sixteenth of its size as the window shows it, blurred there in two rounds across and down
+void Presenter::BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *picture, float textureW, float textureH, float width, float height,
+                          const SDL_FRect &where) {
+    const int div[4] = {4, 8, 16, 16};
+    int w[4], h[4];
+    for (int i = 0; i < 4; i++) {
+        w[i] = std::max(8, static_cast<int>(where.w / static_cast<float>(div[i])));
+        h[i] = std::max(8, static_cast<int>(where.h / static_cast<float>(div[i])));
+        if (!m_bd[i] || m_bdW[i] != w[i] || m_bdH[i] != h[i]) {
+            if (m_bd[i]) {
+                SDL_WaitForGPUIdle(m_device); // (a size change, as the window is resized: not each frame)
+                SDL_ReleaseGPUTexture(m_device, m_bd[i]);
+            }
+            SDL_GPUTextureCreateInfo info = {};
+            info.type = SDL_GPU_TEXTURETYPE_2D;
+            info.format = m_targetFormat;
+            info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            info.width = static_cast<Uint32>(w[i]);
+            info.height = static_cast<Uint32>(h[i]);
+            info.layer_count_or_depth = 1;
+            info.num_levels = 1;
+            m_bd[i] = SDL_CreateGPUTexture(m_device, &info);
+            m_bdW[i] = w[i];
+            m_bdH[i] = h[i];
+            if (!m_bd[i]) {
+                return;
+            }
+        }
+    }
+    const float part[4] = {width / textureW, height / textureH, 0, 0};
+    const float all[4] = {1, 1, 0, 0};
+    BlurPass(commands, nullptr, m_bd[0], picture, 0, 0, 1, part);
+    BlurPass(commands, nullptr, m_bd[1], m_bd[0], 0, 0, 1, all); // (each a plain halving: the mean of four texels)
+    BlurPass(commands, nullptr, m_bd[2], m_bd[1], 0, 0, 1, all);
+    // (two rounds of across and down, the taps two texels apart: a sixteenth of the picture is about 90 texels across)
+    const float sx = 2.0f / static_cast<float>(w[2]), sy = 2.0f / static_cast<float>(h[2]);
+    BlurPass(commands, nullptr, m_bd[3], m_bd[2], sx, 0, 1, all);
+    BlurPass(commands, nullptr, m_bd[2], m_bd[3], 0, sy, 1, all);
+    BlurPass(commands, nullptr, m_bd[3], m_bd[2], sx, 0, 1, all);
+    BlurPass(commands, nullptr, m_bd[2], m_bd[3], 0, sy, 1, all);
+    port::BackdropCover(where.w, where.h, static_cast<float>(m_targetWidth), static_cast<float>(m_targetHeight), m_bdMap);
+    m_bdShown = m_bd[2];
+}
+
+// SDL's renderer: the picture (`sourceW` x `sourceH`, the top left of `picture`) halved with linear filtering into
+// small textures, down to about 20 across, and the last stretched to cover the window, dimmed; nothing is read back
+void Presenter::RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, const SDL_FRect &where) {
+    if (m_blurTextures.empty() || static_cast<int>(sourceW) != m_blurFromW || static_cast<int>(sourceH) != m_blurFromH) {
+        for (SDL_Texture *t : m_blurTextures) {
+            SDL_DestroyTexture(t);
+        }
+        m_blurTextures.clear();
+        m_blurFromW = static_cast<int>(sourceW);
+        m_blurFromH = static_cast<int>(sourceH);
+        for (int bw = m_blurFromW / 2, bh = m_blurFromH / 2; bw >= 20 && bh >= 12; bw /= 2, bh /= 2) {
+            SDL_Texture *t = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, bw, bh);
+            if (!t) {
+                break;
+            }
+            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+            m_blurTextures.push_back(t);
+        }
+    }
+    if (m_blurTextures.empty()) {
+        return;
+    }
+    SDL_ScaleMode was = SDL_SCALEMODE_NEAREST;
+    SDL_GetTextureScaleMode(picture, &was);
+    SDL_SetTextureScaleMode(picture, SDL_SCALEMODE_LINEAR);
+    SDL_Texture *from = picture;
+    SDL_FRect source = {0, 0, sourceW, sourceH};
+    for (SDL_Texture *t : m_blurTextures) {
+        SDL_SetRenderTarget(m_renderer, t);
+        SDL_RenderTexture(m_renderer, from, from == picture ? &source : nullptr, nullptr);
+        from = t;
+    }
+    SDL_SetRenderTarget(m_renderer, nullptr);
+    SDL_SetTextureScaleMode(picture, was);
+    int ow = 0, oh = 0;
+    SDL_GetCurrentRenderOutputSize(m_renderer, &ow, &oh);
+    float map[4];
+    port::BackdropCover(where.w, where.h, static_cast<float>(ow), static_cast<float>(oh), map);
+    const SDL_FRect crop = {map[2] * static_cast<float>(from->w), map[3] * static_cast<float>(from->h), map[0] * static_cast<float>(from->w),
+                            map[1] * static_cast<float>(from->h)};
+    const Uint8 level = static_cast<Uint8>(port::kBackdropBright * 255.0f + 0.5f);
+    SDL_SetTextureColorMod(from, level, level, level);
+    SDL_RenderTexture(m_renderer, from, &crop, nullptr);
+    SDL_SetTextureColorMod(from, 255, 255, 255);
+}
+
 void Presenter::Draw(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *target, const SDL_FRect &where, const Zoomed *zoomed, Uint32 targetWidth,
                      Uint32 targetHeight, SDL_GPUTexture *picture, float textureWidth, float textureHeight, float width, float height) {
-    const bool overlay = UploadLayer(commands, m_overlay), backdrop = UploadLayer(commands, m_backdrop);
+    const bool overlay = UploadLayer(commands, m_overlay);
+    // (the blurred backdrop in place of the backdrop's pixels: made from the picture before the window's pass)
+    m_bdShown = nullptr;
+    m_targetWidth = targetWidth;
+    m_targetHeight = targetHeight;
+    if (m_blur && m_blurPipeline && targetWidth && targetHeight && where.w >= 1 && where.h >= 1) {
+        BuildBlur(commands, picture, textureWidth, textureHeight, width, height, where);
+    }
+    const bool backdrop = !m_bdShown && UploadLayer(commands, m_backdrop);
     SDL_GPUColorTargetInfo colour = {};
     colour.texture = target;
     colour.clear_color = {0, 0, 0, 1};
@@ -514,7 +675,13 @@ void Presenter::Draw(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *target, con
         SDL_BindGPUFragmentSamplers(pass, 0, &over, 1);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     };
-    if (backdrop && targetWidth && targetHeight) {
+    if (m_bdShown) {
+        const SDL_Rect all = {0, 0, static_cast<int>(targetWidth), static_cast<int>(targetHeight)};
+        SDL_SetGPUScissor(pass, &all);
+        const SDL_GPUViewport whole = {0, 0, static_cast<float>(targetWidth), static_cast<float>(targetHeight), 0, 1};
+        SDL_SetGPUViewport(pass, &whole);
+        BlurPass(commands, pass, nullptr, m_bdShown, 0, 0, port::kBackdropBright, m_bdMap);
+    } else if (backdrop && targetWidth && targetHeight) {
         layer(m_backdrop.texture);
     }
     SDL_BindGPUGraphicsPipeline(pass, m_pipeline);
@@ -588,6 +755,12 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
                  static_cast<float>(width), static_cast<float>(height));
         }
         Submit(commands);
+        if (keepShown && m_window) {
+            ShotGpu([&](SDL_GPUCommandBuffer *c, SDL_GPUTexture *target, Uint32 w, Uint32 h) {
+                Draw(c, target, where, zoomed, w, h, m_picture, static_cast<float>(width), static_cast<float>(tall), static_cast<float>(width),
+                     static_cast<float>(height));
+            });
+        }
         return;
     }
     // (zoomed, the texture is two pictures, one above the other: present.h, Zoomed)
@@ -632,7 +805,11 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
         SDL_SetTextureScaleMode(m_texture, SDL_SCALEMODE_LINEAR);
         SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 255);
         SDL_RenderClear(m_renderer);
-        RenderLayer(m_backdrop);
+        if (m_blur) {
+            RenderBlur(m_texture, static_cast<float>(width), static_cast<float>(height), where);
+        } else {
+            RenderLayer(m_backdrop);
+        }
         draw(m_texture, 1);
         overlay();
         KeepShown();
@@ -661,11 +838,76 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
     }
     SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 255);
     SDL_RenderClear(m_renderer);
-    RenderLayer(m_backdrop);
+    if (m_blur) {
+        RenderBlur(m_texture, static_cast<float>(width), static_cast<float>(height), where);
+    } else {
+        RenderLayer(m_backdrop);
+    }
     draw(m_enlarged ? m_enlarged : m_texture, m_enlarged ? static_cast<float>(by) : 1.0f);
     overlay();
     KeepShown();
     SDL_RenderPresent(m_renderer);
+}
+
+// (the checks: the window drawn again into a texture of its own size, read back, kept for ReadShown)
+void Presenter::ShotGpu(const std::function<void(SDL_GPUCommandBuffer *, SDL_GPUTexture *, Uint32, Uint32)> &draw) {
+    int ow = 0, oh = 0;
+    Size(ow, oh);
+    if (ow <= 0 || oh <= 0) {
+        return;
+    }
+    SDL_GPUTextureCreateInfo info = {};
+    info.type = SDL_GPU_TEXTURETYPE_2D;
+    info.format = m_targetFormat;
+    info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    info.width = static_cast<Uint32>(ow);
+    info.height = static_cast<Uint32>(oh);
+    info.layer_count_or_depth = 1;
+    info.num_levels = 1;
+    SDL_GPUTexture *target = SDL_CreateGPUTexture(m_device, &info);
+    SDL_GPUTransferBufferCreateInfo transfer = {};
+    transfer.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    transfer.size = static_cast<Uint32>(ow * oh * 4);
+    SDL_GPUTransferBuffer *download = SDL_CreateGPUTransferBuffer(m_device, &transfer);
+    SDL_GPUCommandBuffer *commands = target && download ? SDL_AcquireGPUCommandBuffer(m_device) : nullptr;
+    if (commands) {
+        draw(commands, target, static_cast<Uint32>(ow), static_cast<Uint32>(oh));
+        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(commands);
+        SDL_GPUTextureRegion region = {};
+        region.texture = target;
+        region.w = static_cast<Uint32>(ow);
+        region.h = static_cast<Uint32>(oh);
+        region.d = 1;
+        SDL_GPUTextureTransferInfo to = {};
+        to.transfer_buffer = download;
+        to.pixels_per_row = static_cast<Uint32>(ow);
+        to.rows_per_layer = static_cast<Uint32>(oh);
+        SDL_DownloadFromGPUTexture(copy, &region, &to);
+        SDL_EndGPUCopyPass(copy);
+        SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+        if (fence && SDL_WaitForGPUFences(m_device, true, &fence, 1)) {
+            if (const uint8_t *from = static_cast<const uint8_t *>(SDL_MapGPUTransferBuffer(m_device, download, false))) {
+                m_shown.resize(static_cast<size_t>(ow) * oh);
+                memcpy(m_shown.data(), from, m_shown.size() * 4);
+                SDL_UnmapGPUTransferBuffer(m_device, download);
+                const bool bgra = m_targetFormat == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM || m_targetFormat == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+                for (uint32_t &p : m_shown) {
+                    p = bgra ? ((p & 0x0000FF00u) | ((p & 0xFF) << 16) | ((p >> 16) & 0xFF)) : (p & 0x00FFFFFFu);
+                }
+                m_shownWidth = ow;
+                m_shownHeight = oh;
+            }
+        }
+        if (fence) {
+            SDL_ReleaseGPUFence(m_device, fence);
+        }
+    }
+    if (download) {
+        SDL_ReleaseGPUTransferBuffer(m_device, download);
+    }
+    if (target) {
+        SDL_ReleaseGPUTexture(m_device, target);
+    }
 }
 
 // (the checks: SDL's renderer's picture as it is presented, kept for ReadShown)
@@ -773,6 +1015,14 @@ bool Presenter::ShowNative(const cps3recomp::native::Frame &frame, const cps3rec
              static_cast<float>(shown.textureHeight), static_cast<float>(shown.width), static_cast<float>(shown.height));
     }
     Submit(commands);
+    if (keepShown && m_window) {
+        const NativeGpu::Shown shown = m_native.LastShown();
+        const bool zoom = zoomed && overlay && overlay->rawAbove;
+        ShotGpu([&](SDL_GPUCommandBuffer *c, SDL_GPUTexture *target, Uint32 w, Uint32 h) {
+            Draw(c, target, where, zoom ? zoomed : nullptr, w, h, shown.texture, static_cast<float>(shown.textureWidth),
+                 static_cast<float>(shown.textureHeight), static_cast<float>(shown.width), static_cast<float>(shown.height));
+        });
+    }
     return true;
 }
 

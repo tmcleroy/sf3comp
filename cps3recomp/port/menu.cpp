@@ -66,6 +66,8 @@ namespace {
         return static_cast<int>(std::size(kOrder));
     }
 
+    // The page under Display for the bezels and Side art
+    constexpr const char *kBezelsPage = "Bezels and side art";
     // The first page's own rows
     enum { kCoin = 1, kStart2, kTest, kLeave };
     // The save states' slots (the Slot row, F6 / F7: 1 to 99, around; slots 1-9 the same files as before, Port::StatePath)
@@ -142,6 +144,9 @@ void Menu::Configure(bool withStates) {
     rows.modes = std::move(modes);
     rows.states = withStates;
     config.pages.push_back({"Arcade monitor", recomp::layout::kDisplay, "A CRT at the board's own resolution: set on the launcher."});
+    // (what fills the window beside the picture, a page of its own under Display: the features keep their names and their
+    // Display category in the settings; only the menu's page for them is this one)
+    config.pages.push_back({kBezelsPage, recomp::layout::kDisplay, "What fills the window beside the picture: bezels, the game's own pictures, or a blur of the game.", false});
     rows.actions = {
         {recomp::MenuRow::Action, kCoin, recomp::layout::kInsertCoin, "Puts a coin in the first slot."},
         {recomp::MenuRow::Action, kStart2, recomp::layout::kPlayer2Joins,
@@ -182,7 +187,8 @@ void Menu::Configure(bool withStates) {
         }
         const cps3recomp::Feature &feature = game.features[i];
         m_ids.push_back(feature.name);
-        config.features.push_back({feature.category, feature.title, feature.description, {feature.choices.begin(), feature.choices.end()}});
+        const bool beside = !strcmp(feature.name, "display_bezel") || !strncmp(feature.name, "side_art", 8);
+        config.features.push_back({beside ? kBezelsPage : feature.category, feature.title, feature.description, {feature.choices.begin(), feature.choices.end()}});
     }
     // (a row's feature, by its place in the game's: SIZE_MAX for a row that is none)
     const auto featureOf = [of, base](size_t row) { return row >= base && row - base < of->size() ? (*of)[row - base] : SIZE_MAX; };

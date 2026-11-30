@@ -333,7 +333,7 @@ void Port::SideArtPoll() {
     SDL_DestroyProcess(sideArtMaking);
     sideArtMaking = nullptr;
     fprintf(stderr, "side art: %s (%d)\n", code == 0 ? "made" : "not made", code);
-    if (FeatureValue("side_art") != 0) {
+    if (const int choice = FeatureValue("side_art"); choice == 1 || choice == 2) {
         shotSaid = code == 0 && sideArt.Load(SideArtFolder()) ? "SIDE ART MADE" : "SIDE ART COULD NOT BE MADE";
         shotTicks = kSpeedTicks;
     }
@@ -930,7 +930,7 @@ int RunWindowed(Port &port) {
             toggleMenu(); // (the game's sources asked for it: a mode over)
         }
         // (the checks, CPS3RECOMP_MENU_SCRIPT=FRAME:KEYS[;FRAME:KEYS...]: from that frame on, the in-game menu worked as a
-        // player works it, a key a pass of this loop: m opens or closes it, u d l r up, down, left, right, a confirms, b
+        // player works it, a key a pass of this loop: m opens or closes it, u d l r up, down, left, right, q e the tab before and after, a confirms, b
         // goes back, cXxY. clicks the mouse at that point of the window, wXxY. turns its wheel down there, and fXxY.,
         // gXxY., hXxY. put a finger down on the touch screen there, move it there and lift it there (the window's
         // pixels; with the menu closed too): games/sfiii3/checkwide.sh, widescreen switched in the menu)
@@ -944,7 +944,7 @@ int RunWindowed(Port &port) {
                     at = colon + 1;
                 }
                 if (at < end) {
-                    static const std::string kKeys = "udlrab";
+                    static const std::string kKeys = "udlrabqe"; // (q, e: the tab before and after)
                     const char key = left[at++];
                     if (key == 'f' || key == 'g' || key == 'h') {
                         const size_t stop = std::min(left.find('.', at), end);
@@ -1460,9 +1460,12 @@ int RunWindowed(Port &port) {
             static Bezel madeBezel = Bezel::Off;
             static int madeWidth = 0, madeHeight = 0;
             static SDL_FRect madeWhere = {};
-            const Bezel bezel = arcadeScreen ? Bezel::Off : DisplayBezel();
+            const Bezel bezel = arcadeScreen || FeatureValue("side_art") == 3 ? Bezel::Off : DisplayBezel();
             // (and Side art's pictures over it, beside the picture: side_art.h; made, chosen and loaded here)
-            const bool art = !arcadeScreen && FeatureValue("side_art") != 0;
+            const bool art = !arcadeScreen && (FeatureValue("side_art") == 1 || FeatureValue("side_art") == 2);
+            // (Blurred game: the game's own picture, blurred, in place of the bezels and the pictures: backdrop.h)
+            const bool blurred = !arcadeScreen && FeatureValue("side_art") == 3;
+            presenter.SetBlurredBackdrop(blurred);
             static bool madeArt = false;
             port.SideArtPoll();
             if (art) {

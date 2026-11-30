@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -110,6 +111,11 @@ public:
     // over it but opaque: `width` x `height` pixels, red in the low byte, stretched to the window. Through a shader
     // preset too. None (nullptr): black there
     void SetBackdrop(const uint32_t *pixels, int width, int height);
+    // Side art's Blurred game (backdrop.h): in place of the backdrop's pixels, the game's own picture, much smaller,
+    // blurred, dimmed and stretched to cover the window, under the picture and what is over it, each frame, in every way
+    // the picture is shown (SDL's GPU API, a shader preset's OpenGL, SDL's renderer). Made on the GPU in a few tiny
+    // passes, nothing read back and no pixel blurred on the processor. Off: the backdrop's pixels again
+    void SetBlurredBackdrop(bool on);
 
     // For tests: the GPU path with no window. The picture is drawn into `outWidth` x `outHeight` at `where`
     // as Show would draw it, and read back. False (with the reason) where there is no GPU device.
@@ -129,6 +135,27 @@ public:
     bool ReadShown(std::vector<uint32_t> &pixels, int &width, int &height);
 
 private:
+    // (the blurred backdrop, GPU: textures a quarter, an eighth and two a sixteenth of the picture as the window shows it,
+    // its shader's pipeline, and what the window's pass stretches from them)
+    bool m_blur = false;
+    SDL_GPUTextureFormat m_targetFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUGraphicsPipeline *m_blurPipeline = nullptr;
+    SDL_GPUTexture *m_bd[4] = {};
+    int m_bdW[4] = {}, m_bdH[4] = {};
+    SDL_GPUTexture *m_bdShown = nullptr;
+    float m_bdMap[4] = {1, 1, 0, 0};
+    Uint32 m_targetWidth = 0, m_targetHeight = 0; // (the window pass being built for)
+    void BlurPass(SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass, SDL_GPUTexture *target, SDL_GPUTexture *from, float stepX, float stepY,
+                  float bright, const float *map);
+    void BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *picture, float textureW, float textureH, float width, float height,
+                   const SDL_FRect &where);
+    void ReleaseBlur();
+    // (SDL's renderer: the picture halved with linear filtering down to about 20 across)
+    std::vector<SDL_Texture *> m_blurTextures;
+    int m_blurFromW = 0, m_blurFromH = 0;
+    void RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, const SDL_FRect &where);
+    // (the checks: a window drawn again into a texture and read back, for keepShown)
+    void ShotGpu(const std::function<void(SDL_GPUCommandBuffer *, SDL_GPUTexture *, Uint32, Uint32)> &draw);
     void KeepShown();
     std::vector<uint32_t> m_shown;
     int m_shownWidth = 0, m_shownHeight = 0;

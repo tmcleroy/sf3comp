@@ -46,6 +46,12 @@ public:
     // (kBackdrop: Presenter::SetBackdrop); nullptr: nothing
     enum Layer { kOverlay, kBackdrop };
     void SetLayer(Layer layer, const uint32_t *pixels, int width, int height);
+    // The game's own picture, blurred and dimmed to cover the window, drawn in place of the backdrop layer under the
+    // picture shown by each Show after this (Side art: Blurred game, backdrop.h): the unshaded picture made smaller and
+    // smaller and blurred in a few small passes in OpenGL, never read back. Off: the backdrop layer
+    void SetBackdrop(bool on) {
+        m_backdrop = on;
+    }
     // For the checks (CPS3RECOMP_SHADER_SHOT): each picture shown kept, and the last one, its first row its top
     bool keepLast = false;
     bool ReadBack(std::vector<uint32_t> &pixels, int &width, int &height);
@@ -69,6 +75,13 @@ private:
         int width = 0, height = 0;
     };
     LayerTexture m_layers[2];
+    // (the blurred backdrop: its textures with a framebuffer each, a quarter of the picture as shown, an eighth and two a
+    // sixteenth, and the program that draws a pass of it)
+    bool m_backdrop = false;
+    uint32_t m_bd[4] = {}, m_bdFrame[4] = {}, m_bdProgram = 0, m_bdArray = 0;
+    int m_bdW[4] = {}, m_bdH[4] = {};
+    void Backdrop(const SDL_FRect &where, int windowWidth, int windowHeight);
+    void BackdropPass(uint32_t from, int frameIndex, int w, int h, float stepX, float stepY, float bright, const float *map);
     uint32_t m_overlayProgram = 0, m_overlayArray = 0;
     void DrawLayer(Layer layer, int windowWidth, int windowHeight);
 };
