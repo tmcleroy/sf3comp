@@ -2129,6 +2129,18 @@ bool StartBattleOnline(Machine &machine, int mode, uint32_t seed) {
     return true;
 }
 
+// The fighter a player is in the match as (Game::fighterName, the Display page's Side art), by the name of the
+// portraits the side art makes at character select: from the match's loading (its state 1, at the VS screen, the
+// records' characters set) to its end, with a side locked in (one against the computer: only that side's lock is 0xFF)
+const char *FighterName(int player) {
+    const unsigned one = Ram16(sfiii3::kPlayer[player & 1] + 0x3C0);
+    if ((Ram8(sfiii3::kLocked[0]) != 0xFF && Ram8(sfiii3::kLocked[1]) != 0xFF) || Ram8(sfiii3::kMatchState) == 0 ||
+        one >= static_cast<unsigned>(kCharacterCount)) {
+        return nullptr;
+    }
+    return kCharacters[one];
+}
+
 // What a replay's row says of a match (Game::matchLabel): the two characters on, by their records
 std::string MatchLabel() {
     const unsigned one = Ram16(sfiii3::kPlayer[0] + 0x3C0), two = Ram16(sfiii3::kPlayer[1] + 0x3C0);

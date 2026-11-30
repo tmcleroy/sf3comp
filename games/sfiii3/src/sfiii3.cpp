@@ -44,6 +44,7 @@ void TrainingBeforeFrame(Machine &m);
 void ScenarioBeforeFrame(Machine &m);
 void RegisterScenarios(Game &game);
 std::string MatchLabel();
+const char *FighterName(int player); // battle.cpp
 void AttractBeforeFrame(Machine &m);
 void RegisterAttract(Game &game);
 void BonusBeforeFrame(Machine &m);
@@ -139,6 +140,7 @@ void RegisterGame() {
     RegisterTraining(game);
     RegisterScenarios(game);
     game.matchLabel = MatchLabel;
+    game.fighterName = FighterName;
     RegisterLifts3rdStrike();
     RegisterStages(game);
     RegisterWidescreen();

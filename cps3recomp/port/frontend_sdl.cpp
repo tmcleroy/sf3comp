@@ -260,6 +260,111 @@ namespace {
 
 } // namespace
 
+// The Display page's Side art, a picture's time while it is on (side_art.h): its pictures made where there are none for
+// game.cfg's moments yet (this program run again, headless: a few seconds, its pictures taken when it ends), loaded,
+// and chosen as the page says (Follow the fighters: each player's fighter's portrait while they fight)
+void Port::SideArtFrame() {
+#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
+    static const SideArtPlan plan = ReadSideArtPlan(GAME_SIDE_ART_LINES);
+    if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
+        sideArtTried = true;
+        if (!SideArtMade(SideArtFolder(), plan)) {
+            shotSaid = MakeSideArt() ? "MAKING SIDE ART FROM THE GAME..." : "SIDE ART COULD NOT BE MADE";
+            shotTicks = kSpeedTicks;
+        } else {
+            sideArt.Load(SideArtFolder());
+        }
+    }
+    // (the Side art picture row's choices, runtime/game.h's features: 0 the game's order, then Follow the fighters
+    // where the game has it, then the pictures by name)
+    static const std::vector<std::string> names = SideArtNames(plan);
+    static const bool follows = TheGame().fighterName && std::any_of(plan.moments.begin(), plan.moments.end(), [](const SideArtMoment &m) { return m.Fighter(); });
+    const int choice = FeatureValue("side_art_picture");
+    int pick = -1;
+    std::string left, right;
+    if (follows && choice == 1) {
+        const char *one = TheGame().fighterName(0), *two = TheGame().fighterName(1);
+        left = one ? one : "";
+        right = two ? two : "";
+    } else if (const int named = choice - (follows ? 2 : 1); choice > 0 && named >= 0 && named < static_cast<int>(names.size())) {
+        for (size_t i = 0; i < plan.moments.size(); i++) {
+            if (plan.moments[i].name == names[named]) {
+                pick = static_cast<int>(i);
+            }
+        }
+    }
+    sideArt.Choose(FeatureValue("side_art") == 2, FeatureValue("side_art_size") == 1, pick, left, right);
+#endif
+}
+
+// Side art's pictures made by this program run again, headless (--make-side-art): as it was started, where that names
+// its folder, as the launcher's does; else beside the base path. Side art takes them when it ends, or Export pictures
+bool Port::MakeSideArt() {
+#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
+    if (sideArtMaking) {
+        return true;
+    }
+    const char *base = SDL_GetBasePath();
+    const std::string program = opt.self.find_first_of("/\\") != std::string::npos ? opt.self : std::string(base ? base : "") + opt.self;
+    std::vector<std::string> args = {program, "--make-side-art", SideArtFolder()};
+    args.insert(args.end(), opt.romArgs.begin(), opt.romArgs.end());
+    std::vector<const char *> list;
+    for (const std::string &arg : args) {
+        list.push_back(arg.c_str());
+    }
+    list.push_back(nullptr);
+    sideArtMaking = SDL_CreateProcess(list.data(), false);
+    return sideArtMaking != nullptr;
+#else
+    return false;
+#endif
+}
+
+// ... whether it has ended (every picture's time, Side art on or not): its pictures to Side art, and to Export pictures
+// when that asked for them
+void Port::SideArtPoll() {
+    int code = 0;
+    if (!sideArtMaking || !SDL_WaitProcess(sideArtMaking, false, &code)) {
+        return;
+    }
+    SDL_DestroyProcess(sideArtMaking);
+    sideArtMaking = nullptr;
+    fprintf(stderr, "side art: %s (%d)\n", code == 0 ? "made" : "not made", code);
+    if (FeatureValue("side_art") != 0) {
+        shotSaid = code == 0 && sideArt.Load(SideArtFolder()) ? "SIDE ART MADE" : "SIDE ART COULD NOT BE MADE";
+        shotTicks = kSpeedTicks;
+    }
+    if (picturesWanted) {
+        picturesWanted = false;
+        if (code == 0) {
+            ExportPictures();
+        } else {
+            shotSaid = "THE PICTURES COULD NOT BE MADE";
+            shotTicks = kSpeedTicks;
+        }
+    }
+}
+
+// The Pictures page's Export pictures: Side art's pictures copied to exports/pictures beside the saves as "<game>
+// <name>.png" (side_art.h, ExportSideArt), at once where they are made, else once they are
+void Port::ExportPictures() {
+#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
+    static const SideArtPlan plan = ReadSideArtPlan(GAME_SIDE_ART_LINES);
+    if (!sideArtMaking && SideArtMade(SideArtFolder(), plan)) {
+        const int n = ExportSideArt(SideArtFolder(), plan, PlayerFolder() + "exports/pictures", GAME_NAME);
+        shotSaid = n > 0 ? std::to_string(n) + (n == 1 ? " PICTURE" : " PICTURES") + " EXPORTED TO EXPORTS/PICTURES"
+                         : "THE PICTURES COULD NOT BE EXPORTED";
+        fprintf(stderr, "pictures: %d exported to %sexports/pictures\n", n, PlayerFolder().c_str());
+    } else if (MakeSideArt()) {
+        picturesWanted = true;
+        shotSaid = "MAKING THE PICTURES FROM THE GAME...";
+    } else {
+        shotSaid = "THE PICTURES COULD NOT BE MADE";
+    }
+    shotTicks = kSpeedTicks;
+#endif
+}
+
 int RunWindowed(Port &port) {
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "256");
     if (!port.opt.settingsPath.empty()) {
@@ -291,7 +396,8 @@ int RunWindowed(Port &port) {
     // (with the Display page's bezels, 16:9 at least: the picture in the middle and the bezels beside it, issue #8)
     auto windowShape = [](int across) {
         const float picture = PictureShape(across, Video::kHeight, DisplayShape(), 4.0f / 3.0f * across / Video::kWidth);
-        return DisplayBezel() != Bezel::Off && DisplayShape() != Shape::Fill ? std::max(picture, 16.0f / 9.0f) : picture;
+        const bool beside = DisplayBezel() != Bezel::Off || FeatureValue("side_art") != 0; // (the bezels, or Side art: side_art.h)
+        return beside && DisplayShape() != Shape::Fill ? std::max(picture, 16.0f / 9.0f) : picture;
     };
     // (in a Multi game run, a window where the game before's was: a full screen one is full screen as asked)
     Placement placed;
@@ -1204,10 +1310,10 @@ int RunWindowed(Port &port) {
         {
             static int shownColumns = columns, shownSize = scale;
             static Shape shownShape = DisplayShape();
-            static bool shownBezels = DisplayBezel() != Bezel::Off;
+            static bool shownBezels = DisplayBezel() != Bezel::Off || FeatureValue("side_art") != 0;
             const int now = TheGame().widestPicture ? std::clamp(TheGame().widestPicture(), +Video::kWidth, +Video::kMaxWidth) : columns;
             const int size = port.opt.scale > 0 ? port.opt.scale : WindowSize();
-            const bool bezels = DisplayBezel() != Bezel::Off;
+            const bool bezels = DisplayBezel() != Bezel::Off || FeatureValue("side_art") != 0;
             if (now != shownColumns || DisplayShape() != shownShape || size != shownSize || bezels != shownBezels) {
                 if (!IsFullScreen(window) && !(SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED)) {
                     int windowWidth = 0, windowHeight = 0;
@@ -1283,15 +1389,39 @@ int RunWindowed(Port &port) {
             static int madeWidth = 0, madeHeight = 0;
             static SDL_FRect madeWhere = {};
             const Bezel bezel = arcadeScreen ? Bezel::Off : DisplayBezel();
+            // (and Side art's pictures over it, beside the picture: side_art.h; made, chosen and loaded here)
+            const bool art = !arcadeScreen && FeatureValue("side_art") != 0;
+            static bool madeArt = false;
+            port.SideArtPoll();
+            if (art) {
+                port.SideArtFrame();
+            } else if (madeArt || port.sideArtTried) {
+                port.sideArt.Clear();
+                port.sideArtTried = false; // (on again later: looked for again, the player's own pictures too)
+            }
             if (bezel != madeBezel || width != madeWidth || height != madeHeight || where.x != madeWhere.x || where.y != madeWhere.y ||
-                where.w != madeWhere.w || where.h != madeWhere.h) {
+                where.w != madeWhere.w || where.h != madeWhere.h || art != madeArt || (art && port.sideArt.Changed())) {
                 std::vector<uint32_t> bezelPixels;
                 int bezelWidth = 0, bezelHeight = 0;
-                if (MakeBezel(bezel, width, height, where, port.BezelFolder(), bezelPixels, bezelWidth, bezelHeight)) {
+                bool made = MakeBezel(bezel, width, height, where, port.BezelFolder(), bezelPixels, bezelWidth, bezelHeight);
+                if (art && port.sideArt.Any() && width > 0 && height > 0) {
+                    if (!made) {
+                        // (black under it, at the size a bezel would have: no larger than a 1080-line screen's)
+                        const float by = std::min({1.0f, 1080.0f / height, 4096.0f / width});
+                        bezelWidth = std::max(1, static_cast<int>(std::lround(width * by)));
+                        bezelHeight = std::max(1, static_cast<int>(std::lround(height * by)));
+                        bezelPixels.assign(static_cast<size_t>(bezelWidth) * bezelHeight, 0xFF000000u);
+                    }
+                    const float by = static_cast<float>(bezelWidth) / width;
+                    const int left = static_cast<int>(std::floor(where.x * by)), right = static_cast<int>(std::ceil((where.x + where.w) * by));
+                    made = port.sideArt.Paint(bezelPixels, bezelWidth, bezelHeight, left, right) || made;
+                }
+                if (made) {
                     presenter.SetBackdrop(bezelPixels.data(), bezelWidth, bezelHeight);
                 } else {
                     presenter.SetBackdrop(nullptr, 0, 0);
                 }
+                madeArt = art;
                 madeBezel = bezel;
                 madeWidth = width;
                 madeHeight = height;
