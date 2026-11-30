@@ -89,6 +89,13 @@ was made by running that model's decoder over every opcode (`cps3recomp/tools/ti
 run against a copy of jtcores the developer fetches); no code of jtcores is in this repository. GPL-3.0-or-later is
 compatible with this project's GPL-3.0.
 
+### The icon's letters (SIL Open Font License 1.1)
+
+`assets/icon/icon.py` draws the icon's letters from the outlines of two open-licence fonts, kept in `assets/icon/fonts/`
+with their licences: [Cinzel](https://github.com/NDISCOVER/Cinzel) (the III, its Black weight; Copyright 2020 The
+Cinzel Project Authors) and [Rubik Mono One](https://github.com/googlefonts/rubik) (COMP; Copyright 2015 The Rubik
+Project Authors). The fonts are used only to draw the icon; no program loads them.
+
 ### Facts about 3rd Strike
 
 Names for the game's routines and variables in comments (`Player_move`, `Com_Pl.c` and the like) are the PlayStation 2

@@ -30,6 +30,7 @@ cp "$LIBRA/librashader-LICENSE.md" "$APP/Contents/Resources/licenses/librashader
 cp "$LIBRA/librashader-LICENSE-GPL.md" "$APP/Contents/Resources/licenses/librashader-GPL-3.0.txt"
 # (the launcher's Tools: the scene diorama, tools/diorama, cps2recomp's)
 cp "$ROOT/tools/diorama/diorama.html" "$APP/Contents/Resources/"
+cp "$ROOT/assets/icon/icon.icns" "$APP/Contents/Resources/" # (Info.plist's CFBundleIconFile)
 codesign --force --deep -s - "$APP"
 
 for binary in "$APP/Contents/MacOS/"* "$APP/Contents/Frameworks/"*; do

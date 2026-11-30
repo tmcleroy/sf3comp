@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **An icon**: III over COMP in fire colours, a gold outline and a deep arcade-logo drop. On macOS, Windows, Linux and
+  Android, on each game's window, beside the name in the launcher and at the left of the in-game menu's top row.
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
   Resume stay in a row at the top; every option is under one of nine tabs, the same in every game: Game, Display, Sound,
   Online, Training, Modes, Stage, Cheats and Capture. LB/RB (or Q/E) change tab, X (or Delete) puts an option back as

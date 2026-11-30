@@ -7,6 +7,8 @@
 #include <cstring>
 
 #include "../recomp-common/menu_layout.h"
+#include "../recomp-common/icon.h"
+#include "../../assets/icon/icon_png.h"
 #include "../recomp-common/menu_sdl.h"
 #include "../recomp-common/settings.h"
 #include "../runtime/system.h"
@@ -278,6 +280,9 @@ void Menu::Configure(bool withStates) {
     config.setMuted = [this](bool to) { muted = to; };
     config.confirmName = "Enter or A";
     config.closeName = "Esc";
+    // (the icon at the command row's left: assets/icon)
+    static const recomp::MenuIcon icon = recomp::sdl::MenuIconOf(kIconPng, kIconPngSize);
+    config.icon = icon;
     // (each option's hotkey, shown on its row: H or Y there gives it one; off for now, kHotkeys)
     LoadHotkeys();
     if (kHotkeys) {
