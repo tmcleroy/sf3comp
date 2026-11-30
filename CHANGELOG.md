@@ -2,27 +2,27 @@
 
 ## Unreleased
 
-<<<<<<< HEAD
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
   Resume stay in a row at the top; every option is under one of nine tabs, the same in every game: Game, Display, Sound,
   Online, Training, Modes, Stage, Cheats and Capture. LB/RB (or Q/E) change tab, X (or Delete) puts an option back as
   the Enhanced preset has it, and the mouse reaches everything. An option changed from that preset is marked. On an
   arcade monitor (or with Compact menu on) the menu is still drawn at the board's own resolution, one tab at a time.
-- **Hotkeys for the in-game menu's options** (cps2recomp's, #496 there): H (or a gamepad's Y) on an option's row asks for
-  a key or button; while playing it then steps that option (run-ahead through its frames, the shader through its list, a
-  switch on and off; Shift with a key goes back), and what it is now shows at the bottom. Keys and buttons that play the
-  game, and the menu's own, can't be one; off during online play, where the match decides. Kept per game in settings.ini.
+- **The in-game menu keeps what you change while playing** (cps2recomp's): the shader, picture shape and scaling,
+  run-ahead, rewind, free play, the training readouts and each mode's own rows come first, most changed first. What is
+  set once is on the launcher now (SOCD cleaner, Arcade timing, Straight to the opening, Load ahead, Keep my matches,
+  the capture sizes, the window and VSync, the board's own settings on each game's Board card, the online names and
+  readouts). The best scores are shown, not set. Hotkeys for options are off for now.
+- **The online match's menu is the tabbed menu too**, in the window look over the game (the CRT look at the board's own
+  size, as the game's menu has it).
 - The menu on a stood-up (vertical) picture fits: its top row no longer runs into itself.
 - **The launcher shows only what is set before a game starts** (cps2recomp's, #494 and #495): the window, VSync, the
   arcade monitor's mode and the set's format before hosting, on its Settings page (once Features). Everything else is
   in the in-game menu. The launcher has tabs along the top, and the games as a grid of pictures, each the last screen
   you quit it on.
-=======
 - **Timed super arts with the gauge kept full**: Yun's and Yang's 3rd (Genei-jin, Sei'ei-enbu), Oro's 1st and 3rd,
   Makoto's, Q's and Twelve's 3rd now last their whole time with training's **Gauge refills** or the **Full gauge**
   cheat on. Refilling the bar the moment the art began had ended it at once; the gauge is left to run down now and
   filled again once it is empty (as 3rd_training_lua does).
->>>>>>> origin/main
 - **Rewind and a practice point** (cps2recomp's, #443 there): two switches on the Game page (and the launcher's
   Features page), off unless chosen, never online, in every game of the collection. Hold R (a gamepad's left trigger)
   and the game runs backwards through its last half a minute, unheard; `]` (the left shoulder held half a second) keeps

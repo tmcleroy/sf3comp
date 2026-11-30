@@ -1617,7 +1617,7 @@ void Port::ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panel
     // (online: the match's menu (Port::OpenOnlineMenu), over the game, which goes on; the port's own, not the readout,
     // which the game's sources set every frame. Esc's question when there is no match to choose for (--net-arcade's
     // wait: whether to stop hosting, the game stopped meanwhile)
-    if (net && menu.OnlineOpen()) {
+    if (net && menu.OnlineOpen() && menu.Compact()) { // (the window look: over it, frontend_sdl.cpp)
         menu.Draw(pixels.data(), across, Video::kHeight);
         if (panels) {
             panels->push_back({0, 0, across, Video::kHeight});
@@ -3666,7 +3666,11 @@ std::string LauncherFeatureList() {
     static const char *const kInLauncher[] = {
         "window_size", "display_vsync", "display_borderless",                         // the window and how it is drawn
         "crt_resolution", "crt_screen", "crt_monitor", "crt_switchres",                // the arcade monitor's mode
-        "online_first_to",                                                            // set before hosting
+        "online_first_to", "online_unlisted", "online_host_delay", "online_people",   // set before hosting
+        "online_hide_names", "online_ping", "online_stats", "online_delay",           // how a match shows (the match's menu has none)
+        // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)
+        "socd", "arcade_timing", "skip_intro", "export_svg", "video_size", "video_replay", "scene_clip_length", "stages_preload",
+        "match_replays",
     };
     for (recomp::FeatureInfo &f : list) {
         if (std::any_of(std::begin(kInLauncher), std::end(kInLauncher), [&f](const char *name) { return f.name == name; })) {

@@ -674,6 +674,12 @@ int RunWindowed(Port &port) {
     // (a touch screen's controls: touch.h)
     TouchControls touch;
     std::vector<uint32_t> touchPicture;
+    // (online in the window look: the menu over the game, which goes on, drawn at the screen's size on the overlay)
+    std::vector<uint32_t> onlineMenuPicture, onlineMenuWhite;
+    int onlineMenuWidth = 0, onlineMenuHeight = 0;
+    Uint64 onlineMenuNext = 0;
+    bool onlineMenuShown = false;
+    int touchKeptWidth = 0, touchKeptHeight = 0; // (the touch controls' picture's size, put back when the menu closes)
     // The open menu answers a finger itself, the touch controls on or off (with them off and no gamepad, it is the only
     // way back to them): a finger put down on it and lifted where it went down does what a click does on the row under
     // it, and slid up or down moves through the rows a row at a time. A finger on one of the touch controls'
@@ -1319,7 +1325,39 @@ int RunWindowed(Port &port) {
         touch.Layout(width, height, where);
         int touchWidth = 0, touchHeight = 0;
         if (touch.TakePicture(touchPicture, touchWidth, touchHeight)) {
-            presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchWidth, touchHeight);
+            touchKeptWidth = touchWidth;
+            touchKeptHeight = touchHeight;
+            if (!onlineMenuShown) {
+                presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchWidth, touchHeight);
+            }
+        }
+        // (online, the game goes on under the menu. In the CRT look the menu is drawn on the game's own picture, at the
+        // board's size (Port::Overlays); in the window look over it, at the screen's size, on the overlay: drawn over
+        // black and over white, the two telling each pixel's alpha, a few times a second for what it shows that changes)
+        if (port.net && port.menu.OnlineOpen() && !port.menu.Compact()) {
+            const float scale = std::min(1.0f, 1080.0f / static_cast<float>(std::max(1, height)));
+            const int ow = std::max(1, static_cast<int>(width * scale)), oh = std::max(1, static_cast<int>(height * scale));
+            const Uint64 now = SDL_GetTicksNS();
+            if (ow != onlineMenuWidth || oh != onlineMenuHeight || now >= onlineMenuNext || !onlineMenuShown) {
+                onlineMenuWidth = ow;
+                onlineMenuHeight = oh;
+                onlineMenuNext = now + 50'000'000;
+                const size_t count = static_cast<size_t>(ow) * oh;
+                onlineMenuPicture.assign(count, 0xFF000000u);
+                onlineMenuWhite.assign(count, 0xFFFFFFFFu);
+                port.menu.Draw(onlineMenuPicture.data(), ow, oh);
+                port.menu.Draw(onlineMenuWhite.data(), ow, oh);
+                for (size_t i = 0; i < count; i++) {
+                    const uint32_t black = onlineMenuPicture[i], white = onlineMenuWhite[i];
+                    const unsigned through = ((white >> 8) & 0xFF) - ((black >> 8) & 0xFF); // (how much of what is under shows)
+                    onlineMenuPicture[i] = (static_cast<uint32_t>(255 - std::min(255u, through)) << 24) | (black & 0x00FFFFFFu);
+                }
+                presenter.SetOverlay(onlineMenuPicture.data(), ow, oh);
+                onlineMenuShown = true;
+            }
+        } else if (onlineMenuShown) {
+            onlineMenuShown = false;
+            presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchKeptWidth, touchKeptHeight);
         }
 
         if (port.menu.IsOpen() && !port.net) {
