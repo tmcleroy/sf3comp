@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+<<<<<<< HEAD
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
   Resume stay in a row at the top; every option is under one of nine tabs, the same in every game: Game, Display, Sound,
   Online, Training, Modes, Stage, Cheats and Capture. LB/RB (or Q/E) change tab, X (or Delete) puts an option back as
@@ -16,6 +17,12 @@
   arcade monitor's mode and the set's format before hosting, on its Settings page (once Features). Everything else is
   in the in-game menu. The launcher has tabs along the top, and the games as a grid of pictures, each the last screen
   you quit it on.
+=======
+- **Timed super arts with the gauge kept full**: Yun's and Yang's 3rd (Genei-jin, Sei'ei-enbu), Oro's 1st and 3rd,
+  Makoto's, Q's and Twelve's 3rd now last their whole time with training's **Gauge refills** or the **Full gauge**
+  cheat on. Refilling the bar the moment the art began had ended it at once; the gauge is left to run down now and
+  filled again once it is empty (as 3rd_training_lua does).
+>>>>>>> origin/main
 - **Rewind and a practice point** (cps2recomp's, #443 there): two switches on the Game page (and the launcher's
   Features page), off unless chosen, never online, in every game of the collection. Hold R (a gamepad's left trigger)
   and the game runs backwards through its last half a minute, unheard; `]` (the left shoulder held half a second) keeps
