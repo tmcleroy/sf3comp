@@ -96,11 +96,13 @@ widescreen and zoom as with the other choices. The Bezels and Side art rows are 
 
 Your own `left.png`, `right.png` or `split.png` in `side-art/` is shown in place of what was made. Side art is
 painted over the bezel, where there is one, and with it on the window opens 16:9. Not on Android, where the game
-cannot run itself again. Each game's moments: 3rd Strike (and its later set) the title, Gill, Akuma, Dudley,
-Sean and the handshake from the opening, and all 19 fighters' portraits; 4rd Strike the same pictures and 20 of its
-21 (Gill's among them; not the one it names SUV); New Generation the title, Alex and
-10 portraits (Yang shares Yun's place at character select: none of his own); 2nd Impact the title, Hugo and 13
-portraits.
+cannot run itself again. Each game's moments: 3rd Strike (and its later set) the title, 12 pictures
+from the opening (Gill, Akuma, Dudley, Sean, the handshake, Elena, Remy, Urien, Twelve, Yun, Yang, Chun-Li) and all 19
+fighters' portraits; 4rd Strike the same but Chun-Li's, and 20 of its 21 portraits (Gill's among them; not the one it
+names SUV); New Generation the title, 11 pictures from the opening (Alex, Gill, Ryu, Ibuki, Dudley...), the demo's VS
+screen, the ranking screens' Alex and Ken and 10 portraits (Yang shares Yun's place at character select: none of his
+own); 2nd Impact the title, Hugo three times from the opening, two demos' VS screens, the ranking screens' Alex and
+Ken and 13 portraits.
 
 ## Screenshots
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Side art: more pictures, none cut off**: 2nd Impact, New Generation, 3rd Strike and 4rd Strike make more of the
+  game's own art (the opening's sketches and close-ups, the demo's VS screen, the ranking screens' fighters), up to 32
+  a game, and each fighter's portrait for Follow the fighters is cut wider and taller, so faces like Ken's and Ibuki's
+  are no longer cut at the right. Pictures made before are made again the next time the game starts.
 - **Side art: Blurred game.** A new choice for Side art in every game, with no pictures to make: each side shows the
   game's own picture as it plays, enlarged to cover the side, blurred and dimmed, never over the picture, in place of the
   bezels. It is drawn by the graphics card (the picture made smaller in a few tiny passes, then stretched over the
