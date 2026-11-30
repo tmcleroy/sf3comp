@@ -179,6 +179,17 @@ void RegisterGame() {
     // there has it)
     game.joined = [](int p) { return Ram8(TheFacts().selectState[p]) >= 2; };
     game.credits = f.credits;
+    // (the fighter each player is in the match as, for the Display page's Side art, by the game's names for its
+    // characters, which name the portraits it makes at character select: a side locked in and the match loaded, as
+    // 3rd Strike's FighterName has it)
+    game.fighterName = [](int player) -> const char * {
+        const sf3::Facts &f = TheFacts();
+        const unsigned one = Ram16(f.player[player & 1] + f.record.character);
+        if ((Ram8(f.locked[0]) != 0xFF && Ram8(f.locked[1]) != 0xFF) || Ram8(f.matchState) == 0 || !f.characters || one >= static_cast<unsigned>(f.characterCount)) {
+            return nullptr;
+        }
+        return f.characters[one];
+    };
     if (TheFacts().stage) {
         game.pages.push_back({"Stage", "", "Where the fights are: any of the game's stages.", true});
     }

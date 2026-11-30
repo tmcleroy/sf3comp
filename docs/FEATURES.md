@@ -12,9 +12,10 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Dummy | Stand, crouch or jump; guard (always, after a hit, at random) and what it does after; parries, escapes throws, gets up quickly, mashes out of stun, reversals; record and replay (slots); played by the game at a chosen level |
 | Alternative modes | Survival, endless battle, ring out, tag team battle (tag, knock-out, co-op and 2 vs 2), bonus games, stage viewer, model viewer, colour editor, attract mode |
 | Board | Difficulty, damage, timer speed, rounds, event, bonus games, continue, demo sound, sound output (stereo or the cabinet's mono); the board's test menu |
-| Display | Scaling, picture shape (4:3 or square pixels), RetroArch shaders (and your own presets, from one shaders folder every game shares, chosen by name), zoom on a fighter or both, vsync, window size |
+| Display | Scaling, picture shape (4:3 or square pixels), bezels, side art (the game's own pictures beside the picture: below), RetroArch shaders (and your own presets, from one shaders folder every game shares, chosen by name), zoom on a fighter or both, vsync, window size |
 | Sound | Custom soundtrack (your own files, by song or as a playlist) |
 | Screenshots | F12, as PNG; SVG pictures too |
+| Pictures | Export pictures (the game's own pictures, Side art's, as PNG files), show the pictures folder |
 | Scene export | Save scene (Shift+F12), record clip (Ctrl+F12) and its length, show the scenes folder |
 | Video | Record video (Alt+F12), video size, save replay (Alt+Shift+F12) and its length, show the videos folder |
 | Online | Ping and input delay shown, names hidden |
@@ -61,6 +62,36 @@ that the game comes out as it would without them: on and unused, every frame's h
 back to 300 frames later, rewind held 60 ticks, both with run-ahead at 2, and the point's replay, each ending on the
 straight run's hash. `CPS3RECOMP_REWIND_LOG=1` says every 10 seconds how many states are kept, their memory and what
 keeping one took.
+
+## Side art
+
+The Display page's **Side art** fills the room a 4:3 picture leaves in a wide window (or beside widescreen's wider
+picture, on a screen wider still) with the game's own pictures: the title and the art of the opening, and each
+fighter's portrait from character select. None of it is shipped. The first time Side art is on, the game program runs
+itself again unseen and unheard for a few seconds (`--make-side-art FOLDER`), from the power on through moments that
+`game.cfg` names (`side_art_N = name | frame | x y width height | features | controls`, with `side_art_features` and
+`side_art_press` for every run; the attract show's pictures in a run without free play, the portraits in one that
+walks the cursor through character select), and keeps the pictures in `side-art/` beside the game's saves. They are
+made again when `game.cfg`'s moments change.
+
+| Row | Choices |
+| --- | --- |
+| Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right) |
+| Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
+| Side art picture | As the game has them (the title on the left, the next on the right); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
+
+**Export pictures** (Game > Pictures) writes the same pictures as PNG files, exactly as the board shows them, to
+`exports/pictures` beside the saves, as "<game> <name>.png" ("Street Fighter III 3rd Strike Fighter Chun-Li.png"),
+making them first, in the same unseen run, where they are not made yet; **Show pictures folder** opens that folder.
+For tests, `--keys TICK:cpictures_export` chooses it.
+
+Your own `left.png`, `right.png` or `split.png` in `side-art/` is shown in place of what was made. Side art is
+painted over the bezel, where there is one, and with it on the window opens 16:9. Not on Android, where the game
+cannot run itself again. Each game's moments: 3rd Strike (and its later set) the title, Gill, Akuma, Dudley,
+Sean and the handshake from the opening, and all 19 fighters' portraits; 4rd Strike the same pictures and 20 of its
+21 (Gill's among them; not the one it names SUV); New Generation the title, Alex and
+10 portraits (Yang shares Yun's place at character select: none of his own); 2nd Impact the title, Hugo and 13
+portraits.
 
 ## Screenshots
 

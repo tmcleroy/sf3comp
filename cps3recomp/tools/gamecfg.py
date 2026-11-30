@@ -78,6 +78,10 @@ def main():
         lines = ["// Generated from game.cfg by cps2recomp/tools/gamecfg.py", "#pragma once", ""]
         for key, value in cfg.items():
             lines.append('#define GAME_%s "%s"' % (key.upper(), value.replace("\\", "\\\\").replace('"', '\\"')))
+        # (and the side art's keys together, a "key = value" line each: port/side_art.h reads them at run time)
+        art = "".join("%s = %s\n" % (key, value) for key, value in cfg.items() if key.startswith("side_art"))
+        if art:
+            lines.append('#define GAME_SIDE_ART_LINES %s' % quoted(art).replace("\n", "\\n"))
         content = "\n".join(lines) + "\n"
         if not os.path.exists(args[1]) or open(args[1]).read() != content:
             os.makedirs(os.path.dirname(args[1]) or ".", exist_ok=True)
