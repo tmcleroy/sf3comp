@@ -224,14 +224,16 @@ void RegisterPortFeatures() {
             }
         }
         TheGame().features.push_back({"side_art", "Display", "Side art",
-                                      "The game's own pictures beside the picture, in the room a 4:3 picture leaves in a wide window "
-                                      "(with widescreen on, only what is left beside its wider picture): its title, the art of its "
-                                      "opening and its fighters' portraits. On: one each side. Split: one picture across both sides, its "
+                                      "What fills the room a 4:3 picture leaves in a wide window (with widescreen on, only what is "
+                                      "left beside its wider picture): the game's own pictures (its title, the art of its opening and "
+                                      "its fighters' portraits), or a blur of the game itself. On: one each side. Split: one picture across both sides, its "
                                       "left half on the left and its right half on the right. Made from your ROM set the first time (a "
                                       "few seconds, unseen) and kept in the game's saves folder (side-art/); your own left.png, "
-                                      "right.png or split.png there is shown instead. Over the bezel, where there is one; with it on "
-                                      "the window opens 16:9.",
-                                      0, {"Off", "On", "Split"}});
+                                      "right.png or split.png there is shown instead. Over the bezel, where there is one. Blurred game: no "
+                                      "pictures needed: each side shows the game's own picture as it plays, enlarged to cover the "
+                                      "side, blurred and dimmed, never over the picture, in place of the bezels (drawn by the graphics "
+                                      "card, nothing read back: no added lag). With it on the window opens 16:9.",
+                                      0, {"Off", "On", "Split", "Blurred game"}});
         TheGame().features.push_back({"side_art_size", "Display", "Side art size",
                                       "Fit: each picture whole, as large as fits, over a blurred copy of itself. Fill: made as large as "
                                       "fills the side, cut where it is larger.",

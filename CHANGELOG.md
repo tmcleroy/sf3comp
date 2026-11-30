@@ -6,6 +6,12 @@
   game's own art (the opening's sketches and close-ups, the demo's VS screen, the ranking screens' fighters), up to 32
   a game, and each fighter's portrait for Follow the fighters is cut wider and taller, so faces like Ken's and Ibuki's
   are no longer cut at the right. Pictures made before are made again the next time the game starts.
+- **Side art: Blurred game.** A new choice for Side art in every game, with no pictures to make: each side shows the
+  game's own picture as it plays, enlarged to cover the side, blurred and dimmed, never over the picture, in place of the
+  bezels. It is drawn by the graphics card (the picture made smaller in a few tiny passes, then stretched over the
+  window) in every way the picture is shown, under a CRT shader too, so there is no added lag.
+- **Bezels and side art in their own page** (in the menu, under Display): the Bezels and Side art rows moved out of the
+  Display list into a page of their own. The settings are the same, so yours still apply.
 - **CRTs with one setting, nothing to install** (cps2recomp's): the Arcade monitor page's options (Full screen
   resolution, Screen, Make the mode at the board's rate, Monitor, Keep the board's pace, Compact menu) are now two,
   **CRT output** (Off, TV, Arcade monitor) and **CRT screen** (Auto finds the CRT by its low-resolution desktop). On

@@ -12,7 +12,7 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Dummy | Stand, crouch or jump; guard (always, after a hit, at random) and what it does after; parries, escapes throws, gets up quickly, mashes out of stun, reversals; record and replay (slots); played by the game at a chosen level |
 | Alternative modes | Survival, endless battle, ring out, tag team battle (tag, knock-out, co-op and 2 vs 2), bonus games, stage viewer, model viewer, colour editor, attract mode |
 | Board | Difficulty, damage, timer speed, rounds, event, bonus games, continue, demo sound, sound output (stereo or the cabinet's mono); the board's test menu |
-| Display | Scaling, picture shape (4:3 or square pixels), bezels, side art (the game's own pictures beside the picture: below), RetroArch shaders (and your own presets, from one shaders folder every game shares, chosen by name), zoom on a fighter or both, vsync, window size |
+| Display | Scaling, picture shape (4:3 or square pixels), a Bezels and side art page (bezels, side art: the game's own pictures, or a blur of the game, beside the picture: below), RetroArch shaders (and your own presets, from one shaders folder every game shares, chosen by name), zoom on a fighter or both, vsync, window size |
 | Sound | Custom soundtrack (your own files, by song or as a playlist) |
 | Screenshots | F12, as PNG; SVG pictures too |
 | Pictures | Export pictures (the game's own pictures, Side art's, as PNG files), show the pictures folder |
@@ -76,7 +76,7 @@ made again when `game.cfg`'s moments change.
 
 | Row | Choices |
 | --- | --- |
-| Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right) |
+| Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right), Blurred game (the game's own picture, live, enlarged, blurred and dimmed: no pictures to make, below) |
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
 | Side art picture | As the game has them (the title on the left, the next on the right); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
 
@@ -84,6 +84,15 @@ made again when `game.cfg`'s moments change.
 `exports/pictures` beside the saves, as "<game> <name>.png" ("Street Fighter III 3rd Strike Fighter Chun-Li.png"),
 making them first, in the same unseen run, where they are not made yet; **Show pictures folder** opens that folder.
 For tests, `--keys TICK:cpictures_export` chooses it.
+
+**Blurred game** needs none of that: each side shows the game's own picture as it plays, enlarged to cover the window,
+blurred and dimmed to 55%, under the picture and never over it. The crop is half way between covering and stretching, so
+a wider window still shows the action. It is drawn on the graphics card, in every way the picture is shown: SDL's GPU API
+(the picture made a quarter of its size, halved twice with linear filtering, four small separable 9-tap passes at 1/16, then
+one stretch over the window), OpenGL under a RetroArch shader (the same passes, from the picture before the shader), and
+SDL's renderer (linear halvings). Nothing is read back and no pixel is blurred on the processor, so it adds no input lag.
+It takes the bezels' place (the bezels are not drawn while it is on), and only fills what lies outside the picture, with
+widescreen and zoom as with the other choices. The Bezels and Side art rows are on their own page under Display.
 
 Your own `left.png`, `right.png` or `split.png` in `side-art/` is shown in place of what was made. Side art is
 painted over the bezel, where there is one, and with it on the window opens 16:9. Not on Android, where the game

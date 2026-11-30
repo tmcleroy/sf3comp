@@ -3,6 +3,8 @@
 
 #include "shading.h"
 
+#include "backdrop.h"
+
 #ifdef __ANDROID__
 #include <dlfcn.h>
 
@@ -162,6 +164,7 @@ namespace {
         void(GL_CALL *UseProgram)(GLuint);
         GLint(GL_CALL *GetUniformLocation)(GLuint, const char *);
         void(GL_CALL *Uniform1i)(GLint, GLint);
+        void(GL_CALL *Uniform4f)(GLint, float, float, float, float);
         void(GL_CALL *GenVertexArrays)(GLsizei, GLuint *);
         void(GL_CALL *DeleteVertexArrays)(GLsizei, const GLuint *);
         void(GL_CALL *BindVertexArray)(GLuint);
@@ -203,6 +206,7 @@ namespace {
             take(UseProgram, "glUseProgram");
             take(GetUniformLocation, "glGetUniformLocation");
             take(Uniform1i, "glUniform1i");
+            take(Uniform4f, "glUniform4f");
             take(GenVertexArrays, "glGenVertexArrays");
             take(DeleteVertexArrays, "glDeleteVertexArrays");
             take(BindVertexArray, "glBindVertexArray");
@@ -312,6 +316,16 @@ void Shading::Close() {
                 gl.DeleteTextures(1, texture);
             }
         }
+        for (int i = 0; i < 4; i++) {
+            if (m_bd[i]) {
+                gl.DeleteTextures(1, &m_bd[i]);
+                gl.DeleteFramebuffers(1, &m_bdFrame[i]);
+            }
+        }
+        if (m_bdProgram) {
+            gl.DeleteProgram(m_bdProgram);
+            gl.DeleteVertexArrays(1, &m_bdArray);
+        }
         for (GLuint *frame : {&m_pictureFrame, &m_drawnFrame, &m_readoutFrame}) {
             if (*frame) {
                 gl.DeleteFramebuffers(1, frame);
@@ -324,6 +338,11 @@ void Shading::Close() {
     m_preset.clear();
     m_picture = m_drawn = m_readout = m_pictureFrame = m_drawnFrame = m_readoutFrame = 0;
     m_overlayProgram = m_overlayArray = 0;
+    for (int i = 0; i < 4; i++) {
+        m_bd[i] = m_bdFrame[i] = 0;
+        m_bdW[i] = m_bdH[i] = 0;
+    }
+    m_bdProgram = m_bdArray = 0;
     m_layers[kOverlay] = m_layers[kBackdrop] = {};
     m_width = m_height = m_drawnWidth = m_drawnHeight = 0;
 }
@@ -394,7 +413,11 @@ void Shading::Show(const uint32_t *pixels, int width, int height, const SDL_FRec
     gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     gl.ClearColor(0, 0, 0, 1);
     gl.Clear(GL_COLOR_BUFFER_BIT);
-    DrawLayer(kBackdrop, windowWidth, windowHeight); // (the bezels: the picture over them)
+    if (m_backdrop && where.w >= 1 && where.h >= 1) {
+        Backdrop(where, windowWidth, windowHeight); // (the blurred game, in place of the bezels)
+    } else {
+        DrawLayer(kBackdrop, windowWidth, windowHeight); // (the bezels: the picture over them)
+    }
     // (the window's rows count up from its foot, and the picture's first row is its top)
     const int left = static_cast<int>(std::lround(where.x)), right = static_cast<int>(std::lround(where.x + where.w));
     const int top = windowHeight - static_cast<int>(std::lround(where.y)), foot = windowHeight - static_cast<int>(std::lround(where.y + where.h));
@@ -556,6 +579,100 @@ void Shading::DrawLayer(Layer layer, int windowWidth, int windowHeight) {
     gl.BindTexture(GL_TEXTURE_2D, 0);
     gl.BindVertexArray(0);
     gl.UseProgram(0);
+}
+
+// One pass of the backdrop's program from the texture `from` into m_bd[frameIndex] (its size w x h), or, frameIndex -1,
+// into the window (w x h): `map` the part of `from` drawn (backdrop.h's BackdropCover), the taps `stepX`, `stepY` apart in
+// uv (none: a plain copy), `bright` how bright. The textures keep the picture's first row first: their passes read it
+// upside down (what is drawn into a texture is stored from the foot up)
+void Shading::BackdropPass(uint32_t from, int frameIndex, int w, int h, float stepX, float stepY, float bright, const float *map) {
+    if (!m_bdProgram) {
+#ifdef __ANDROID__
+        const char *version = "#version 300 es\nprecision mediump float;\n";
+#else
+        const char *version = "#version 330 core\n";
+#endif
+        const char *vertex = "out vec2 uv;\n"
+                             "void main() {\n"
+                             "    vec2 at = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n"
+                             "    uv = vec2(at.x, 1.0 - at.y);\n"
+                             "    gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0);\n"
+                             "}\n";
+        const char *fragment = "in vec2 uv;\nuniform sampler2D picture;\nuniform int flip;\n"
+                               "uniform vec4 blur;\nuniform vec4 map;\nout vec4 colour;\n"
+                               "vec3 tap(vec2 d) {\n"
+                               "    vec2 a = vec2(uv.x, flip == 1 ? 1.0 - uv.y : uv.y) * map.xy + map.zw + d;\n"
+                               "    return texture(picture, a).rgb;\n"
+                               "}\n"
+                               "void main() {\n"
+                               "    vec3 c = tap(vec2(0.0));\n"
+                               "    if (blur.x != 0.0 || blur.y != 0.0) {\n"
+                               "        float w[5] = float[5](0.2270270270, 0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162);\n"
+                               "        c *= w[0];\n"
+                               "        for (int i = 1; i < 5; i++) {\n"
+                               "            vec2 d = blur.xy * float(i);\n"
+                               "            c += (tap(d) + tap(-d)) * w[i];\n"
+                               "        }\n"
+                               "    }\n"
+                               "    colour = vec4(c * blur.z, 1.0);\n"
+                               "}\n";
+        auto compile = [&](GLenum kind, const char *body) {
+            const GLuint shader = gl.CreateShader(kind);
+            const char *parts[] = {version, body};
+            gl.ShaderSource(shader, 2, parts, nullptr);
+            gl.CompileShader(shader);
+            return shader;
+        };
+        const GLuint v = compile(GL_VERTEX_SHADER, vertex), f = compile(GL_FRAGMENT_SHADER, fragment);
+        m_bdProgram = gl.CreateProgram();
+        gl.AttachShader(m_bdProgram, v);
+        gl.AttachShader(m_bdProgram, f);
+        gl.LinkProgram(m_bdProgram);
+        gl.DeleteShader(v);
+        gl.DeleteShader(f);
+        gl.GenVertexArrays(1, &m_bdArray);
+    }
+    gl.BindFramebuffer(GL_FRAMEBUFFER, frameIndex < 0 ? 0 : m_bdFrame[frameIndex]);
+    gl.Viewport(0, 0, w, h);
+    gl.UseProgram(m_bdProgram);
+    gl.BindVertexArray(m_bdArray);
+    gl.ActiveTexture(GL_TEXTURE0);
+    gl.BindTexture(GL_TEXTURE_2D, from);
+    gl.Uniform1i(gl.GetUniformLocation(m_bdProgram, "picture"), 0);
+    gl.Uniform1i(gl.GetUniformLocation(m_bdProgram, "flip"), frameIndex < 0 ? 0 : 1);
+    gl.Uniform4f(gl.GetUniformLocation(m_bdProgram, "blur"), stepX, stepY, bright, 0);
+    gl.Uniform4f(gl.GetUniformLocation(m_bdProgram, "map"), map[0], map[1], map[2], map[3]);
+    gl.DrawArrays(GL_TRIANGLES, 0, 3);
+    gl.BindTexture(GL_TEXTURE_2D, 0);
+    gl.BindVertexArray(0);
+    gl.UseProgram(0);
+}
+
+void Shading::Backdrop(const SDL_FRect &where, int windowWidth, int windowHeight) {
+    const int div[4] = {4, 8, 16, 16};
+    int w[4], h[4];
+    for (int i = 0; i < 4; i++) {
+        w[i] = std::max(8, static_cast<int>(where.w / static_cast<float>(div[i])));
+        h[i] = std::max(8, static_cast<int>(where.h / static_cast<float>(div[i])));
+        if (!m_bd[i] || m_bdW[i] != w[i] || m_bdH[i] != h[i]) {
+            MakeTexture(m_bd[i], m_bdFrame[i], w[i], h[i], GL_LINEAR);
+            m_bdW[i] = w[i];
+            m_bdH[i] = h[i];
+        }
+    }
+    const float all[4] = {1, 1, 0, 0};
+    BackdropPass(m_picture, 0, w[0], h[0], 0, 0, 1, all);
+    BackdropPass(m_bd[0], 1, w[1], h[1], 0, 0, 1, all);
+    BackdropPass(m_bd[1], 2, w[2], h[2], 0, 0, 1, all);
+    const float sx = 2.0f / static_cast<float>(w[2]), sy = 2.0f / static_cast<float>(h[2]);
+    BackdropPass(m_bd[2], 3, w[3], h[3], sx, 0, 1, all);
+    BackdropPass(m_bd[3], 2, w[2], h[2], 0, sy, 1, all);
+    BackdropPass(m_bd[2], 3, w[3], h[3], sx, 0, 1, all);
+    BackdropPass(m_bd[3], 2, w[2], h[2], 0, sy, 1, all);
+    float map[4];
+    port::BackdropCover(where.w, where.h, static_cast<float>(windowWidth), static_cast<float>(windowHeight), map);
+    BackdropPass(m_bd[2], -1, windowWidth, windowHeight, 0, 0, port::kBackdropBright, map);
+    gl.Viewport(0, 0, windowWidth, windowHeight);
 }
 
 void Shading::Keep() {
