@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Side art: more pictures, none cut off**: 2nd Impact, New Generation, 3rd Strike and 4rd Strike make more of the
+  game's own art (the opening's sketches and close-ups, the demo's VS screen, the ranking screens' fighters), up to 32
+  a game, and each fighter's portrait for Follow the fighters is cut wider and taller, so faces like Ken's and Ibuki's
+  are no longer cut at the right. Pictures made before are made again the next time the game starts.
 - **CRTs with one setting, nothing to install** (cps2recomp's): the Arcade monitor page's options (Full screen
   resolution, Screen, Make the mode at the board's rate, Monitor, Keep the board's pace, Compact menu) are now two,
   **CRT output** (Off, TV, Arcade monitor) and **CRT screen** (Auto finds the CRT by its low-resolution desktop). On
