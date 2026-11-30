@@ -101,7 +101,7 @@ games' stage code, run beside 3rd Strike's.
 
 ## Alternative modes (3rd Strike)
 
-The in-game menu's Alternative modes page has ways to play the board never had: **survival**, **endless battle** (the game plays
+The in-game menu's Modes tab has ways to play the board never had: **survival**, **endless battle** (the game plays
 both fighters on stages that scroll or fade one into the next; touch the controls to take one over), **ring out**,
 a **tag team battle** (tag your partner in, or two against two for four players), the **bonus games** straight
 away, a **stage viewer**, a **model viewer** and a **colour editor** whose colours you then fight in. And **Gill**,
@@ -130,7 +130,7 @@ playable by either player.
   objects between them, the text layer; a guest stage's too), for a frame or a few seconds of them, and shown as 3D
   cut-outs in the scene diorama ([more](docs/FEATURES.md#scene-export)).
 - **Video recording**: what you play and hear saved as an MP4 that plays anywhere, the pixels sharp at 3 times the
-  board's size or more, the custom soundtrack too (Alt+F12, or the menu's **Game > Video** page); and **instant
+  board's size or more, the custom soundtrack too (Alt+F12, or the menu's **Capture** tab); and **instant
   replay**, the last 30 seconds saved after they happen (Alt+Shift+F12) ([more](docs/FEATURES.md#video-recording)).
 - **Controls**: keyboard, gamepad or arcade stick, every button changeable per player.
 - **A custom soundtrack**: your own music in place of the board's, by song or as a playlist.

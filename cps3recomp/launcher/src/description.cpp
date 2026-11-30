@@ -334,6 +334,12 @@ launcher::Description describe_game(const GameInfo& game) {
                            "P / O: stop, one frame on   - / =: speed   F5 / F9: save and load a state   F6 / F7: slot   F2: operator's "
                            "test switch   F11: full screen. On a gamepad: right stick's click stops the game and starts it again, left "
                            "trigger goes on a frame while it is stopped. (A key or button given to the game above does only that.)"}};
+    // (the launcher shows only what is set before a game starts: port/main.cpp's LauncherFeatureList marks them;
+    // everything else is the in-game menu's)
+    d.launcher_features_only = true;
+    d.board_category = "Board"; // (the board's own settings: a card on each game's page, not the in-game menu's)
+    d.features_name = "Settings";
+    d.layout = launcher::Description::Layout::Tabs;
     return d;
 }
 
@@ -380,7 +386,14 @@ const launcher::Collection& launcher::describe_collection() {
             // (each game's folder is named by its name, as its own launcher's was: what a player had before the
             // collection, its settings, saves and the ROM set chosen, is still its own)
             c.games.push_back({game.id, *game.launcher_name ? game.launcher_name : game.name, game.id, "", describe_game(game), nullptr, game.name});
+            // (the Library's Genre filter and its sorts by date: the boards' own years)
+            c.games.back().genre = "Fighting";
+            const std::string id = game.id;
+            c.games.back().released = id == "sfiiin" ? "1997-02" : id == "sfiii2n" ? "1997-10" : id == "sfiii3" ? "1999-05" : id == "sfiii4n" ? "2013" : nullptr;
         }
+        // (the Library's link above its filters: the source)
+        c.repo_url = "https://github.com/tmcleroy/sf3comp";
+        c.repo_title = "Source on GitHub";
         // (the keys and buttons every game shares: the three have the same six buttons)
         c.bindings = port::MakeBoundTable(2, "", true).table;
         // (online play's lobby, every game's: Netplay::kService, kLobbyProtocol, so this collection's own)

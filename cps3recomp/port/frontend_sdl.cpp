@@ -780,6 +780,12 @@ int RunWindowed(Port &port) {
     // (a touch screen's controls: touch.h)
     TouchControls touch;
     std::vector<uint32_t> touchPicture;
+    // (online in the window look: the menu over the game, which goes on, drawn at the screen's size on the overlay)
+    std::vector<uint32_t> onlineMenuPicture, onlineMenuWhite;
+    int onlineMenuWidth = 0, onlineMenuHeight = 0;
+    Uint64 onlineMenuNext = 0;
+    bool onlineMenuShown = false;
+    int touchKeptWidth = 0, touchKeptHeight = 0; // (the touch controls' picture's size, put back when the menu closes)
     // The open menu answers a finger itself, the touch controls on or off (with them off and no gamepad, it is the only
     // way back to them): a finger put down on it and lifted where it went down does what a click does on the row under
     // it, and slid up or down moves through the rows a row at a time. A finger on one of the touch controls'
@@ -951,8 +957,35 @@ int RunWindowed(Port &port) {
             if ((ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat) || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                 port.LagPressed(ev.common.timestamp); // (the input lag readout: Port::Lag)
             }
+            // Hotkeys (recomp-common/hotkey.h): while the menu asks for one (H or Y on an option's row), the key or button
+            // pressed is the answer, any but those that play the game; in the game (not online: the match decides its
+            // options), a hotkey steps its option and says what it is now
+            if (port.menu.HotkeyListen(ev, [&](recomp::Hotkey hotkey) -> std::string {
+                    if (hotkey.key != SDL_SCANCODE_UNKNOWN && KeyBound(hotkey.key)) {
+                        return "That key plays the game.";
+                    }
+                    if (hotkey.button != SDL_GAMEPAD_BUTTON_INVALID && ButtonBound(hotkey.button)) {
+                        return "That button plays the game.";
+                    }
+                    return "";
+                })) {
+                menuDirty = true;
+                continue;
+            }
+            if (!port.net && !port.menu.IsOpen()) {
+                if (std::string said = port.menu.HotkeyPress(ev); !said.empty()) {
+                    for (char &c : said) { // (in capitals, as the rest said at the bottom)
+                        c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+                    }
+                    port.Said(said.c_str());
+                    continue;
+                }
+            }
             switch (ev.type) {
-            case SDL_EVENT_QUIT: running = false; break;
+            case SDL_EVENT_QUIT:
+                port.KeepPicture(); // (the launcher's tile of the game: its last picture)
+                running = false;
+                break;
             case SDL_EVENT_KEY_DOWN:
                 if (!port.menu.IsOpen() && !ev.key.repeat &&
                     (ev.key.scancode == SDL_SCANCODE_Q || ev.key.scancode == SDL_SCANCODE_E || ev.key.scancode == SDL_SCANCODE_W) &&
@@ -1422,7 +1455,39 @@ int RunWindowed(Port &port) {
         touch.Layout(width, height, where);
         int touchWidth = 0, touchHeight = 0;
         if (touch.TakePicture(touchPicture, touchWidth, touchHeight)) {
-            presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchWidth, touchHeight);
+            touchKeptWidth = touchWidth;
+            touchKeptHeight = touchHeight;
+            if (!onlineMenuShown) {
+                presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchWidth, touchHeight);
+            }
+        }
+        // (online, the game goes on under the menu. In the CRT look the menu is drawn on the game's own picture, at the
+        // board's size (Port::Overlays); in the window look over it, at the screen's size, on the overlay: drawn over
+        // black and over white, the two telling each pixel's alpha, a few times a second for what it shows that changes)
+        if (port.net && port.menu.OnlineOpen() && !port.menu.Compact()) {
+            const float scale = std::min(1.0f, 1080.0f / static_cast<float>(std::max(1, height)));
+            const int ow = std::max(1, static_cast<int>(width * scale)), oh = std::max(1, static_cast<int>(height * scale));
+            const Uint64 now = SDL_GetTicksNS();
+            if (ow != onlineMenuWidth || oh != onlineMenuHeight || now >= onlineMenuNext || !onlineMenuShown) {
+                onlineMenuWidth = ow;
+                onlineMenuHeight = oh;
+                onlineMenuNext = now + 50'000'000;
+                const size_t count = static_cast<size_t>(ow) * oh;
+                onlineMenuPicture.assign(count, 0xFF000000u);
+                onlineMenuWhite.assign(count, 0xFFFFFFFFu);
+                port.menu.Draw(onlineMenuPicture.data(), ow, oh);
+                port.menu.Draw(onlineMenuWhite.data(), ow, oh);
+                for (size_t i = 0; i < count; i++) {
+                    const uint32_t black = onlineMenuPicture[i], white = onlineMenuWhite[i];
+                    const unsigned through = ((white >> 8) & 0xFF) - ((black >> 8) & 0xFF); // (how much of what is under shows)
+                    onlineMenuPicture[i] = (static_cast<uint32_t>(255 - std::min(255u, through)) << 24) | (black & 0x00FFFFFFu);
+                }
+                presenter.SetOverlay(onlineMenuPicture.data(), ow, oh);
+                onlineMenuShown = true;
+            }
+        } else if (onlineMenuShown) {
+            onlineMenuShown = false;
+            presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchKeptWidth, touchKeptHeight);
         }
 
         if (port.menu.IsOpen() && !port.net) {

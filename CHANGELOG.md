@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
+  Resume stay in a row at the top; every option is under one of nine tabs, the same in every game: Game, Display, Sound,
+  Online, Training, Modes, Stage, Cheats and Capture. LB/RB (or Q/E) change tab, X (or Delete) puts an option back as
+  the Enhanced preset has it, and the mouse reaches everything. An option changed from that preset is marked. On an
+  arcade monitor (or with Compact menu on) the menu is still drawn at the board's own resolution, one tab at a time.
+- **The in-game menu keeps what you change while playing** (cps2recomp's): the shader, picture shape and scaling,
+  run-ahead, rewind, free play, the training readouts and each mode's own rows come first, most changed first. What is
+  set once is on the launcher now (SOCD cleaner, Arcade timing, Straight to the opening, Load ahead, Keep my matches,
+  the capture sizes, the window and VSync, the board's own settings on each game's Board card, the online names and
+  readouts). The best scores are shown, not set. Hotkeys for options are off for now.
+- **Training**: the old Training session switch is gone from the menu (Start and Reset already turn a session on and off).
+- **The online match's menu is the tabbed menu too**, in the window look over the game (the CRT look at the board's own
+  size, as the game's menu has it).
+- The menu on a stood-up (vertical) picture fits: its top row no longer runs into itself.
+- **The launcher shows only what is set before a game starts** (cps2recomp's, #494 and #495): the window, VSync, the
+  arcade monitor's mode and the set's format before hosting, on its Settings page (once Features). Everything else is
+  in the in-game menu. The launcher has tabs along the top, and the games as a grid of pictures, each the last screen
+  you quit it on.
 - **Side art** (Display page): the game's own pictures beside a 4:3 picture in a wide window, off unless chosen. Made
   from your ROM set the first time it is on (the game program run again unseen for a few seconds) and kept beside the
   game's saves; nothing from the game is shipped. The title and the opening's art (Gill, Akuma, the handshake...), or
