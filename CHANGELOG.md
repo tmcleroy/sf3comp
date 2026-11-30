@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Training: when recordings start** (cps2recomp's): **Dummy → Recording starts** can count down one or three seconds
+  before Record keeps anything, with your controls already working player 2 so you can put it in place. **Dummy →
+  Replays start** chooses whether Replay and the answer with the recording begin at the first press (as before, for an
+  answer on the first frame) or as recorded, with the wait before it kept.
 - **An icon**: III over COMP in fire colours, a gold outline and a deep arcade-logo drop. On macOS, Windows, Linux and
   Android, on each game's window, beside the name in the launcher and at the left of the in-game menu's top row.
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and

@@ -252,6 +252,23 @@ def record(log):
     ok('record and replay')
 
 
+def countdown(log):
+    """Recording starts after 3 seconds: "REC 1  in 3", "in 2", "in 1" for three seconds (the HUD's log has a line where
+    the text changes), nothing kept meanwhile, then the recording itself, and it replays."""
+    notes = [(frame, t) for frame, texts in hud_lines(log) for t in texts if t.startswith('REC ') or t.startswith('PLAY ')]
+    counting = [(frame, t) for frame, t in notes if ' in ' in t]
+    order = [t.split()[-1] for _, t in counting]
+    after = [(frame, t) for frame, t in notes[len(counting):] if t.startswith('REC ')]
+    play = sum(1 for _, t in notes if t.startswith('PLAY '))
+    span = after[0][0] - counting[0][0] if counting and after else 0
+    print('countdown: counted %s over %d frames, then REC shown %d times, PLAY %d times' % (' '.join(order), span, len(after), play))
+    if not 170 <= span <= 190 or order != ['3', '2', '1']:
+        fail('no three-second count down')
+    if notes[:len(counting)] != counting or not after or not after[0][1].startswith('REC 1  0.0') or not play:
+        fail('the count down not followed by the recording and its replay')
+    ok('count down')
+
+
 def inputs(log):
     """The input display shows what is pressed, and nothing for neutral: no line of only "5" (with its frames)."""
     neutral, lines, seen = [], 0, set()
