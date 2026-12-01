@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **ROM sets as .7z**: the ROM sets (and the other games' sets beside 3rd Strike's, for their stages) can be kept as `.7z` as well as `.zip`, as MAME and FinalBurn Neo read them; so can the Dreamcast disc image for its music. Nothing is unpacked to disk.
 - **Side art: more pictures, none cut off**: 2nd Impact, New Generation, 3rd Strike and 4rd Strike make more of the
   game's own art (the opening's sketches and close-ups, the demo's VS screen, the ranking screens' fighters), up to 32
   a game, and each fighter's portrait for Follow the fighters is cut wider and taller, so faces like Ken's and Ibuki's

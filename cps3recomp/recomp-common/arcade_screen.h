@@ -23,7 +23,8 @@
 //   picture's place and the compact menu, Pace each frame (Paced says whether to pace by the screen; WorkDone just
 //   before the picture is shown; Shown just after it, which waits as the frame delay says; on the board's clock instead,
 //   BoardStart for when the next frame starts, and Handed just after the picture is shown), Menu while the in-game menu
-//   is up, and Close at the end (the desktop's mode as it was).
+//   is up, and Close at the end (the desktop's mode as it was). A board whose picture changes while playing (a console's
+//   video mode: its lines, or its rate with its dot clock) says so with SetBoard.
 //
 // The port compiles arcade_screen.cpp, and on Windows links Switchres: include(recomp-common/switchres.cmake) and
 // recomp_switchres(<target>).
@@ -53,8 +54,9 @@ struct MadeMode {
 bool SwitchresBuilt();
 // The desktop of the screen `screen` (0 the main one, then the order the system lists them) switched to a mode of
 // `width` x `height` at `rate` hertz, made by Switchres for the monitor `monitor` (one of kMonitorPresets); false and
-// `error` if it could not be
-bool SwitchresMake(int screen, const char *monitor, int width, int height, double rate, MadeMode &made, std::string &error);
+// `error` if it could not be. Never interlaced, unless `interlaced` (a board that sends its picture so: ArcadeBoard)
+bool SwitchresMake(int screen, const char *monitor, int width, int height, double rate, MadeMode &made, std::string &error,
+                   bool interlaced = false);
 // The picture's size and place on a CRT, in steps either way of kCrtGeometrySteps: Switchres's geometry, the mode's own
 // timings (the picture is never scaled): `width` 2% a step (h_size), `across` 2 of the board's columns a step to the
 // right (h_shift), `down` a line a step (v_shift). A monitor's, so the machine's: one for every port and game
@@ -154,9 +156,17 @@ public:
     // now, and the mode Switchres made now made again with it. Returns whether it took effect on the screen
     bool SetGeometry(const CrtGeometry &geometry);
     const CrtGeometry &Geometry() const { return m_geometry; }
+    // The board's picture as it is now, where it changes while playing (a console's video mode): kept for the modes made
+    // from now, the frame delay and the log. Where the window is full screen in an arcade mode no longer the board's
+    // (ArcadeModeOutdated: other lines, or another rate), its mode made again for the board as it is now, as the window
+    // was given it (SetFullscreen's choices): out of full screen and back, as Follow does, so a CRT shows nothing for a
+    // moment. Returns whether the mode was made again
+    bool SetBoard(SDL_Window *window, const ArcadeBoard &board);
+    const ArcadeBoard &Board() const { return m_board; }
 
 private:
     ArcadeBoard m_board;
+    ArcadeChoices m_chosen; // (SetFullscreen's last choices: SetBoard makes the mode again with them)
     CrtGeometry m_geometry = LoadCrtGeometry();
     int m_columns = 0; // (the columns of the mode Switchres made)
     // (Follow's last choices)

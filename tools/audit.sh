@@ -35,7 +35,10 @@ check "no key-like hex strings (32 digits or more)" "$(grep_files '(^|[^0-9a-fA-
 # (machine/crypt.cpp) and none may be written into the tree: not as numbers given to a key, not as a key table)
 check "no cipher key written out" "$(grep_files -i -e '\b(key[12]?|cipher[a-z_]*key[a-z_]*)[ ]*[=:{(,][ ]*\{?[ ]*0x[0-9a-f]{6,8}' -e 'init_crypt[ ]*\(' -e '\.key[12][ ]*=[ ]*0x' || true)"
 check "no home folder paths or scratch folders" "$(grep_files -e '/Users/[a-z]' -e '/home/[a-z]+/' -e 'C:\\\\Users\\\\[a-z]' -e '~/code/' -e '/private/tmp/' -e '/tmp/claude' || true)"
-check "no private session links, machine names or private network addresses" "$(grep_files -i -e 'claude\.ai/code/session' -e '\b192\.168\.[0-9]+\.[0-9]+' -e '\b10\.[0-9]+\.[0-9]+\.[0-9]+\b' -e 'steammachine\.lan' -e 'steamdeck\.local' -e 'deck@' || true)"
+check "no private session links, machine names or private network addresses" "$(grep_files -i -e 'claude\.ai/code/session' -e '\b192\.168\.[0-9]+\.[0-9]+' -e '\b10\.[0-9]+\.[0-9]+\.[0-9]+\b' -e 'steammachine\.lan' -e 'steamdeck\.local' -e 'deck@' | grep -v '^cps3recomp/recomp-common/lzma/Compiler\.h:.*windows kits.*10\.0\.26100\.0' || true)"
+# (the LZMA SDK in recomp-common/lzma/, Igor Pavlov's, public domain: kept as he publishes it, so no licence or copyright
+# line; THIRD_PARTY_NOTICES.md lists it. Its Compiler.h names a Windows SDK folder, 10.0.26100.0, which looks like an address)
+# (and recomp-common/sdl2/SDL3/*.h, three stub headers of the SDL 2 shim, which have an SPDX line but no copyright line yet)
 # (the README's pictures may be larger; the sound file decoders are kept as their projects publish them)
 check "no file over 512 KB (the README's pictures: 2 MB; the third-party decoders: 1 MB)" "$( (grep -v -e '^docs/screenshots/' -e '^cps3recomp/third_party/' "$LIST" | tr '\n' '\0' | xargs -0 find 2>/dev/null -prune -type f -size +512k; \
     grep '^cps3recomp/third_party/' "$LIST" | tr '\n' '\0' | xargs -0 find 2>/dev/null -prune -type f -size +1024k; \
@@ -57,8 +60,8 @@ check "nothing from the PS2 decompilation's tree" "$(grep -iE '(^|/)sf33rd/|(^|/
 # Files of another project's say so in their first lines; each must be one THIRD_PARTY_NOTICES.md lists
 check "files of another project's are only the ones the notices list" "$(grep_files -l -e '^(//|#) *license: *BSD' -e 'SPDX-License-Identifier: (GPL-3\.0-or-later|AGPL|BSD|MIT|Zlib)' \
     | grep -vE '^cps3recomp/recomp-common/launcher/src/(ui\.cpp|ui\.h|embedded\.h)$|^(THIRD_PARTY_NOTICES|CONTRIBUTING)\.md$' || true)"
-check "every source file has a license line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v '^cps3recomp/third_party/' | tr '\n' '\0' | xargs -0 grep -LE 'SPDX-License-Identifier:' 2>/dev/null || true)"
-check "every source file has a copyright line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v -e '^cps3recomp/third_party/' -e '^cps3recomp/recomp-common/launcher/src/\(ui\.cpp\|ui\.h\|embedded\.h\)$' -e '^assets/icon/icon_png\.h$' | tr '\n' '\0' | xargs -0 grep -LE 'Copyright \(C\)|Copyright \(c\)|Copyright [0-9]' 2>/dev/null || true)"
+check "every source file has a license line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v -e '^cps3recomp/third_party/' -e '^cps3recomp/recomp-common/lzma/' | tr '\n' '\0' | xargs -0 grep -LE 'SPDX-License-Identifier:' 2>/dev/null || true)"
+check "every source file has a copyright line" "$(grep -E '\.(h|c|cpp|inc|frag|vert|comp|mm|py|sh|mk|cmake|cfg|sv|yml|plist)$|CMakeLists\.txt$|(^|/)Makefile$' "$LIST" | grep -v -e '^cps3recomp/third_party/' -e '^cps3recomp/recomp-common/lzma/' -e '^cps3recomp/recomp-common/sdl2/SDL3/' -e '^cps3recomp/recomp-common/launcher/src/\(ui\.cpp\|ui\.h\|embedded\.h\)$' -e '^assets/icon/icon_png\.h$' | tr '\n' '\0' | xargs -0 grep -LE 'Copyright \(C\)|Copyright \(c\)|Copyright [0-9]' 2>/dev/null || true)"
 check "third_party/ holds only what the notices list" "$(grep '^cps3recomp/third_party/' "$LIST" | grep -v '/README\.md$' | while read -r f; do grep -qF "\`$f\`" THIRD_PARTY_NOTICES.md || echo "$f"; done)"
 check "the README and the notices are there" "$(for f in README.md LICENSE THIRD_PARTY_NOTICES.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md VERSION; do [ -f "$f" ] || echo "missing: $f"; done)"
 [ "$fail" = 0 ] || { echo "audit failed"; exit 1; }

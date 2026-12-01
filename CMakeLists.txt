@@ -27,6 +27,7 @@ if (ANDROID)
 endif ()
 
 find_package(ZLIB REQUIRED)
+include(${CR}/recomp-common/archive.cmake) # (recomp_archive: the ROM sets' .zip and .7z, recomp-common/archive.h)
 if (APPLE)
     find_package(SDL3 3.4.16 REQUIRED CONFIG)
 else ()
@@ -50,7 +51,7 @@ set(MACHINE_SOURCES
     ${CR}/machine/state.cpp ${CR}/machine/bus.cpp ${CR}/video/renderer.cpp ${CR}/video/native.cpp ${CR}/video/raster.cpp ${CR}/sound/pcm.cpp ${CR}/sound/native_sound.cpp)
 add_library(cps3machine STATIC ${MACHINE_SOURCES})
 target_include_directories(cps3machine PUBLIC ${CR}/machine ${CR}/video ${CR}/sound ${CR}/runtime ${CR}/port)
-target_link_libraries(cps3machine PUBLIC ZLIB::ZLIB)
+target_link_libraries(cps3machine PUBLIC ZLIB::ZLIB recomp_archive)
 target_compile_options(cps3machine PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_compile_options(cps3machine PUBLIC -fsigned-char)
 

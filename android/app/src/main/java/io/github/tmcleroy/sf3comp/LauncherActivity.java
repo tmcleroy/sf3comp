@@ -67,7 +67,7 @@ public class LauncherActivity extends SDLActivity {
             File roms = new File(home, "roms");
             roms.mkdirs();
             for (String name : files) {
-                if (!name.endsWith(".zip") || new File(roms, name).exists()) {
+                if (!(name.endsWith(".zip") || name.endsWith(".7z")) || new File(roms, name).exists()) {
                     continue;
                 }
                 File partial = new File(roms, name + ".part");

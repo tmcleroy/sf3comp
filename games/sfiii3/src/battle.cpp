@@ -2020,7 +2020,7 @@ void RegisterBattle(Game &game) {
     game.features.push_back({"endless_stage", "Endless battle", "Stages",
                              "Where they fight. Scroll: the stages go by, one after another, and the fighters are carried along. "
                              "Shuffle: a stage that fades into another every so often. Or one stage: 3rd Strike's, or New "
-                             "Generation's or 2nd Impact's (their sets beside this one's, sfiiin.zip and sfiii2n.zip).",
+                             "Generation's or 2nd Impact's (their sets beside this one's, sfiiin and sfiii2n, .zip or .7z).",
                              kFeatureMenuChoices, stages});
     game.features.push_back({"endless_shuffle", "Endless battle", "Shuffle every", "Shuffle: how long they fight on a stage before it fades "
                              "into another.", 0, {"1 minute", "2 minutes", "3 minutes", "5 minutes", "10 minutes"}});
@@ -2044,7 +2044,7 @@ void RegisterBattle(Game &game) {
         game.features.push_back({"viewer_stage", "Stage viewer", "Stage",
                                  "Infinite: every one of 3rd Strike's stages in turn, each scrolling to its end and fading into the "
                                  "next, with its own tune. Or one stage: 3rd Strike's, or New Generation's or 2nd Impact's (their sets "
-                                 "beside this one's, sfiiin.zip and sfiii2n.zip). Changing it while viewing goes to the new one.",
+                                 "beside this one's, sfiiin and sfiii2n, .zip or .7z). Changing it while viewing goes to the new one.",
                                  kFeatureMenuChoices, viewerStages});
         game.features.push_back({"viewer_scroll", "Stage viewer", "Scrolling",
                                  "How the viewer moves across the stage: with the stick, or by itself from one end to the other and "
@@ -2078,7 +2078,7 @@ void RegisterBattle(Game &game) {
         static std::vector<const char *> teamStages = {"Random"};
         teamStages.insert(teamStages.end(), stages.begin() + 2, stages.end());
         game.features.push_back({"team_stage", kTeamPage, "Stage", "Where the teams fight, from the first fight to the last: "
-                                 "3rd Strike's, or New Generation's or 2nd Impact's (their sets beside this one's, sfiiin.zip and sfiii2n.zip).",
+                                 "3rd Strike's, or New Generation's or 2nd Impact's (their sets beside this one's, sfiiin and sfiii2n, .zip or .7z).",
                                  kFeatureMenuChoices, teamStages});
     }
     static const char *const kOrder[kMost] = {"first", "second", "third"};

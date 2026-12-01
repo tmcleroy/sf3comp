@@ -49,6 +49,12 @@ made by `cps3recomp/tools/sync-common.sh` and never changed here; its launcher d
 [wiiparty-recomp](https://github.com/arelkair/wiiparty-recomp)'s by arelkair (GPL-3.0-or-later), and its own
 `THIRD_PARTY_NOTICES.md` has the table, file by file.
 
+### The LZMA SDK (public domain)
+
+`cps3recomp/recomp-common/lzma/` is Igor Pavlov's [LZMA SDK](https://www.7-zip.org/sdk.html) (the 7z archive decoder:
+LZMA, LZMA2, PPMd, BCJ and Delta filters), as he publishes it, put in the public domain by him. It reads the ROM sets
+kept as `.7z`, through recomp-common's `archive.h`. Zip files are read with zlib.
+
 ### Sound file decoders (public domain, or MIT / MIT-0)
 
 | File | Project | Licence |

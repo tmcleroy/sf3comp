@@ -7,6 +7,7 @@
 // LAUNCHER_* definitions (from games/<id>/game.cfg); the collection's (LAUNCHER_COLLECTION) about every game, from
 // the table games.h that tools/gamecfg.py --collection writes from them all.
 
+#include "archive.h"
 #include "launcher.h"
 #include "../../../assets/icon/icon_png.h"
 
@@ -137,13 +138,15 @@ launcher::FileCheck check_rom_set(const GameInfo& game, const std::string& path)
     return check;
 }
 
-// Where in a folder of ROM sets this game's may be: its zip or a folder of its files, by the set's name (and its
+// Where in a folder of ROM sets this game's may be: its .zip or .7z or a folder of its files, by the set's name (and its
 // parent's)
 std::vector<std::filesystem::path> rom_set_candidates(const GameInfo& game, const std::filesystem::path& folder) {
     std::vector<std::filesystem::path> list;
     for (const std::string name : {game.rom_set, game.rom_parent}) {
         if (!name.empty()) {
-            list.push_back(folder / (name + ".zip"));
+            for (const std::string& at : recomp::ArchivePaths(port::DiscPathText(folder), name)) {
+                list.push_back(std::filesystem::u8path(at));
+            }
             list.push_back(folder / name);
         }
     }
@@ -208,15 +211,15 @@ launcher::Description describe_game(const GameInfo& game) {
     intro += "\n\nWhile playing, Back or the screen's Menu button, or Guide (or Start and Select together) on a gamepad, "
              "opens the in-game menu: save states, speed, and every feature.";
     d.file_intro = keep(intro);
-    d.file_empty = keep(std::string("None chosen. Choose ") + game.rom_set + ".zip.");
+    d.file_empty = keep(std::string("None chosen. Choose ") + game.rom_set + " (.zip or .7z).");
 #else
     intro += "\n\nWhile playing, Esc or F1 on the keyboard, or Guide (or Start and Select together) on a gamepad, opens the "
              "in-game menu: save states, speed, and every feature.";
     d.file_intro = keep(intro);
-    d.file_empty = keep(std::string("None chosen. Drop ") + game.rom_set + ".zip or its folder here, or choose the zip.");
+    d.file_empty = keep(std::string("None chosen. Drop ") + game.rom_set + " (.zip or .7z) or its folder here, or choose the file.");
 #endif
     d.file_not_set_up = "The game isn't set up yet. Open the launcher (without --play) once to choose your ROM set.";
-    d.file_filter = {"ROM set (zip)", "zip"};
+    d.file_filter = {"ROM set (zip or 7z)", "zip;7z"};
     d.file_key = "rom";
     d.check = [game](const std::string& path) { return check_rom_set(game, path); };
     // (the custom soundtrack's "Dreamcast arranged", its fourth choice (3rd Strike's: port/main.cpp), only with the
@@ -376,14 +379,14 @@ const launcher::Collection& launcher::describe_collection() {
                   "While playing, Back or the screen's Menu button, or Guide (or Start and Select together) on a gamepad, "
                   "opens the in-game menu.";
         c.find_title = "Add your sets";
-        c.find_detail = "Choose the ROM sets, as many as you like at once, by the set's name (sfiii3nr1.zip, say). Each goes to its game.";
+        c.find_detail = "Choose the ROM sets, as many as you like at once, by the set's name (sfiii3nr1.zip or sfiii3nr1.7z, say). Each goes to its game.";
 #else
         c.intro = "Each game needs your own copy of it: its arcade ROM set. Show the launcher the folder you keep them in, or drop a set "
                   "(or the folder) on this window. The sets stay where they are: the launcher only reads them.\n\n"
                   "While playing, Esc or F1 on the keyboard, or Guide (or Start and Select together) on a gamepad, "
                   "opens the in-game menu.";
         c.find_title = "Look in a folder";
-        c.find_detail = "Finds each game's ROM set in a folder of them, by the set's name (sfiii3nr1.zip, say).";
+        c.find_detail = "Finds each game's ROM set in a folder of them, by the set's name (sfiii3nr1.zip or .7z, say).";
 #endif
         for (const GameInfo& game : kGames) {
             // (each game's folder is named by its name, as its own launcher's was: what a player had before the

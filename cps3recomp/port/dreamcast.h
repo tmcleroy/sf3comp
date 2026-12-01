@@ -3,8 +3,8 @@
 //
 // Files from a Dreamcast disc image the player has (the Dreamcast version's arranged music, say: Game::dreamcastMusic).
 // The image is the disc's high-density area as dumps give it: a .cue (Redump: "REM HIGH-DENSITY AREA" and its tracks)
-// or a .gdi (TOSEC: the track at LBA 45000), with their track files beside them, or a .zip holding one of those with its
-// tracks (read through once, unpacked as it goes: nothing is unpacked to disk but the files asked for). Its file system
+// or a .gdi (TOSEC: the track at LBA 45000), with their track files beside them, or a .zip or .7z holding one of those with
+// its tracks (the track unpacked in memory when read: nothing is unpacked to disk but the files asked for). Its file system
 // is ISO 9660 at LBA 45000 on, its sectors 2352 bytes (mode 1: 2048 of data after 16) or 2048.
 #pragma once
 
@@ -14,7 +14,7 @@
 
 namespace port {
 
-// The disc images in a folder, by their endings (.cue, .gdi, .zip): what CopyFromDisc may be given
+// The disc images in a folder, by their endings (.cue, .gdi, .zip, .7z): what CopyFromDisc may be given
 std::vector<std::string> DiscImagesIn(const std::string &folder);
 
 // Copies the files named (by their paths on the disc, "SOUND/27_C_AFR.ADX", any case) from the image into `folder`

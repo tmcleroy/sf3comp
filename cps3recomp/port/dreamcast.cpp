@@ -4,7 +4,7 @@
 // Files from a Dreamcast disc image: dreamcast.h.
 #include "dreamcast.h"
 
-#include <zlib.h>
+#include "archive.h"
 
 #include <algorithm>
 #include <cctype>
@@ -71,83 +71,15 @@ namespace {
         }
     };
 
-    // A zip file's list of files (zip.h's shape: romset.cpp's reader, with the sizes a track needs)
+    // An archive's (.zip or .7z, recomp-common's archive.h) list of files, and a file of it by its name (any case, folders
+    // left off)
     struct Zip {
-        struct Entry {
-            std::string name;
-            uint64_t packed = 0, size = 0, offset = 0;
-            uint16_t method = 0;
-        };
-        std::filesystem::path path;
-        std::vector<Entry> entries;
-
+        std::shared_ptr<recomp::Archive> archive = std::make_shared<recomp::Archive>();
         bool Open(const std::filesystem::path &file) {
-            path = file;
-            std::ifstream f(file, std::ios::binary | std::ios::ate);
-            if (!f) {
-                return false;
-            }
-            const uint64_t size = static_cast<uint64_t>(f.tellg());
-            const uint64_t tailSize = std::min<uint64_t>(size, 65536 + 22);
-            std::vector<uint8_t> tail(tailSize);
-            f.seekg(static_cast<std::streamoff>(size - tailSize));
-            f.read(reinterpret_cast<char *>(tail.data()), static_cast<std::streamsize>(tailSize));
-            if (!f) {
-                return false;
-            }
-            int64_t end = -1;
-            for (int64_t at = static_cast<int64_t>(tailSize) - 22; at >= 0; at--) {
-                if (Le32(&tail[static_cast<size_t>(at)]) == 0x06054B50) {
-                    end = at;
-                    break;
-                }
-            }
-            if (end < 0) {
-                return false;
-            }
-            const uint32_t count = Le16(&tail[end + 10]), dirSize = Le32(&tail[end + 12]), dirAt = Le32(&tail[end + 16]);
-            std::vector<uint8_t> dir(dirSize);
-            f.seekg(dirAt);
-            f.read(reinterpret_cast<char *>(dir.data()), dirSize);
-            if (!f) {
-                return false;
-            }
-            size_t at = 0;
-            for (uint32_t n = 0; n < count && at + 46 <= dir.size() && Le32(&dir[at]) == 0x02014B50; n++) {
-                Entry e;
-                e.method = Le16(&dir[at + 10]);
-                e.packed = Le32(&dir[at + 20]);
-                e.size = Le32(&dir[at + 24]);
-                e.offset = Le32(&dir[at + 42]);
-                const size_t nameLen = Le16(&dir[at + 28]), extraLen = Le16(&dir[at + 30]);
-                if (at + 46 + nameLen + extraLen > dir.size()) {
-                    break;
-                }
-                e.name.assign(reinterpret_cast<const char *>(&dir[at + 46]), nameLen);
-                // (zip64: the sizes and the place in its extra field, those that were too large for the record)
-                for (size_t x = at + 46 + nameLen; x + 4 <= at + 46 + nameLen + extraLen;) {
-                    const uint16_t id = Le16(&dir[x]), len = Le16(&dir[x + 2]);
-                    if (id == 1) {
-                        size_t v = x + 4;
-                        auto take = [&](uint64_t &field) {
-                            if (field == 0xFFFFFFFFu && v + 8 <= x + 4 + len) {
-                                field = Le32(&dir[v]) | (static_cast<uint64_t>(Le32(&dir[v + 4])) << 32);
-                                v += 8;
-                            }
-                        };
-                        take(e.size);
-                        take(e.packed);
-                        take(e.offset);
-                    }
-                    x += 4 + len;
-                }
-                entries.push_back(e);
-                at += 46 + nameLen + extraLen + Le16(&dir[at + 32]);
-            }
-            return !entries.empty();
+            return archive->Open(PathText(file)) && !archive->entries.empty();
         }
-        const Entry *Find(const std::string &name) const {
-            for (const Entry &e : entries) {
+        const recomp::Archive::Entry *Find(const std::string &name) const {
+            for (const recomp::Archive::Entry &e : archive->entries) {
                 const size_t slash = e.name.find_last_of('/');
                 if (Lower(slash == std::string::npos ? e.name : e.name.substr(slash + 1)) == Lower(name)) {
                     return &e;
@@ -155,122 +87,44 @@ namespace {
             }
             return nullptr;
         }
-        // Where an entry's packed data starts
-        bool DataAt(const Entry &e, uint64_t &at) const {
-            std::ifstream f(path, std::ios::binary);
-            uint8_t local[30];
-            f.seekg(static_cast<std::streamoff>(e.offset));
-            f.read(reinterpret_cast<char *>(local), 30);
-            if (!f || Le32(local) != 0x04034B50) {
+        bool ReadSmall(const recomp::Archive::Entry &e, std::string &text) const {
+            std::vector<uint8_t> data;
+            if (e.size >= (1u << 20) || !archive->Read(e, data)) {
                 return false;
             }
-            at = e.offset + 30 + Le16(&local[26]) + Le16(&local[28]);
+            text.assign(data.begin(), data.end());
             return true;
         }
-        bool ReadSmall(const Entry &e, std::string &text) const {
-            std::unique_ptr<Bytes> bytes = Open(e);
-            text.resize(static_cast<size_t>(e.size));
-            return bytes && e.size < (1u << 20) && bytes->ReadAt(0, reinterpret_cast<uint8_t *>(text.data()), text.size());
-        }
-        std::unique_ptr<Bytes> Open(const Entry &e) const;
+        std::unique_ptr<Bytes> Open(const recomp::Archive::Entry &e) const;
     };
 
-    // ... a file packed in a zip: stored, read where asked; deflated, unpacked from its start as far as asked (asked for
-    // an earlier place, it starts again: the reads here mostly go forward)
-    struct ZipBytes : Bytes {
-        std::ifstream file;
-        uint64_t start = 0, packed = 0, size = 0;
-        bool deflated = false;
-        z_stream z = {};
-        bool begun = false;
-        uint64_t at = 0;        // (unpacked so far)
-        uint64_t readPacked = 0;
-        std::vector<uint8_t> in = std::vector<uint8_t>(1 << 16);
-
-        ~ZipBytes() override {
-            if (begun) {
-                inflateEnd(&z);
-            }
-        }
-        bool Begin() {
-            if (begun) {
-                inflateEnd(&z);
-            }
-            z = {};
-            begun = inflateInit2(&z, -MAX_WBITS) == Z_OK;
-            at = 0;
-            readPacked = 0;
-            return begun;
-        }
-        // Unpacks `size` bytes on into `out` (null: passed over)
-        bool Unpack(uint8_t *out, uint64_t count) {
-            std::vector<uint8_t> scratch;
-            while (count > 0) {
-                const size_t step = static_cast<size_t>(std::min<uint64_t>(count, 1 << 20));
-                uint8_t *to = out;
-                if (!to) {
-                    scratch.resize(step);
-                    to = scratch.data();
-                }
-                z.next_out = to;
-                z.avail_out = static_cast<uInt>(step);
-                while (z.avail_out > 0) {
-                    if (z.avail_in == 0) {
-                        const uint64_t want = std::min<uint64_t>(in.size(), packed - readPacked);
-                        if (want == 0) {
-                            return false;
-                        }
-                        file.clear();
-                        file.seekg(static_cast<std::streamoff>(start + readPacked));
-                        file.read(reinterpret_cast<char *>(in.data()), static_cast<std::streamsize>(want));
-                        if (file.gcount() != static_cast<std::streamsize>(want)) {
-                            return false;
-                        }
-                        readPacked += want;
-                        z.next_in = in.data();
-                        z.avail_in = static_cast<uInt>(want);
-                    }
-                    const int result = inflate(&z, Z_NO_FLUSH);
-                    if (result != Z_OK && !(result == Z_STREAM_END && z.avail_out == 0)) {
-                        return false;
-                    }
-                }
-                at += step;
-                count -= step;
-                if (out) {
-                    out += step;
-                }
-            }
-            return true;
-        }
+    // ... a file packed in an archive: unpacked whole the first time it is read (the archive reader unpacks a file at a
+    // time: a disc's data track, some hundreds of MB, is held in memory while the files are copied from it)
+    struct ArchiveBytes : Bytes {
+        std::shared_ptr<recomp::Archive> archive;
+        recomp::Archive::Entry entry;
+        std::vector<uint8_t> data;
+        bool loaded = false;
         bool ReadAt(uint64_t where, uint8_t *out, size_t count) override {
-            if (where + count > size) {
-                return false;
-            }
-            if (!deflated) {
-                file.clear();
-                file.seekg(static_cast<std::streamoff>(start + where));
-                file.read(reinterpret_cast<char *>(out), static_cast<std::streamsize>(count));
-                return file.gcount() == static_cast<std::streamsize>(count);
-            }
-            if (!begun || where < at) {
-                if (!Begin()) {
+            if (!loaded) {
+                loaded = archive->Read(entry, data);
+                archive->Forget();
+                if (!loaded) {
                     return false;
                 }
             }
-            return Unpack(nullptr, where - at) && Unpack(out, count);
+            if (where + count > data.size()) {
+                return false;
+            }
+            memcpy(out, data.data() + where, count);
+            return true;
         }
     };
 
-    std::unique_ptr<Bytes> Zip::Open(const Entry &e) const {
-        auto bytes = std::make_unique<ZipBytes>();
-        bytes->file.open(path, std::ios::binary);
-        if (!bytes->file || !DataAt(e, bytes->start) || (e.method != 0 && e.method != 8)) {
-            return nullptr;
-        }
-        bytes->packed = e.packed;
-        bytes->size = e.size;
-        bytes->deflated = e.method == 8;
+    std::unique_ptr<Bytes> Zip::Open(const recomp::Archive::Entry &e) const {
+        auto bytes = std::make_unique<ArchiveBytes>();
+        bytes->archive = archive;
+        bytes->entry = e;
         return bytes;
     }
 
@@ -348,13 +202,13 @@ namespace {
         const std::string ending = Lower(PathText(image.extension()));
         std::string file;
         uint32_t sectorSize = 0;
-        if (ending == ".zip") {
+        if (recomp::HasArchiveEnding(PathText(image))) {
             auto zip = std::make_shared<Zip>();
             if (!zip->Open(image)) {
-                error = "not a zip file this reads";
+                error = "not a .zip or .7z file this reads";
                 return false;
             }
-            for (const Zip::Entry &e : zip->entries) {
+            for (const recomp::Archive::Entry &e : zip->archive->entries) {
                 const std::string name = Lower(e.name);
                 const bool gdi = name.size() > 4 && name.compare(name.size() - 4, 4, ".gdi") == 0;
                 if (!gdi && !(name.size() > 4 && name.compare(name.size() - 4, 4, ".cue") == 0)) {
@@ -362,9 +216,9 @@ namespace {
                 }
                 std::string sheet;
                 if (zip->ReadSmall(e, sheet) && TrackOf(sheet, gdi, file, sectorSize)) {
-                    const Zip::Entry *data = zip->Find(std::filesystem::path(file).filename().string());
+                    const recomp::Archive::Entry *data = zip->Find(std::filesystem::path(file).filename().string());
                     if (!data) {
-                        error = "the zip has not the track " + file;
+                        error = "the archive has not the track " + file;
                         return false;
                     }
                     track.bytes = zip->Open(*data);
@@ -459,7 +313,7 @@ bool LooksLikeDisc(const std::string &image) {
     if (!zip.Open(path)) {
         return false;
     }
-    for (const Zip::Entry &e : zip.entries) {
+    for (const recomp::Archive::Entry &e : zip.archive->entries) {
         const std::string name = Lower(e.name);
         if (name.size() > 4 && (name.compare(name.size() - 4, 4, ".cue") == 0 || name.compare(name.size() - 4, 4, ".gdi") == 0)) {
             return true;
@@ -490,7 +344,7 @@ std::vector<std::string> DiscImagesIn(const std::string &folder) {
     for (std::filesystem::directory_iterator each(TextPath(folder), error); !error && each != std::filesystem::directory_iterator();
          each.increment(error)) {
         const std::string ending = Lower(PathText(each->path().extension()));
-        if (ending == ".cue" || ending == ".gdi" || ending == ".zip") {
+        if (ending == ".cue" || ending == ".gdi" || recomp::HasArchiveEnding(PathText(each->path().filename()))) {
             images.push_back(PathText(each->path()));
         }
     }
