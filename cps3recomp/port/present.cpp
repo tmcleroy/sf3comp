@@ -557,10 +557,11 @@ void Presenter::BlurPass(SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass
 }
 
 // The picture (the top left `width` x `height` of `picture`, a texture `textureW` x `textureH`, drawn over `where`) into
-// a quarter, an eighth and a sixteenth of its size as the window shows it, blurred there in two rounds across and down
+// a quarter and an eighth of its size as the window shows it, blurred there in two rounds across and down (at an eighth,
+// not a sixteenth: the blur half as wide as it was, which hid too much of the game)
 void Presenter::BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *picture, float textureW, float textureH, float width, float height,
                           const SDL_FRect &where) {
-    const int div[4] = {4, 8, 16, 16};
+    const int div[4] = {4, 8, 8, 8}; // (the third the same size as the second: a plain copy)
     int w[4], h[4];
     for (int i = 0; i < 4; i++) {
         w[i] = std::max(8, static_cast<int>(where.w / static_cast<float>(div[i])));
@@ -591,7 +592,7 @@ void Presenter::BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *pictur
     BlurPass(commands, nullptr, m_bd[0], picture, 0, 0, 1, part);
     BlurPass(commands, nullptr, m_bd[1], m_bd[0], 0, 0, 1, all); // (each a plain halving: the mean of four texels)
     BlurPass(commands, nullptr, m_bd[2], m_bd[1], 0, 0, 1, all);
-    // (two rounds of across and down, the taps two texels apart: a sixteenth of the picture is about 90 texels across)
+    // (two rounds of across and down, the taps two texels apart: an eighth of the picture is about 180 texels across)
     const float sx = 2.0f / static_cast<float>(w[2]), sy = 2.0f / static_cast<float>(h[2]);
     BlurPass(commands, nullptr, m_bd[3], m_bd[2], sx, 0, 1, all);
     BlurPass(commands, nullptr, m_bd[2], m_bd[3], 0, sy, 1, all);
@@ -602,7 +603,7 @@ void Presenter::BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *pictur
 }
 
 // SDL's renderer: the picture (`sourceW` x `sourceH`, the top left of `picture`) halved with linear filtering into
-// small textures, down to about 20 across, and the last stretched to cover the window, dimmed; nothing is read back
+// small textures, down to about 40 across, and the last stretched to cover the window, dimmed; nothing is read back
 void Presenter::RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, const SDL_FRect &where) {
     if (m_blurTextures.empty() || static_cast<int>(sourceW) != m_blurFromW || static_cast<int>(sourceH) != m_blurFromH) {
         for (SDL_Texture *t : m_blurTextures) {
@@ -611,7 +612,8 @@ void Presenter::RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, c
         m_blurTextures.clear();
         m_blurFromW = static_cast<int>(sourceW);
         m_blurFromH = static_cast<int>(sourceH);
-        for (int bw = m_blurFromW / 2, bh = m_blurFromH / 2; bw >= 20 && bh >= 12; bw /= 2, bh /= 2) {
+        // (halved down to about 40 across: half as blurred as down to 20, which hid too much of the game)
+        for (int bw = m_blurFromW / 2, bh = m_blurFromH / 2; bw >= 40 && bh >= 24; bw /= 2, bh /= 2) {
             SDL_Texture *t = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, bw, bh);
             if (!t) {
                 break;
