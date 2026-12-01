@@ -4,6 +4,7 @@ package io.github.tmcleroy.sf3comp;
 
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -40,6 +41,13 @@ public class GameActivity extends SDLActivity {
             Os.setenv("RECOMP_FOLDER", text(intent.getStringExtra(EXTRA_FOLDER)), true);
             Os.setenv("RECOMP_LOG", text(intent.getStringExtra(EXTRA_LOG)), true);
             Os.setenv("CPS3RECOMP_SHADERS", unpackShaders().getPath(), true);
+            // (the sound device's own block size, frames: the game asks AAudio for a whole number of them,
+            // cps3recomp/port/frontend_sdl.cpp's AudioFrames)
+            AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+            String burst = audio == null ? null : audio.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER);
+            String rate = audio == null ? null : audio.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE);
+            Os.setenv("RECOMP_AUDIO_BURST", text(burst), true);
+            Os.setenv("RECOMP_AUDIO_RATE", text(rate), true);
         } catch (ErrnoException e) {
             Log.w("sf3comp", "setenv: " + e);
         }
