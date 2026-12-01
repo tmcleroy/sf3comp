@@ -152,7 +152,7 @@ private:
     void BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *picture, float textureW, float textureH, float width, float height,
                    const SDL_FRect &where);
     void ReleaseBlur();
-    // (SDL's renderer: the picture halved with linear filtering down to about 320 / BackdropDivisor across)
+    // (SDL's renderer: the picture halved with linear filtering down to about BackdropSmallest across)
     std::vector<SDL_Texture *> m_blurTextures;
     int m_blurFromW = 0, m_blurFromH = 0, m_blurMadeStrength = 0;
     void RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, const SDL_FRect &where);

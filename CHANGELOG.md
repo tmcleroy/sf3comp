@@ -14,8 +14,7 @@
   game's own picture as it plays, enlarged to cover the side, blurred and dimmed, never over the picture, in place of the
   bezels. It is drawn by the graphics card (the picture made smaller in a few tiny passes, then stretched over the
   window) in every way the picture is shown, under a CRT shader too, so there is no added lag. **Side art blur**,
-  beside it, sets how blurred: Medium (the default), Light (half as much) or Heavy (twice, as it first was), changed as
-  you choose it.
+  beside it, sets how blurred: Medium (the default), Light (half as much) or Heavy (twice), changed as you choose it.
 - **Side art picture's first choice is now "Title and opening"** (it was "As the game has them"): the game's title on
   the left and a picture from its opening on the right, as before; only the name says so now.
 - **Bezels and side art in their own page** (in the menu, under Display): the Bezels and Side art rows moved out of the

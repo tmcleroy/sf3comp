@@ -666,7 +666,7 @@ void Shading::Backdrop(const SDL_FRect &where, int windowWidth, int windowHeight
     BackdropPass(m_picture, 0, w[0], h[0], 0, 0, 1, all);
     BackdropPass(m_bd[0], 1, w[1], h[1], 0, 0, 1, all);
     BackdropPass(m_bd[1], 2, w[2], h[2], 0, 0, 1, all);
-    const float sx = 2.0f / static_cast<float>(w[2]), sy = 2.0f / static_cast<float>(h[2]);
+    const float sx = 1.0f / static_cast<float>(w[2]), sy = 1.0f / static_cast<float>(h[2]);
     BackdropPass(m_bd[2], 3, w[3], h[3], sx, 0, 1, all);
     BackdropPass(m_bd[3], 2, w[2], h[2], 0, sy, 1, all);
     BackdropPass(m_bd[2], 3, w[3], h[3], sx, 0, 1, all);

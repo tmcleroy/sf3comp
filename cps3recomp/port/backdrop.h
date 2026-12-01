@@ -14,12 +14,18 @@ namespace port {
 // How bright the backdrop is, of the picture's own brightness
 constexpr float kBackdropBright = 0.55f;
 
-// How far the picture is made smaller before it is blurred there (a divisor of its size as the window shows it; the
-// blur's taps are the same, so twice the divisor is twice as wide a blur), by Side art blur's choice: 0 Medium, an
-// eighth; 1 Light, a quarter (half as blurred); 2 Heavy, a sixteenth (twice: as Blurred game first was, which hid
-// too much of the game for most). SDL's renderer halves the picture down to about 320 / this across (40 at Medium).
+// How wide the blur is, by Side art blur's choice (0 Medium, 1 Light, 2 Heavy): the picture is made smaller, a divisor
+// of its size as the window shows it, and blurred there with taps a texel apart. Medium: an eighth; Light: a quarter
+// (half as wide); Heavy: a sixteenth (twice). The blur's width goes as the divisor times the taps' spacing: these are a
+// notch lighter each than Blurred game first had them (the same divisors, the taps two texels apart, which also showed
+// them as a faint lattice over sharp edges, red text, say).
 inline int BackdropDivisor(int strength) {
     return strength == 1 ? 4 : strength == 2 ? 16 : 8;
+}
+// (SDL's renderer, which only halves the picture with linear filtering: the smallest it is halved to, across, each
+// halving twice as blurred: 160 Light, 80 Medium, 40 Heavy)
+inline int BackdropSmallest(int strength) {
+    return strength == 1 ? 160 : strength == 2 ? 40 : 80;
 }
 
 // The part of the picture (a texture of the picture's shape, as shown) drawn over a window `windowW` x `windowH`: the
