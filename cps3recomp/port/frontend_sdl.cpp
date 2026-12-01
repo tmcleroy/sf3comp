@@ -368,8 +368,33 @@ void Port::ExportPictures() {
 #endif
 }
 
+// The sound device's buffer, frames: small, so that little waits there. On Android it is a whole number of
+// the device's own blocks (GameActivity.java's RECOMP_AUDIO_BURST, often 192 or 240), at least 10 ms of them:
+// 256, the size elsewhere, is no multiple of those, and AAudio given it (with room for only two) ran short
+// at a steady beat, a crackle every half second or so (a Retroid Pocket 5, cps2recomp). CPS3RECOMP_AUDIO_FRAMES
+// sets it.
+static int AudioFrames() {
+    if (const char *forced = getenv("CPS3RECOMP_AUDIO_FRAMES"); forced && atoi(forced) > 0) {
+        return atoi(forced);
+    }
+#ifdef __ANDROID__
+    const char *burstText = getenv("RECOMP_AUDIO_BURST");
+    const char *rateText = getenv("RECOMP_AUDIO_RATE");
+    const int burst = burstText ? atoi(burstText) : 0;
+    const int rate = rateText && atoi(rateText) > 0 ? atoi(rateText) : 48000;
+    if (burst <= 0) {
+        return rate / 50; // (not told: 20 ms, SDL's own choice on Android)
+    }
+    const int least = rate / 100;
+    return std::max(1, (least + burst - 1) / burst) * burst;
+#else
+    return 256;
+#endif
+}
+
 int RunWindowed(Port &port) {
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "256");
+    const int audioFrames = AudioFrames();
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, std::to_string(audioFrames).c_str());
     if (!port.opt.settingsPath.empty()) {
         g_bindings = LoadBindings(port.opt.settingsPath, Table());
     }
@@ -614,7 +639,9 @@ int RunWindowed(Port &port) {
     // Sound: how much is kept waiting to be played (seconds), and how much is too much. The device is asked
     // for small buffers, so that little waits there either. (CPS3RECOMP_AUDIO_LOG: what is waiting, printed
     // once a second, and nothing heard.)
-    constexpr double kAudioWaiting = 0.028, kAudioMost = 0.11;
+    // (A device taking bigger blocks, Android's, needs more waiting: each frame's sound comes all at once,
+    // and a block must find what it takes.)
+    const double kAudioWaiting = std::max(0.028, 0.012 + 2.0 * audioFrames / 48000), kAudioMost = std::max(0.11, kAudioWaiting + 0.08);
     const bool audioLog = getenv("CPS3RECOMP_AUDIO_LOG") != nullptr;
     double audioLeast = 1;
     int audioDropped = 0;
