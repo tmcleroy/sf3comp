@@ -594,8 +594,8 @@ void Presenter::BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *pictur
     BlurPass(commands, nullptr, m_bd[0], picture, 0, 0, 1, part);
     BlurPass(commands, nullptr, m_bd[1], m_bd[0], 0, 0, 1, all); // (each a plain halving: the mean of four texels)
     BlurPass(commands, nullptr, m_bd[2], m_bd[1], 0, 0, 1, all);
-    // (two rounds of across and down, the taps two texels apart: at an eighth, 1440 pixels across are 180 texels)
-    const float sx = 2.0f / static_cast<float>(w[2]), sy = 2.0f / static_cast<float>(h[2]);
+    // (two rounds of across and down, the taps a texel apart: at an eighth, 1440 pixels across are 180 texels)
+    const float sx = 1.0f / static_cast<float>(w[2]), sy = 1.0f / static_cast<float>(h[2]);
     BlurPass(commands, nullptr, m_bd[3], m_bd[2], sx, 0, 1, all);
     BlurPass(commands, nullptr, m_bd[2], m_bd[3], 0, sy, 1, all);
     BlurPass(commands, nullptr, m_bd[3], m_bd[2], sx, 0, 1, all);
@@ -605,7 +605,7 @@ void Presenter::BuildBlur(SDL_GPUCommandBuffer *commands, SDL_GPUTexture *pictur
 }
 
 // SDL's renderer: the picture (`sourceW` x `sourceH`, the top left of `picture`) halved with linear filtering into
-// small textures, down to about 320 / BackdropDivisor across (40 at Medium), and the last stretched to cover the window,
+// small textures, down to about BackdropSmallest across (80 at Medium), and the last stretched to cover the window,
 // dimmed; nothing is read back
 void Presenter::RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, const SDL_FRect &where) {
     if (m_blurTextures.empty() || static_cast<int>(sourceW) != m_blurFromW || static_cast<int>(sourceH) != m_blurFromH ||
@@ -617,8 +617,8 @@ void Presenter::RenderBlur(SDL_Texture *picture, float sourceW, float sourceH, c
         m_blurFromW = static_cast<int>(sourceW);
         m_blurFromH = static_cast<int>(sourceH);
         m_blurMadeStrength = m_blurStrength;
-        // (each halving twice as blurred: down to about 80 across (Light), 40 (Medium) or 20 (Heavy))
-        const int smallest = 320 / port::BackdropDivisor(m_blurStrength);
+        // (each halving twice as blurred: down to about 160 across (Light), 80 (Medium) or 40 (Heavy))
+        const int smallest = port::BackdropSmallest(m_blurStrength);
         for (int bw = m_blurFromW / 2, bh = m_blurFromH / 2; bw >= smallest && bh >= smallest * 3 / 5; bw /= 2, bh /= 2) {
             SDL_Texture *t = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, bw, bh);
             if (!t) {

@@ -90,7 +90,7 @@ For tests, `--keys TICK:cpictures_export` chooses it.
 blurred and dimmed to 55%, under the picture and never over it. The crop is half way between covering and stretching, so
 a wider window still shows the action. It is drawn on the graphics card, in every way the picture is shown: SDL's GPU API
 (the picture made a quarter of its size, halved with linear filtering to the size Side art blur blurs at, 1/8 for
-Medium, 1/4 for Light, 1/16 for Heavy, four small separable 9-tap passes there, then one stretch over the window), OpenGL under a RetroArch shader (the same passes, from the picture before the shader), and
+Medium, 1/4 for Light, 1/16 for Heavy, four small separable 9-tap passes there, the taps a texel apart, then one stretch over the window), OpenGL under a RetroArch shader (the same passes, from the picture before the shader), and
 SDL's renderer (linear halvings). Nothing is read back and no pixel is blurred on the processor, so it adds no input lag.
 It takes the bezels' place (the bezels are not drawn while it is on), and only fills what lies outside the picture, with
 widescreen and zoom as with the other choices. The Bezels and Side art rows are on their own page under Display.

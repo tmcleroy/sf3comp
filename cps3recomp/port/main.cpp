@@ -240,7 +240,7 @@ void RegisterPortFeatures() {
         TheGame().features.push_back({"side_art_blur", "Display", "Side art blur",
                                       "With Side art on Blurred game: how blurred the sides are. Medium: the game still made "
                                       "out behind the blur. Light: half as blurred, the game plainer. Heavy: twice as "
-                                      "blurred, only its colours left.",
+                                      "blurred, its shapes soft.",
                                       0, {"Medium", "Light", "Heavy"}});
         TheGame().features.push_back({"side_art_size", "Display", "Side art size",
                                       "Fit: each picture whole, as large as fits, over a blurred copy of itself. Fill: made as large as "
