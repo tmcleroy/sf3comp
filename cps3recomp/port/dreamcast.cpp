@@ -98,33 +98,21 @@ namespace {
         std::unique_ptr<Bytes> Open(const recomp::Archive::Entry &e) const;
     };
 
-    // ... a file packed in an archive: unpacked whole the first time it is read (the archive reader unpacks a file at a
-    // time: a disc's data track, some hundreds of MB, is held in memory while the files are copied from it)
+    // ... a file packed in an archive (archive.h's OpenFile: a zip's read as asked, never held whole; a 7z's unpacked
+    // whole at the first read)
     struct ArchiveBytes : Bytes {
-        std::shared_ptr<recomp::Archive> archive;
-        recomp::Archive::Entry entry;
-        std::vector<uint8_t> data;
-        bool loaded = false;
+        std::unique_ptr<recomp::ArchiveFile> file;
         bool ReadAt(uint64_t where, uint8_t *out, size_t count) override {
-            if (!loaded) {
-                loaded = archive->Read(entry, data);
-                archive->Forget();
-                if (!loaded) {
-                    return false;
-                }
-            }
-            if (where + count > data.size()) {
-                return false;
-            }
-            memcpy(out, data.data() + where, count);
-            return true;
+            return file->ReadAt(where, out, count);
         }
     };
 
     std::unique_ptr<Bytes> Zip::Open(const recomp::Archive::Entry &e) const {
         auto bytes = std::make_unique<ArchiveBytes>();
-        bytes->archive = archive;
-        bytes->entry = e;
+        bytes->file = archive->OpenFile(e);
+        if (!bytes->file) {
+            return nullptr;
+        }
         return bytes;
     }
 

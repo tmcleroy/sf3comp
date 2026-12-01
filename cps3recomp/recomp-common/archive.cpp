@@ -430,6 +430,170 @@ bool Archive::Read(const Entry &e, std::vector<uint8_t> &data) const {
     return data.size() == e.size && (!e.hasCrc || Crc(data) == e.crc);
 }
 
+namespace {
+
+// A zip's stored or deflated file, read from the archive as asked
+struct ZipFile : ArchiveFile {
+    FILE *file = nullptr;
+    uint64_t start = 0, packed = 0;
+    bool deflated = false;
+    z_stream z = {};
+    bool begun = false;
+    uint64_t at = 0, readPacked = 0; // (unpacked so far; read of the packed data so far)
+    std::vector<uint8_t> in = std::vector<uint8_t>(1 << 16);
+
+    ~ZipFile() override {
+        if (begun) {
+            inflateEnd(&z);
+        }
+        if (file) {
+            fclose(file);
+        }
+    }
+    bool Begin() {
+        if (begun) {
+            inflateEnd(&z);
+        }
+        z = {};
+        begun = inflateInit2(&z, -MAX_WBITS) == Z_OK;
+        at = readPacked = 0;
+        return begun;
+    }
+    // Unpacks `count` bytes on into `out` (null: passed over)
+    bool Unpack(uint8_t *out, uint64_t count) {
+        std::vector<uint8_t> scratch;
+        while (count > 0) {
+            const size_t step = static_cast<size_t>(std::min<uint64_t>(count, 1 << 20));
+            uint8_t *to = out;
+            if (!to) {
+                scratch.resize(step);
+                to = scratch.data();
+            }
+            z.next_out = to;
+            z.avail_out = static_cast<uInt>(step);
+            while (z.avail_out > 0) {
+                // (all the packed data read, inflate may still have more to give: a long match at the end)
+                const size_t want = static_cast<size_t>(std::min<uint64_t>(in.size(), packed - readPacked));
+                if (z.avail_in == 0 && want > 0) {
+                    if (!ReadAt(file, static_cast<int64_t>(start + readPacked), in.data(), want)) {
+                        return false;
+                    }
+                    readPacked += want;
+                    z.next_in = in.data();
+                    z.avail_in = static_cast<uInt>(want);
+                }
+                const uInt before = z.avail_out;
+                const int result = inflate(&z, Z_NO_FLUSH);
+                if (result == Z_STREAM_END ? z.avail_out != 0 : result != Z_OK || (z.avail_in == 0 && want == 0 && z.avail_out == before)) {
+                    return false; // (ended early, damaged, or nothing more to give)
+                }
+            }
+            at += step;
+            count -= step;
+            if (out) {
+                out += step;
+            }
+        }
+        return true;
+    }
+    static bool ReadAt(FILE *f, int64_t where, uint8_t *out, size_t count) {
+        return recomp::ReadAt(f, where, out, count);
+    }
+    bool ReadAt(uint64_t where, uint8_t *out, size_t count) override {
+        if (where > size || count > size - where) {
+            return false;
+        }
+        if (!deflated) {
+            return ReadAt(file, static_cast<int64_t>(start + where), out, count);
+        }
+        if ((!begun || where < at) && !Begin()) {
+            return false;
+        }
+        return Unpack(nullptr, where - at) && Unpack(out, count);
+    }
+};
+
+// Any other: unpacked whole at the first read (a 7z's: its block, taken from the archive rather than copied, so a
+// file of a GB needs a GB, not two)
+struct WholeFile : ArchiveFile {
+    Archive archive;
+    Archive::Entry entry;
+    std::vector<uint8_t> data; // (a zip's)
+    Byte *block = nullptr;     // (a 7z's: its block, the file at `offset` in it)
+    size_t offset = 0;
+    bool tried = false, ok = false;
+
+    ~WholeFile() override {
+        if (block) {
+            ISzAlloc_Free(&kAlloc, block);
+        }
+    }
+    bool Load() {
+        if (archive.kind != Archive::Kind::SevenZip) {
+            return archive.Read(entry, data) && data.size() == size;
+        }
+        Archive::State &s = *archive.state;
+        std::lock_guard<std::mutex> hold(s.lock);
+        size_t got = 0;
+        if (SzArEx_Extract(&s.db, &s.look.vt, static_cast<UInt32>(entry.index), &s.block, &s.unpacked, &s.unpackedSize, &offset, &got,
+                           &kAlloc, &kAlloc) != SZ_OK || got != size) {
+            return false;
+        }
+        block = s.unpacked;
+        s.unpacked = nullptr;
+        s.unpackedSize = 0;
+        s.block = 0xFFFFFFFF;
+        return true;
+    }
+    bool ReadAt(uint64_t where, uint8_t *out, size_t count) override {
+        if (!tried) {
+            tried = true;
+            ok = Load();
+        }
+        if (!ok || where > size || count > size - where) {
+            return false;
+        }
+        if (count) {
+            memcpy(out, block ? block + offset + where : data.data() + where, count);
+        }
+        return true;
+    }
+};
+
+} // namespace
+
+std::unique_ptr<ArchiveFile> Archive::OpenFile(const Entry &e) const {
+    if (!state) {
+        return nullptr;
+    }
+    if (kind == Kind::Zip) {
+        if (e.index >= state->zip.size()) {
+            return nullptr;
+        }
+        const State::ZipEntry &z = state->zip[e.index];
+        if (!(z.flags & 1) && (z.method == 0 || z.method == 8)) {
+            auto file = std::make_unique<ZipFile>();
+            file->file = OpenRead(path);
+            uint8_t local[30];
+            if (!file->file || !ReadAt(file->file, static_cast<int64_t>(z.offset), local, sizeof(local)) || Le32(local) != 0x04034B50) {
+                return nullptr;
+            }
+            file->start = z.offset + 30 + Le16(&local[26]) + Le16(&local[28]);
+            file->packed = z.packed;
+            file->deflated = z.method == 8;
+            file->size = e.size;
+            return file;
+        }
+    } else if (kind != Kind::SevenZip) {
+        return nullptr;
+    }
+    auto file = std::make_unique<WholeFile>();
+    file->archive = *this;
+    file->entry = e;
+    file->size = e.size;
+    return file;
+}
+
 void Archive::Forget() const {
     if (state && kind == Kind::SevenZip) {
         std::lock_guard<std::mutex> hold(state->lock);

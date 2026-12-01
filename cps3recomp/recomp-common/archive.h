@@ -30,6 +30,17 @@ std::string WithoutArchiveEnding(const std::string &name);
 // <folder>/<name><ending> for each ending, in order (folder "" : just the names)
 std::vector<std::string> ArchivePaths(const std::string &folder, const std::string &name);
 
+// One file of an archive read a piece at a time (Archive::OpenFile), for a file too big to hold whole (a disc's
+// track): a zip's stored or deflated file read from the archive as asked (deflated: unpacked from its start as far as
+// asked, and from its start again when asked for an earlier place, so reads that mostly go forward are cheap); any
+// other (a 7z's, a zip's LZMA one) unpacked whole at the first read. Not checked against its CRC.
+class ArchiveFile {
+public:
+    virtual ~ArchiveFile() = default;
+    virtual bool ReadAt(uint64_t at, uint8_t *out, size_t size) = 0;
+    uint64_t size = 0;
+};
+
 class Archive {
 public:
     struct Entry {
@@ -47,6 +58,8 @@ public:
     // One file unpacked, checked against its CRC32. False if it cannot be unpacked (a method not supported: zip's
     // bzip2, deflate64 or zstd; an encrypted file; a damaged archive) or is not what the archive says.
     bool Read(const Entry &e, std::vector<uint8_t> &data) const;
+    // One file to read a piece at a time (ArchiveFile); null if it cannot be opened
+    std::unique_ptr<ArchiveFile> OpenFile(const Entry &e) const;
     // Lets go of a solid 7z block kept from the last Read
     void Forget() const;
 
