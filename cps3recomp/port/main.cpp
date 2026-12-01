@@ -213,7 +213,9 @@ void RegisterPortFeatures() {
 #if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
     {
         static const std::vector<std::string> names = SideArtNames(ReadSideArtPlan(GAME_SIDE_ART_LINES));
-        static std::vector<const char *> pictures = {"As the game has them"};
+        // (the first: the first two pictures game.cfg makes that are not a fighter's portrait, in every game its title
+        // and a picture of its opening: 3rd Strike's Gill, 2nd Impact's Hugo, New Generation's Alex)
+        static std::vector<const char *> pictures = {"Title and opening"};
         static const bool fighters = TheGame().fighterName && std::string(GAME_SIDE_ART_LINES).find(kSideArtFighter) != std::string::npos;
         if (pictures.size() == 1) {
             if (fighters) {
@@ -234,18 +236,24 @@ void RegisterPortFeatures() {
                                       "side, blurred and dimmed, never over the picture, in place of the bezels (drawn by the graphics "
                                       "card, nothing read back: no added lag). With it on the window opens 16:9.",
                                       0, {"Off", "On", "Split", "Blurred game"}});
+        // (side_art_blur: how wide Blurred game's blur is, backdrop.h's BackdropDivisor; changed live, as Side art is)
+        TheGame().features.push_back({"side_art_blur", "Display", "Side art blur",
+                                      "With Side art on Blurred game: how blurred the sides are. Medium: the game still made "
+                                      "out behind the blur. Light: half as blurred, the game plainer. Heavy: twice as "
+                                      "blurred, only its colours left.",
+                                      0, {"Medium", "Light", "Heavy"}});
         TheGame().features.push_back({"side_art_size", "Display", "Side art size",
                                       "Fit: each picture whole, as large as fits, over a blurred copy of itself. Fill: made as large as "
                                       "fills the side, cut where it is larger.",
                                       0, {"Fit", "Fill"}});
         if (pictures.size() > 2) {
             TheGame().features.push_back({"side_art_picture", "Display", "Side art picture",
-                                          fighters ? "Which pictures: as the game has them (the first on the left, the second on the right; "
-                                                     "Split: the first); Follow the fighters: in a match, each player's fighter's portrait "
+                                          fighters ? "Which pictures: Title and opening (the game's title on the left and a picture from "
+                                                     "its opening on the right; Split: the title); Follow the fighters: in a match, each player's fighter's portrait "
                                                      "on their side (from character select), the game's own between matches; or one of them "
                                                      "for both sides."
-                                                   : "Which pictures: as the game has them (the first on the left, the second on the right; "
-                                                     "Split: the first), or one of them for both sides.",
+                                                   : "Which pictures: Title and opening (the game's title on the left and a picture from "
+                                                     "its opening on the right; Split: the title), or one of them for both sides.",
                                           0, pictures});
         }
     }

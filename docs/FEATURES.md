@@ -77,8 +77,9 @@ made again when `game.cfg`'s moments change.
 | Row | Choices |
 | --- | --- |
 | Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right), Blurred game (the game's own picture, live, enlarged, blurred and dimmed: no pictures to make, below) |
+| Side art blur | (Blurred game) Medium, Light (half as blurred), Heavy (twice as blurred) |
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
-| Side art picture | As the game has them (the title on the left, the next on the right); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
+| Side art picture | Title and opening (the title on the left, a picture of the opening on the right: 3rd Strike's Gill, 2nd Impact's Hugo, New Generation's Alex); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
 
 **Export pictures** (Game > Pictures) writes the same pictures as PNG files, exactly as the board shows them, to
 `exports/pictures` beside the saves, as "<game> <name>.png" ("Street Fighter III 3rd Strike Fighter Chun-Li.png"),
@@ -88,8 +89,8 @@ For tests, `--keys TICK:cpictures_export` chooses it.
 **Blurred game** needs none of that: each side shows the game's own picture as it plays, enlarged to cover the window,
 blurred and dimmed to 55%, under the picture and never over it. The crop is half way between covering and stretching, so
 a wider window still shows the action. It is drawn on the graphics card, in every way the picture is shown: SDL's GPU API
-(the picture made a quarter of its size, halved twice with linear filtering, four small separable 9-tap passes at 1/16, then
-one stretch over the window), OpenGL under a RetroArch shader (the same passes, from the picture before the shader), and
+(the picture made a quarter of its size, halved with linear filtering to the size Side art blur blurs at, 1/8 for
+Medium, 1/4 for Light, 1/16 for Heavy, four small separable 9-tap passes there, then one stretch over the window), OpenGL under a RetroArch shader (the same passes, from the picture before the shader), and
 SDL's renderer (linear halvings). Nothing is read back and no pixel is blurred on the processor, so it adds no input lag.
 It takes the bezels' place (the bezels are not drawn while it is on), and only fills what lies outside the picture, with
 widescreen and zoom as with the other choices. The Bezels and Side art rows are on their own page under Display.

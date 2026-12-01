@@ -1465,7 +1465,7 @@ int RunWindowed(Port &port) {
             const bool art = !arcadeScreen && (FeatureValue("side_art") == 1 || FeatureValue("side_art") == 2);
             // (Blurred game: the game's own picture, blurred, in place of the bezels and the pictures: backdrop.h)
             const bool blurred = !arcadeScreen && FeatureValue("side_art") == 3;
-            presenter.SetBlurredBackdrop(blurred);
+            presenter.SetBlurredBackdrop(blurred, FeatureValue("side_art_blur")); // (and how much: Side art blur)
             static bool madeArt = false;
             port.SideArtPoll();
             if (art) {

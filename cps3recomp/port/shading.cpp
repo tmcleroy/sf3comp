@@ -649,7 +649,9 @@ void Shading::BackdropPass(uint32_t from, int frameIndex, int w, int h, float st
 }
 
 void Shading::Backdrop(const SDL_FRect &where, int windowWidth, int windowHeight) {
-    const int div[4] = {4, 8, 8, 8}; // (a quarter, then an eighth, blurred there: present.cpp's BuildBlur)
+    // (a quarter, then the size Side art blur blurs at, blurred there: present.cpp's BuildBlur)
+    const int at = port::BackdropDivisor(m_backdropStrength);
+    const int div[4] = {4, std::min(8, at), at, at};
     int w[4], h[4];
     for (int i = 0; i < 4; i++) {
         w[i] = std::max(8, static_cast<int>(where.w / static_cast<float>(div[i])));
