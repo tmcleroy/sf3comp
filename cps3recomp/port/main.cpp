@@ -458,7 +458,7 @@ void RegisterPortFeatures() {
         if (!TheGame().dreamcastMusic.empty()) {
             about += std::string(" Dreamcast arranged: the Dreamcast version's arranged music for the stages, from your own disc "
                                  "image of it (") + TheGame().dreamcastDisc +
-                     ": a .cue or .gdi with its tracks, or the .zip of them) put beside the ROM set or in the soundtrack "
+                     ": a .cue or .gdi with its tracks, or the .zip or .7z of them) put beside the ROM set or in the soundtrack "
                      "folder; it is copied out once, the first time (a few seconds).";
             choices.push_back("Dreamcast arranged");
         }
@@ -766,7 +766,7 @@ std::string Port::DreamcastFolder(std::string &note) {
         }
         if (!all) {
             const std::string folder = PathText(TextPath(RomPath()).parent_path());
-            note = which.empty() ? "Dreamcast music: no disc image (.cue, .gdi or .zip) found beside the ROM set, in " + folder +
+            note = which.empty() ? "Dreamcast music: no disc image (.cue, .gdi, .zip or .7z) found beside the ROM set, in " + folder +
                                        ". Playing the board's music."
                                  : "Dreamcast music: " + which + ": " + why + ". Playing the board's music.";
             fprintf(stderr, "dreamcast: no disc image with the music; looked in %s, %s and %s\n", places[0].c_str(), places[1].c_str(),

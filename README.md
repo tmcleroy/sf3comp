@@ -135,7 +135,7 @@ playable by either player.
 - **Controls**: keyboard, gamepad or arcade stick, every button changeable per player.
 - **A custom soundtrack**: your own music in place of the board's, by song or as a playlist.
 - **The Dreamcast version's arranged music** (3rd Strike): put your own disc image of the Dreamcast 3rd Strike (a .cue or
-  .gdi with its tracks, or their .zip) beside the ROM set and choose Custom soundtrack → Dreamcast arranged; its
+  .gdi with its tracks, or their .zip or .7z) beside the ROM set and choose Custom soundtrack → Dreamcast arranged; its
   arranged stage themes play in place of the board's ([docs/DREAMCAST_MUSIC.md](docs/DREAMCAST_MUSIC.md)).
 - **Arcade timing** (on by default): the processor slows down where the real board does, checked frame by frame
   against a cycle-accurate model of it ([docs/TIMING.md](docs/TIMING.md)).
@@ -167,7 +167,7 @@ Settings, save states and the board's settings memory are kept in your user fold
 
 ## What you need
 
-- **`sfiii3nr1`**: Street Fighter III 3rd Strike: Fight for the Future (Japan 990512, NO CD), as a zip or a folder of
+- **`sfiii3nr1`**: Street Fighter III 3rd Strike: Fight for the Future (Japan 990512, NO CD), as a .zip or .7z or a folder of
   its files. The launcher checks every file and says which is missing or different. Other revisions don't work: the
   port is made from this one's program.
 - **`sfiiin`**: New Generation (Asia 970204, NO CD), and **`sfiii2n`**: 2nd Impact (Asia 970930, NO CD). Each plays

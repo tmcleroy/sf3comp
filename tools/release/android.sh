@@ -86,7 +86,9 @@ APK="$ARCHIVE-android.apk"
 if [ -n "${ROM_SETS:-}" ]; then
     # (LauncherActivity.java unpacks assets/roms/ and sets up the games roms/games.txt names)
     mkdir -p "$STAGED/assets/roms"
-    cp "$ROM_SETS"/*.zip "$STAGED/assets/roms/"
+    for set in "$ROM_SETS"/*.zip "$ROM_SETS"/*.7z; do
+        [ -e "$set" ] && cp "$set" "$STAGED/assets/roms/"
+    done
     printf '%s\n' $GAMES > "$STAGED/assets/roms/games.txt"
     APK="$ARCHIVE-android-with-roms-DO-NOT-SHARE.apk"
     echo "packing the ROM sets in $ROM_SETS: a development build, not to be shared"

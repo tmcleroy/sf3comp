@@ -5,6 +5,8 @@
 // run beside 3rd Strike's, taken unseen to a fight and held there, its camera following 3rd Strike's; in a fight the
 // picture is its stage with 3rd Strike's fighters, effects and HUD over it. The stage board is scenery: outside the
 // save state, the same for both players online (each draws its own).
+#include "archive.h"
+#include "dreamcast.h"
 #include "game.h"
 #include "game_info.h"
 #include "lift.h"
@@ -503,7 +505,12 @@ namespace {
         // (beside the player's 3rd Strike set: its zip or its folder, by the set's name)
         std::filesystem::path folder = std::filesystem::u8path(RomPath());
         folder = std::filesystem::is_directory(folder) ? folder.parent_path() : folder.parent_path();
-        for (const std::filesystem::path &at : {folder / (std::string(game.set) + ".zip"), folder / game.set}) {
+        std::vector<std::filesystem::path> candidates;
+        for (const std::string &name : recomp::ArchivePaths(port::DiscPathText(folder), game.set)) {
+            candidates.push_back(std::filesystem::u8path(name));
+        }
+        candidates.push_back(folder / game.set);
+        for (const std::filesystem::path &at : candidates) {
             if (std::filesystem::exists(at) && LoadRomSet(at.string(), list, *set, error)) {
                 return set;
             }
@@ -519,7 +526,12 @@ namespace {
             return true;
         }
         const std::filesystem::path folder = std::filesystem::u8path(RomPath()).parent_path();
-        return std::filesystem::exists(folder / (std::string(game.set) + ".zip"), e) || std::filesystem::exists(folder / game.set, e);
+        for (const std::string &name : recomp::ArchivePaths(port::DiscPathText(folder), game.set)) {
+            if (std::filesystem::exists(std::filesystem::u8path(name), e)) {
+                return true;
+            }
+        }
+        return std::filesystem::exists(folder / game.set, e);
     }
     // Another game's stage of the character whose stage 3rd Strike chose (`own`, its number), -1 none: both number their
     // stages as 3rd Strike its characters (New Generation's 0-12, 2nd Impact's 0-14); Akuma's red stage (15) is Akuma's
@@ -2838,8 +2850,8 @@ void RegisterStages(Game &game) {
     game.features.push_back({"stage", "Stage", "Stage",
                              "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
                              "of their own to say: one of 3rd Strike's stages, or one of New Generation's or 2nd Impact's, drawn by "
-                             "running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin.zip "
-                             "or sfiii2n.zip), with its music in place of 3rd Strike's; it takes a few seconds to reach its stage "
+                             "running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin and "
+                             "sfiii2n, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to reach its stage "
                              "after it is chosen. The opponent's: each fight on that game's stage of the character whose stage "
                              "3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
                              kFeatureMenuChoices, names});

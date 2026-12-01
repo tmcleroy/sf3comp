@@ -9,7 +9,7 @@ An image of **Street Fighter III: 3rd Strike for the Dreamcast**, in any of thes
 
 - a Redump-style `.cue` with its `.bin` tracks,
 - a `.gdi` with its tracks,
-- the `.zip` of either, exactly as downloaded (it doesn't need unpacking).
+- the `.zip` or `.7z` of either, exactly as downloaded (it doesn't need unpacking).
 
 CDI images are not read (they are usually re-compressed and missing parts of the disc).
 

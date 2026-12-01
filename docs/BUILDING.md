@@ -1,7 +1,7 @@
 # Building sf3comp
 
-You need your own ROM sets: `sfiii3nr1.zip` (3rd Strike, Japan 990512), `sfiiin.zip` (New Generation) and
-`sfiii2n.zip` (2nd Impact). Each game needs only its own; 3rd Strike takes the other two's as well, for the
+You need your own ROM sets, each a `.zip` or a `.7z`: `sfiii3nr1.zip` (3rd Strike, Japan 990512), `sfiiin.zip`
+(New Generation) and `sfiii2n.zip` (2nd Impact). Each game needs only its own; 3rd Strike takes the other two's as well, for the
 definitive version's stages. None are in this repository.
 
 There are three games (`games/<id>/game.cfg`: `sfiii3`, `sfiiin`, `sfiii2n`), each a program of its own, and two
