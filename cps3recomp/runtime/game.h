@@ -203,6 +203,10 @@ bool FeatureOn(const char *name);
 void SetFeature(const char *name, bool on);
 // For a feature with choices: which is chosen (0: the first, which is off), and choosing
 int FeatureValue(const char *name);
+// A developer's run argument (--features "@NAME=VALUE": not a feature: nothing in a menu or settings.ini), as Side art's runs give
+// a game what its moment needs ("@ending=2"); "" when not given
+std::string RunArg(const char *name);
+void SetRunArg(const std::string &name, const std::string &value);
 void SetFeatureValue(const char *name, int value);
 // ... for this run only, settings.ini left as it is (online play: the host's choices, port/netplay.h)
 void SetFeatureForNow(const char *name, int value);

@@ -14,6 +14,12 @@
 // and the versus screen (the car, or Sean), and the stage. When the game marks it done (its byte of Completion_Bonus),
 // its result shows for a while and the menu opens again on the page.
 //
+// Side art's endings (game.cfg's "Ending: ..." moments, issue #90; --features "@ending=N", N the character's number as
+// battle.cpp's kCharacters has it): the same start and the same character select, the character chosen for it (written
+// through, punches now and then), then, from select's step out, the game's step after a won match (Game05) with ten
+// opponents beaten and both bonus stages marked played, so that what comes is the last match; in it the computer's health
+// is held at 1 and the player walks in and strikes. The game's own code does the rest: the ending plays after "YOU WIN".
+//
 // The one-player game's steps (G_No, words at 0x02015436: G_No[1] 1 character select, 2 a match, 3 its winner, 5 the
 // next opponent (or bonus stage) shown, 9 the bonus stage); character select's step out (Exit_No, a word at
 // 0x0201555E: 2 the opponent chosen next). The bonus check's places:
@@ -56,7 +62,7 @@ void RegisterGameLifts(const Lift *lifts, size_t count); // lifts.cpp
 namespace {
     constexpr const char *kPage = "Bonus games";
     constexpr uint32_t kPlayerId = 0x02015500, kBeaten = 0x02015506, kBonusType = 0x02016B89, kBonusDone = 0x02016B8A;
-    constexpr uint8_t kCar = 21, kBall = 22;
+    constexpr uint8_t kCar = 21, kBall = 22, kEnding = 99; // (kEnding: the ending dev run below, no bonus stage)
     constexpr uint32_t kBootMost = 3000;   // frames the way to character select may take
     constexpr uint32_t kToStageMost = 600; // ... and from the choice to the bonus stage chosen (one frame, as a rule)
     constexpr uint32_t kPlayMost = 9000;   // ... and the bonus stage, with its screens (the car's clock run out: 4300)
@@ -173,6 +179,15 @@ namespace {
         if (g.phase == kChoose) {
             for (uint32_t player = 0; player < 2; player++) {
                 StunSetUp(guest, player);
+            }
+            if (g.type == kEnding) {
+                guest.Write16(kBeaten, 10);
+                guest.Write16(kGameStep, kAfterAWin);
+                guest.Write16(kGameSubStep, 0);
+                guest.Write16(kBonusDone, 0x8080); // (both bonus stages played: none comes before the ending)
+                SetPhase(kPlaying);
+                guest.Return(20);
+                return true;
             }
             guest.Write16(kGameStep, kAfterAWin);
             guest.Write16(kGameSubStep, 0);
@@ -299,6 +314,9 @@ bool BonusOn() {
 }
 
 void BonusBeforeFrame(Machine &m) {
+    if (g.phase == kOff && m.frame == 30 && !RunArg("ending").empty()) {
+        Begin(m, kEnding); // (Side art's run for an ending: --features "@ending=N", N the character's number)
+    }
     if (g.phase == kOff) {
         return;
     }
@@ -325,6 +343,14 @@ void BonusBeforeFrame(Machine &m) {
         break;
     case kChoose:
         // (the player chooses; then select's step out takes the game to the bonus stage: ExitThird)
+        if (g.type == kEnding) {
+            const uint8_t state = Ram8(sfiii3::kSelectState[0]);
+            const int want = atoi(RunArg("ending").c_str());
+            if (state >= 2) {
+                SetRam8(sfiii3::kChosen[0], static_cast<uint8_t>(want));
+                m.players[0] = state < 5 && press ? kPunch1 : 0;
+            }
+        }
         break;
     case kToStage:
         if (Ram8(kBonusType) == g.type) {
@@ -334,6 +360,16 @@ void BonusBeforeFrame(Machine &m) {
         }
         break;
     case kPlaying:
+        if (g.type == kEnding) {
+            // (the last match won: the computer's health held at 1 and the player walks in and strikes; the rest is the game's)
+            SetRam8(0x020691A3, 1);
+            const uint32_t f = g.frames;
+            m.players[0] = static_cast<uint16_t>((f % 90 < 50 ? kRight : 0) | (f % 12 < 3 ? kPunch2 : f % 12 == 6 ? kKick2 : 0));
+            if (g.frames > 20000) {
+                End();
+            }
+            break;
+        }
         if (Ram8(kBonusDone + 2 * player + (g.type == kCar ? 0 : 1)) & 0x80) {
             SetPhase(kOver);
         } else if (g.frames > kPlayMost) {

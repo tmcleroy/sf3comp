@@ -50,7 +50,7 @@
 
 namespace port {
 
-constexpr int kSideArtMost = 40; // (side_art_1 to side_art_40)
+constexpr int kSideArtMost = 128; // (side_art_1 to side_art_128)
 inline constexpr const char *kSideArtFighter = "Fighter: ";
 
 struct SideArtMoment {

@@ -83,6 +83,11 @@ made again by the launcher when `game.cfg`'s moments change (pictures made for a
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
 | Side art picture | Title and opening (the title on the left, a picture of the opening on the right: 3rd Strike's Gill, 2nd Impact's Hugo, New Generation's Alex); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
 
+3rd Strike also makes a few pictures from each character's arcade ending ("Ending: Alex"...): a run of its own for each,
+`--features "@ending=N"` (a `@NAME=VALUE` among the features is a run argument for the game's sources, not a feature),
+that chooses the character and wins the last match unseen; the pictures are the art band of the ending's letterbox,
+without its caption.
+
 **Export pictures** (Game > Pictures) writes the same pictures as PNG files, exactly as the board shows them, to
 `exports/pictures` beside the saves, as "<game> <name>.png" ("Street Fighter III 3rd Strike Fighter Chun-Li.png"),
 making them first, in the same unseen run, where they are not made yet; **Show pictures folder** opens that folder.
@@ -106,6 +111,15 @@ names SUV); New Generation the title, 11 pictures from the opening (Alex, Gill, 
 screen, the ranking screens' Alex and Ken and 10 portraits (Yang shares Yun's place at character select: none of his
 own); 2nd Impact the title, Hugo three times from the opening, two demos' VS screens, the ranking screens' Alex and
 Ken and 13 portraits.
+
+**Finding new pictures** (a developer's tool): `--art-scan FOLDER` runs the game unseen from the power on (`--frames N`,
+4000 by default; the attract show, free play off, unless `--features` says; pass your own `--eeprom`) and picks candidate
+illustrations itself (`cps3recomp/port/art_scan.h`, which knows nothing of the board: it gets each frame's layers). It
+looks at every 4th frame without the text layer, finds each shot (no cut; a picture may move a little or fade, a slow
+crossfade starts another), and from each that lasted half a second keeps the look that changed least (the plateau of a
+fade); it drops near-black, nearly flat and near-duplicate ones (a small brightness hash against everything kept).
+`ART_SCAN_HOLD=N` makes the half second N frames. It writes each as `NNNN-fFRAME.png` and `index.txt`: file, frame, why, the
+layers with something in them, and the bounding box of what is not the backdrop. `ART_SCAN_LOG=1` prints each look's change.
 
 ## Screenshots
 

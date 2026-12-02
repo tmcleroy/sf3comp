@@ -133,6 +133,17 @@ int FeatureSetting(const char *name) {
     return it == g_on.end() ? 0 : it->second;
 }
 
+namespace {
+    std::map<std::string, std::string> g_runArgs;
+}
+std::string RunArg(const char *name) {
+    const auto it = g_runArgs.find(name);
+    return it == g_runArgs.end() ? std::string() : it->second;
+}
+void SetRunArg(const std::string &name, const std::string &value) {
+    g_runArgs[name] = value;
+}
+
 int FeatureValue(const char *name) {
     const auto it = g_on.find(name);
     if (it == g_on.end() || it->second == 0) {

@@ -9,6 +9,7 @@
 #include "netplay.h"
 #include "own_shader.h"
 #include "bezel.h"
+#include "art_scan.h"
 #include "side_art.h"
 #include "present.h"
 #include "replay.h"
@@ -52,6 +53,7 @@ struct Options {
     std::string moviePlay;     // input movie to replay
     std::string sideArtOut;    // --make-side-art FOLDER: the run through game.cfg's side art moments, headless (side_art.h)
     bool sideArtHere = false;  // --make-side-art-here: the launcher's Make side art, into the saves folder's side-art/
+    std::string artScanOut;    // --art-scan FOLDER: the run unseen, its candidate illustrations picked and written (art_scan.h)
     int sideArtRun = -1;       // --side-art-run N: only the moments of that run of theirs (side_art.h, SideArtPlan::Runs)
     std::string self;          // this program, as it was started (Side art runs it again: side_art.h)
     std::vector<std::string> romArgs; // the ROM sets' arguments as given (--rom, --rom2, --guest: Side art's run is given them)
@@ -163,6 +165,7 @@ struct Port {
     SideArtPlan sideArtPlan;
     std::multimap<uint64_t, size_t> sideArtAt;
     size_t sideArtSaved = 0;
+    std::unique_ptr<ArtScan> artScan; // (--art-scan: looked at every few frames, in Port::Tick's frame hook)
     // The Display page's Side art (side_art.h): its pictures, made only by the launcher, and the folder
     SideArt sideArt;
     bool sideArtTried = false;
