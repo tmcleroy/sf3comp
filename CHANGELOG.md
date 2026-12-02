@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Side art from the board's layers**: a side art moment can draw only some of the scene export's layers,
+  `| layers NAMES [X Y W H]` in `game.cfg` (tilemap1-4, objects-N, text; a name ending in `*` is a prefix, `!` leaves one
+  out), so text on its own layer never lands on a picture. 3rd Strike, its later set and 4rd Strike use it for the title
+  and the opening's pictures, and get one more picture of the opening, the fire. New Generation's
+  and 2nd Impact's versus pictures are cut above the move boxes, 2nd Impact's ranking pictures to the fighter; New
+  Generation gains a sketch from its opening and loses its ranking pictures (the title runs behind the fighters).
+- **Side art is made only by the launcher** (Tools > Make side art, every game's at once), never by a game as it plays,
+  not for Export pictures either, so turning Side art on costs nothing while playing. Until a game's pictures are made,
+  a notice says where to make them. Blurred game needs no pictures.
 - **ROM sets as .7z**: the ROM sets (and the other games' sets beside 3rd Strike's, for their stages) can be kept as `.7z` as well as `.zip`, as MAME and FinalBurn Neo read them; so can the Dreamcast disc image for its music. Nothing is unpacked to disk.
 - **Android: no crackle in the sound**: the game's sound buffer is now a whole number of the device's own blocks, at
   least 10 ms, where it was a fixed 256 frames, no multiple of those (often 192 or 240), which made a steady crackle

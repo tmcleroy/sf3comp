@@ -119,8 +119,7 @@ playable by either player.
   A CRT of 15 kHz needs one setting (CRT output): the game goes full screen on it at the board's own 224 lines and
   exact 59.60 Hz, synced to it with a frame delay, and on Windows the mode is made as the game starts with Switchres,
   as GroovyMAME does, so CRT Emudriver is all it needs.
-- **Side art**: the game's own pictures beside a 4:3 picture in a wide window, made from your ROM set the first time
-  (nothing from the game is shipped): its title and the art of its opening, or each player's fighter's portrait from
+- **Side art**: the game's own pictures beside a 4:3 picture in a wide window, made from your ROM set on the launcher (Tools > Make side art; nothing from the game is shipped): its title and the art of its opening, or each player's fighter's portrait from
   character select while they fight. One each side or one split across both, whole or filling the side; or a live
   blur of the game itself, with nothing to make. **Export pictures** saves them all as PNG files.
 - **An in-game menu** (Esc or F1; on a gamepad Guide, or Start and Select together): save states,

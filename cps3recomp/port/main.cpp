@@ -355,7 +355,7 @@ void RegisterPortFeatures() {
     TheGame().commands.push_back({"pictures_export", "Pictures", "Export pictures",
                                   "Writes the game's own pictures (its title, the art of its opening, each fighter's portrait from "
                                   "character select: Side art's) as PNG files, exactly as the board shows them, to exports/pictures "
-                                  "beside your saves. Made from your ROM set the first time, unseen, in a few seconds.",
+                                  "beside your saves. The pictures are made on the launcher first (Tools > Make side art), never by the game as it plays.",
                                   nullptr});
     TheGame().commands.push_back({"pictures_show_folder", "Pictures", "Show pictures folder",
                                   "Opens exports/pictures beside your saves, where Export pictures writes, in your file manager.", nullptr});
@@ -3711,9 +3711,46 @@ void Port::RunFrame() {
     if (const auto [first, last] = sideArtAt.equal_range(frame); first != last) {
         std::vector<uint32_t> shown;
         Shown(shown);
+        // (a moment's "layers": the scene export's layers it names laid over the backdrop, nothing else: side_art.h)
+        SceneExport::Scene layered;
+        const bool tookLayers = SceneExport::Take(*machine, layered);
+        if (tookLayers && std::getenv("SIDE_ART_LAYERS")) { // (a dev aid: the layers each moment's frame has, for writing "layers")
+            std::string names;
+            for (const SceneExport::Layer &layer : layered.layers) {
+                size_t drawn = 0;
+                for (const uint32_t pixel : layer.pixels) {
+                    drawn += pixel >> 24 ? 1 : 0;
+                }
+                names += " " + layer.name + "=" + std::to_string(drawn);
+            }
+            fprintf(stderr, "side art layers: frame %llu:%s%s\n", static_cast<unsigned long long>(frame), layered.whole ? " (whole)" : "", names.c_str());
+        }
         for (auto it = first; it != last; ++it) {
             const SideArtMoment &m = sideArtPlan.moments[it->second];
-            if (SaveSideArt(opt.sideArtOut, m, shown, ShownWidth(), Video::kHeight)) {
+            std::vector<uint32_t> own;
+            if (m.Layered()) {
+                bool any = false;
+                if (tookLayers && !layered.whole && layered.width == ShownWidth() && layered.height == Video::kHeight) {
+                    own.assign(static_cast<size_t>(layered.width) * layered.height, layered.backdrop | 0xFF000000u);
+                    for (const SceneExport::Layer &layer : layered.layers) {
+                        if (layer.empty || !SideArtLayerWanted(m.layers, layer.name)) {
+                            continue;
+                        }
+                        any = true;
+                        for (size_t i = 0; i < own.size(); i++) {
+                            if (layer.pixels[i] >> 24) {
+                                own[i] = layer.pixels[i];
+                            }
+                        }
+                    }
+                }
+                if (!any) {
+                    fprintf(stderr, "side art: %s: no layer of \"%s\" in the picture (frame %llu)\n", m.file.c_str(), m.layers.c_str(),
+                            static_cast<unsigned long long>(frame));
+                    continue;
+                }
+            }
+            if (SaveSideArt(opt.sideArtOut, m, m.Layered() ? own : shown, ShownWidth(), Video::kHeight)) {
                 sideArtSaved++;
             } else {
                 fprintf(stderr, "side art: %s not written\n", m.file.c_str());
@@ -3730,11 +3767,6 @@ void Port::RunFrame() {
 }
 
 void Port::Finish() {
-    if (sideArtMaking) { // (Side art's pictures being made: the run ended with this one, to be made again next time)
-        SDL_KillProcess(sideArtMaking, true);
-        SDL_DestroyProcess(sideArtMaking);
-        sideArtMaking = nullptr;
-    }
     ReplayEnd();
     if (net && !connecting) {
         net->Leave();

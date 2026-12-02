@@ -263,20 +263,20 @@ namespace {
 
 } // namespace
 
-// The Display page's Side art, a picture's time while it is on (side_art.h): its pictures made where there are none for
-// game.cfg's moments yet (this program run again, headless: a few seconds, its pictures taken when it ends), loaded,
-// and chosen as the page says (Follow the fighters: each player's fighter's portrait while they fight)
+// The Display page's Side art, a picture's time while it is on (side_art.h): its pictures loaded (never made here: only
+// the launcher's Tools > Make side art makes them, so a game never makes art as it plays; a notice says so while they are
+// not made), and chosen as the page says (Follow the fighters: each player's fighter's portrait while they fight)
 void Port::SideArtFrame() {
 #if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
     static const SideArtPlan plan = ReadSideArtPlan(GAME_SIDE_ART_LINES);
-    if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
+    if (!sideArt.Any() && !sideArtTried) {
         sideArtTried = true;
+        // (pictures made before, for an older list, are shown until the launcher makes them again)
         if (!SideArtMade(SideArtFolder(), plan)) {
-            shotSaid = MakeSideArt() ? "MAKING SIDE ART FROM THE GAME..." : "SIDE ART COULD NOT BE MADE";
+            shotSaid = "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
             shotTicks = kSpeedTicks;
-        } else {
-            sideArt.Load(SideArtFolder());
         }
+        sideArt.Load(SideArtFolder());
     }
     // (the Side art picture row's choices, runtime/game.h's features: 0 the game's order, then Follow the fighters
     // where the game has it, then the pictures by name)
@@ -300,69 +300,18 @@ void Port::SideArtFrame() {
 #endif
 }
 
-// Side art's pictures made by this program run again, headless (--make-side-art): as it was started, where that names
-// its folder, as the launcher's does; else beside the base path. Side art takes them when it ends, or Export pictures
-bool Port::MakeSideArt() {
-#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
-    if (sideArtMaking) {
-        return true;
-    }
-    const char *base = SDL_GetBasePath();
-    const std::string program = opt.self.find_first_of("/\\") != std::string::npos ? opt.self : std::string(base ? base : "") + opt.self;
-    std::vector<std::string> args = {program, "--make-side-art", SideArtFolder()};
-    args.insert(args.end(), opt.romArgs.begin(), opt.romArgs.end());
-    std::vector<const char *> list;
-    for (const std::string &arg : args) {
-        list.push_back(arg.c_str());
-    }
-    list.push_back(nullptr);
-    sideArtMaking = SDL_CreateProcess(list.data(), false);
-    return sideArtMaking != nullptr;
-#else
-    return false;
-#endif
-}
-
-// ... whether it has ended (every picture's time, Side art on or not): its pictures to Side art, and to Export pictures
-// when that asked for them
-void Port::SideArtPoll() {
-    int code = 0;
-    if (!sideArtMaking || !SDL_WaitProcess(sideArtMaking, false, &code)) {
-        return;
-    }
-    SDL_DestroyProcess(sideArtMaking);
-    sideArtMaking = nullptr;
-    fprintf(stderr, "side art: %s (%d)\n", code == 0 ? "made" : "not made", code);
-    if (const int choice = FeatureValue("side_art"); choice == 1 || choice == 2) {
-        shotSaid = code == 0 && sideArt.Load(SideArtFolder()) ? "SIDE ART MADE" : "SIDE ART COULD NOT BE MADE";
-        shotTicks = kSpeedTicks;
-    }
-    if (picturesWanted) {
-        picturesWanted = false;
-        if (code == 0) {
-            ExportPictures();
-        } else {
-            shotSaid = "THE PICTURES COULD NOT BE MADE";
-            shotTicks = kSpeedTicks;
-        }
-    }
-}
-
 // The Pictures page's Export pictures: Side art's pictures copied to exports/pictures beside the saves as "<game>
-// <name>.png" (side_art.h, ExportSideArt), at once where they are made, else once they are
+// <name>.png" (side_art.h, ExportSideArt), where they are made; else a notice to make them on the launcher
 void Port::ExportPictures() {
 #if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
     static const SideArtPlan plan = ReadSideArtPlan(GAME_SIDE_ART_LINES);
-    if (!sideArtMaking && SideArtMade(SideArtFolder(), plan)) {
+    if (SideArtMade(SideArtFolder(), plan)) {
         const int n = ExportSideArt(SideArtFolder(), plan, PlayerFolder() + "exports/pictures", GAME_NAME);
         shotSaid = n > 0 ? std::to_string(n) + (n == 1 ? " PICTURE" : " PICTURES") + " EXPORTED TO EXPORTS/PICTURES"
                          : "THE PICTURES COULD NOT BE EXPORTED";
         fprintf(stderr, "pictures: %d exported to %sexports/pictures\n", n, PlayerFolder().c_str());
-    } else if (MakeSideArt()) {
-        picturesWanted = true;
-        shotSaid = "MAKING THE PICTURES FROM THE GAME...";
     } else {
-        shotSaid = "THE PICTURES COULD NOT BE MADE";
+        shotSaid = "MAKE THE PICTURES ON THE LAUNCHER FIRST: TOOLS > MAKE SIDE ART"; // (never made as the game plays)
     }
     shotTicks = kSpeedTicks;
 #endif
@@ -1494,7 +1443,6 @@ int RunWindowed(Port &port) {
             const bool blurred = !arcadeScreen && FeatureValue("side_art") == 3;
             presenter.SetBlurredBackdrop(blurred, FeatureValue("side_art_blur")); // (and how much: Side art blur)
             static bool madeArt = false;
-            port.SideArtPoll();
             if (art) {
                 port.SideArtFrame();
             } else if (madeArt || port.sideArtTried) {

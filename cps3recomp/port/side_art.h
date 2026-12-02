@@ -14,6 +14,10 @@
 //                                                   controls, as side_art_press ("none": no controls). The moments
 //                                                   that need the same are made in one run, each set of them in a run
 //                                                   of its own)
+//   side_art_3 = Gill | 2295 | layers tilemap1+tilemap2 0 0 384 180   (or "layers NAMES" then the part: only the
+//                                                   scene export's layers named are drawn (port/scene.h: tilemap1-4,
+//                                                   objects-N, text), so that text, a timer or a cursor on another
+//                                                   layer never lands on the picture)
 //   side_art_features = skip_intro                 (the features every run has, as --features names them; free
 //                                                   play always, widescreen never)
 //   side_art_press = 1600:4:0x8000 1700:4:0x10    (the controls held, FRAME:COUNT:BITS[:PLAYER]: the bits as
@@ -57,6 +61,13 @@ struct SideArtMoment {
     }
     uint64_t frame = 0;
     int x = 0, y = 0, w = 0, h = 0; // (w 0: the whole picture)
+    // (layers: the scene export's layers drawn alone, back to front over the backdrop, joined by +: "tilemap1+tilemap2"
+    // ("tilemap" alone is all four, "objects" all objects-N: a name ending in * is a prefix); none: the picture as shown.
+    // "!" before a name leaves that layer out of the others named: "tilemap*+objects*+!text")
+    std::string layers;
+    bool Layered() const {
+        return !layers.empty();
+    }
     bool Fighter() const {
         return name.rfind(kSideArtFighter, 0) == 0;
     }
@@ -69,7 +80,8 @@ struct SideArtPlan {
         std::string key = "1|" + features + "|" + press;
         for (const SideArtMoment &m : moments) {
             key += "|" + m.name + ":" + std::to_string(m.frame) + ":" + std::to_string(m.x) + "," + std::to_string(m.y) + "," +
-                   std::to_string(m.w) + "," + std::to_string(m.h) + ":" + m.features + ":" + m.press;
+                   std::to_string(m.w) + "," + std::to_string(m.h) + ":" + m.features + ":" + m.press +
+                   (m.Layered() ? ":layers " + m.layers : std::string());
         }
         return key;
     }
@@ -129,7 +141,14 @@ inline SideArtPlan ReadSideArtPlan(const char *lines) {
         m.name = fields[0];
         m.frame = strtoull(fields[1].c_str(), nullptr, 0);
         if (fields.size() > 2) {
-            sscanf(fields[2].c_str(), "%d %d %d %d", &m.x, &m.y, &m.w, &m.h);
+            std::string part = fields[2];
+            if (part.rfind("layers", 0) == 0) { // ("layers NAMES [X Y W H]")
+                part = SideArtTrim(part.substr(6));
+                const size_t space = part.find_first_of(" \t");
+                m.layers = part.substr(0, space);
+                part = space == std::string::npos ? std::string() : SideArtTrim(part.substr(space));
+            }
+            sscanf(part.c_str(), "%d %d %d %d", &m.x, &m.y, &m.w, &m.h);
         }
         if (fields.size() > 3) {
             m.features = fields[3];
@@ -169,6 +188,33 @@ inline bool SideArtMade(const std::string &folder, const SideArtPlan &plan) {
     std::ifstream in(SideArtPath(folder) / "side-art.txt");
     std::string key;
     return std::getline(in, key) && key == plan.Key();
+}
+
+// Whether a layer (its scene export name) is drawn for a moment's layers: some name of the list matches it (exactly, or
+// as a prefix where the name ends in *, and "tilemap" or "objects" alone as "tilemap*" and "objects*") and no "!" one
+inline bool SideArtLayerWanted(const std::string &spec, std::string layer) {
+    if (const size_t number = layer.find('#'); number != std::string::npos) {
+        layer.resize(number); // ("objects-1#2": a name twice)
+    }
+    bool wanted = false;
+    std::stringstream in(spec);
+    for (std::string name; std::getline(in, name, '+');) {
+        const bool leave = !name.empty() && name[0] == '!';
+        if (leave) {
+            name.erase(0, 1);
+        }
+        if (name == "tilemap" || name == "objects") {
+            name += "*";
+        }
+        const bool prefix = !name.empty() && name.back() == '*';
+        if (prefix ? layer.rfind(name.substr(0, name.size() - 1), 0) == 0 : layer == name) {
+            if (leave) {
+                return false;
+            }
+            wanted = true;
+        }
+    }
+    return wanted;
 }
 
 // A moment's picture (the board's, w x h, red in the low byte) cut to its part and written
