@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Side art is made only by the launcher** (Tools > Make side art, every game's at once), never by a game as it plays,
+  not for Export pictures either, so turning Side art on costs nothing while playing. Until a game's pictures are made,
+  a notice says where to make them. Blurred game needs no pictures.
 - **ROM sets as .7z**: the ROM sets (and the other games' sets beside 3rd Strike's, for their stages) can be kept as `.7z` as well as `.zip`, as MAME and FinalBurn Neo read them; so can the Dreamcast disc image for its music. Nothing is unpacked to disk.
 - **Android: no crackle in the sound**: the game's sound buffer is now a whole number of the device's own blocks, at
   least 10 ms, where it was a fixed 256 frames, no multiple of those (often 192 or 240), which made a steady crackle

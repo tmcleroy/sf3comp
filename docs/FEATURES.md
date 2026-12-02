@@ -67,12 +67,14 @@ keeping one took.
 
 The Display page's **Side art** fills the room a 4:3 picture leaves in a wide window (or beside widescreen's wider
 picture, on a screen wider still) with the game's own pictures: the title and the art of the opening, and each
-fighter's portrait from character select. None of it is shipped. The first time Side art is on, the game program runs
-itself again unseen and unheard for a few seconds (`--make-side-art FOLDER`), from the power on through moments that
+fighter's portrait from character select. None of it is shipped. The pictures are made only by the launcher's **Tools > Make side art** (every game's at
+once, `--make-side-art-here`); a game never makes art as it plays, not for Export pictures either: until they are made,
+a notice says to make them on the launcher. Each game program runs itself again unseen and unheard for a few seconds
+(`--make-side-art FOLDER`), from the power on through moments that
 `game.cfg` names (`side_art_N = name | frame | x y width height | features | controls`, with `side_art_features` and
 `side_art_press` for every run; the attract show's pictures in a run without free play, the portraits in one that
 walks the cursor through character select), and keeps the pictures in `side-art/` beside the game's saves. They are
-made again when `game.cfg`'s moments change.
+made again by the launcher when `game.cfg`'s moments change (pictures made for an older list are shown until then).
 
 | Row | Choices |
 | --- | --- |

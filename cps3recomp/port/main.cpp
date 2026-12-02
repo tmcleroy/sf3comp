@@ -355,7 +355,7 @@ void RegisterPortFeatures() {
     TheGame().commands.push_back({"pictures_export", "Pictures", "Export pictures",
                                   "Writes the game's own pictures (its title, the art of its opening, each fighter's portrait from "
                                   "character select: Side art's) as PNG files, exactly as the board shows them, to exports/pictures "
-                                  "beside your saves. Made from your ROM set the first time, unseen, in a few seconds.",
+                                  "beside your saves. The pictures are made on the launcher first (Tools > Make side art), never by the game as it plays.",
                                   nullptr});
     TheGame().commands.push_back({"pictures_show_folder", "Pictures", "Show pictures folder",
                                   "Opens exports/pictures beside your saves, where Export pictures writes, in your file manager.", nullptr});
@@ -3730,11 +3730,6 @@ void Port::RunFrame() {
 }
 
 void Port::Finish() {
-    if (sideArtMaking) { // (Side art's pictures being made: the run ended with this one, to be made again next time)
-        SDL_KillProcess(sideArtMaking, true);
-        SDL_DestroyProcess(sideArtMaking);
-        sideArtMaking = nullptr;
-    }
     ReplayEnd();
     if (net && !connecting) {
         net->Leave();
