@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`--art-scan FOLDER`** (developer): a game run unseen picks candidate illustrations itself (held or settled pictures without
+  text, no near-black, flat or duplicate ones) and writes them with an index, for finding side art.
 - **Side art from the board's layers**: a side art moment can draw only some of the scene export's layers,
   `| layers NAMES [X Y W H]` in `game.cfg` (tilemap1-4, objects-N, text; a name ending in `*` is a prefix, `!` leaves one
   out), so text on its own layer never lands on a picture. 3rd Strike, its later set and 4rd Strike use it for the title

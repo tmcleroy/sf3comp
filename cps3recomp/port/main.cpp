@@ -3757,6 +3757,16 @@ void Port::RunFrame() {
             }
         }
     }
+    if (artScan && frame % 4 == 0) { // (--art-scan: art_scan.h gets the scene's layers back to front)
+        SceneExport::Scene scene;
+        if (SceneExport::Take(*machine, scene)) {
+            std::vector<ArtScan::Layer> layers;
+            for (const SceneExport::Layer &layer : scene.layers) {
+                layers.push_back({layer.name, layer.pixels.data()});
+            }
+            artScan->Frame(frame, scene.width, scene.height, scene.backdrop, layers);
+        }
+    }
     if (opt.shotEvery && frame % opt.shotEvery == 0) {
         char shot[512];
         snprintf(shot, sizeof(shot), "%s%06llu.png", opt.shotPrefix.c_str(), static_cast<unsigned long long>(frame));
@@ -3931,6 +3941,9 @@ void Usage() {
             "  --dump-program FILE    write the deciphered 68000 program and stop\n"
             "  --make-side-art DIR    (Side art) the run through game.cfg's side art moments, headless: their pictures\n"
             "                         written to DIR, and side-art.txt; --side-art-run N: only that run's (side_art.h)\n"
+            "  --art-scan DIR         (developer) the run unseen from the power on (--frames N, 4000 by default; the attract show,\n"
+            "                         free play off, unless --features says): candidate illustrations picked by art_scan.h,\n"
+            "                         written to DIR as PNGs with index.txt\n"
             "  --make-side-art-here   the same into side-art/ beside the saves, unless made already (the launcher's)\n",
             GAME_NAME, GAME_ROM_SET);
 }
@@ -3948,6 +3961,8 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
             o.extraRomPath = next();
         } else if (a == "--make-side-art") {
             o.sideArtOut = next();
+        } else if (a == "--art-scan") {
+            o.artScanOut = next();
         } else if (a == "--make-side-art-here") {
             o.sideArtHere = true; // (the launcher's Make side art: into side-art/ beside the saves, unless made already)
         } else if (a == "--side-art-run") {
@@ -4324,6 +4339,19 @@ int EndSideArt(const port::Port &p) {
     return 0;
 }
 
+// --art-scan FOLDER (art_scan.h): a run unseen like Side art's, whatever it shows picked by the scanner
+void StartArtScan(port::Port &p) {
+    p.opt.headless = p.opt.mute = true;
+    p.opt.settingsPath.clear(); // (the board's settings memory stays what --eeprom says: pass your own)
+    if (p.opt.features.empty()) {
+        p.opt.features = "-widescreen,-free_play";
+    }
+    if (p.opt.frames == 0) {
+        p.opt.frames = 4000;
+    }
+    p.artScan = std::make_unique<port::ArtScan>(p.opt.artScanOut);
+}
+
 // A start that went wrong: said on the standard error, and, with a window wanted, in a message box too (a
 // windowed program started by a double click has nowhere else to say it)
 void SayFailed(const port::Options &opt, const std::string &error) {
@@ -4367,6 +4395,9 @@ int main(int argc, char **argv) {
     p.opt.self = argv[0];
     if (p.opt.sideArtHere) {
         p.opt.sideArtOut = p.SideArtFolder(); // (the folder the game takes them from: Port::SideArtFolder)
+    }
+    if (!p.opt.artScanOut.empty()) {
+        StartArtScan(p);
     }
     if (!p.opt.sideArtOut.empty()) {
         if (const int code = StartSideArt(p); code >= 0) {
@@ -4609,6 +4640,10 @@ int main(int argc, char **argv) {
         if (p.tick != p.frame) { // (slowed, sped up or stopped: the screen's pictures, which were not the game's frames)
             fprintf(stderr, "in %llu ticks of the screen\n", static_cast<unsigned long long>(p.tick));
         }
+    }
+    if (p.artScan) {
+        p.artScan->Finish();
+        printf("art scan: %zu candidates in %s\n", p.artScan->Count(), p.opt.artScanOut.c_str());
     }
     if (!p.opt.sideArtOut.empty()) {
         cps3recomp::EndNativeGpu();

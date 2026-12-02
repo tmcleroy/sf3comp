@@ -107,6 +107,14 @@ screen, the ranking screens' Alex and Ken and 10 portraits (Yang shares Yun's pl
 own); 2nd Impact the title, Hugo three times from the opening, two demos' VS screens, the ranking screens' Alex and
 Ken and 13 portraits.
 
+**Finding new pictures** (a developer's tool): `--art-scan FOLDER` runs the game unseen from the power on (`--frames N`,
+4000 by default; the attract show, free play off, unless `--features` says; pass your own `--eeprom`) and picks candidate
+illustrations itself (`cps3recomp/port/art_scan.h`, which knows nothing of the board: it gets each frame's layers). It
+looks at every 4th frame without the text layer, keeps a picture that held still or moved only a little (no cut) for half
+a second, or settled after a fade or scroll, and drops near-black, nearly flat and near-duplicate ones (a small
+brightness hash against everything kept). It writes each as `NNNN-fFRAME.png` and `index.txt`: file, frame, why, the
+layers with something in them, and the bounding box of what is not the backdrop. `ART_SCAN_LOG=1` prints each look's change.
+
 ## Screenshots
 
 F12 saves the picture as the window shows it, at the board's size (384 by 224, wider in widescreen), with the readouts
