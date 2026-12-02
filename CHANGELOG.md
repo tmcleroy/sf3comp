@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Side art from the board's layers**: a side art moment can draw only some of the scene export's layers,
+  `| layers NAMES [X Y W H]` in `game.cfg` (tilemap1-4, objects-N, text; a name ending in `*` is a prefix, `!` leaves one
+  out), so text on its own layer never lands on a picture. 3rd Strike, its later set and 4rd Strike use it for the title
+  and the opening's pictures, and get one more picture of the opening, the fire. Pictures made before keep their keys
+  where their moment did not change.
 - **Side art is made only by the launcher** (Tools > Make side art, every game's at once), never by a game as it plays,
   not for Export pictures either, so turning Side art on costs nothing while playing. Until a game's pictures are made,
   a notice says where to make them. Blurred game needs no pictures.

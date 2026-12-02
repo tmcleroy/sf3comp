@@ -72,7 +72,7 @@ once, `--make-side-art-here`); a game never makes art as it plays, not for Expor
 a notice says to make them on the launcher. Each game program runs itself again unseen and unheard for a few seconds
 (`--make-side-art FOLDER`), from the power on through moments that
 `game.cfg` names (`side_art_N = name | frame | x y width height | features | controls`, with `side_art_features` and
-`side_art_press` for every run; the attract show's pictures in a run without free play, the portraits in one that
+`side_art_press` for every run; a moment can draw only some of the scene export's layers, `layers NAMES [X Y W H]` (names joined by +: tilemap1-4, objects-N, text, a trailing * a prefix, a leading ! leaving one out; `SIDE_ART_LAYERS=1` prints each moment's layers); the attract show's pictures in a run without free play, the portraits in one that
 walks the cursor through character select), and keeps the pictures in `side-art/` beside the game's saves. They are
 made again by the launcher when `game.cfg`'s moments change (pictures made for an older list are shown until then).
 
