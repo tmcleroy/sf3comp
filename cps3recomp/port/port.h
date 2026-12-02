@@ -168,7 +168,7 @@ struct Port {
     bool sideArtTried = false;
     std::string SideArtFolder() const; // (side-art/ beside the saves)
     void SideArtFrame(); // (a picture's time, with Side art on: loaded, chosen; frontend_sdl.cpp)
-    void ExportPictures(); // (the Pictures page's Export pictures: made first if need be)
+    void ExportPictures(); // (the Pictures page's Export pictures: where the launcher made them)
     uint64_t movieNext = 0; // (the frame the movie played last was before)
     uint16_t lastRecorded[cps3recomp::Machine::kMaxPlayers] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
     FILE *hashFile = nullptr;
