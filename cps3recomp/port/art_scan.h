@@ -5,13 +5,14 @@
 // instead of someone looking at hundreds of frames. It knows nothing of the board it scans: the caller gives it, each
 // frame it wants looked at, the frame's number and its layers back to front, and it
 //   - lays the layers over the backdrop, leaving out the text layers (names starting with one of Options::skip),
-//   - keeps a picture that has held still for about half a second (Options::hold frames), or that is the settled end
-//     of a fade or a scroll (it moved, then stopped for a third of that), or has held as one shot (no cut) for that long: a picture that drifts a little,
+//   - finds each shot: a run of looks with no cut, in which the picture may move a little or fade (a cut, or another
+//     picture taking over slowly, ends it), and from each shot that lasted Options::hold frames (about half a second) keeps
+//     the look that is changing least (the latest of equals): the plateau of a fade, the end of a scroll, the held picture,
 //   - drops one that is near-black, nearly flat (a plain colour with a little on it), or a near-duplicate of any kept
 //     (a 64-bit difference hash of its brightness, so the same screen in another fighter's palette is the same screen),
 //   - keeps at most Options::most,
 // and writes each kept picture as NNNN-fFRAME.png and, last, index.txt: a line a picture, tab separated: the file, the
-// frame, why it was kept ("held", "settled", "shot"), the layers that have something in them (joined by +, the text layer's too),
+// frame, why it was kept ("held": nothing moved; "shot"), the layers that have something in them (joined by +, the text layer's too),
 // and the bounding box of what is not the backdrop (x y w h).
 //
 // A layer's pixels are RGBA as 32 bits, red in the low byte and alpha (0: nothing there) in the top byte, as the scene
@@ -45,6 +46,7 @@ public:
         std::vector<std::string> skip = {"text"}; // (layers by the start of their name, left out of the picture)
         double still = 1.5;                   // (the mean brightness change, of 255, under which two looks are the same)
         double slow = 25;                     // (... and a shot's: a cut is more)
+        double drift = 6;                     // (a look this far from a shot's best is another picture)
     };
 
     explicit ArtScan(const std::string &folder) : m_folder(folder) {
@@ -86,38 +88,33 @@ public:
         if (std::getenv("ART_SCAN_LOG")) {
             fprintf(stderr, "art scan: frame %llu change %.2f\n", static_cast<unsigned long long>(frame), change);
         }
-        // (two runs of looks: "still", each within `still` of the last, and "shot", each within `slow`: a picture that moves
-        // a little (a drifting cloud, a blinking light) is a shot, a cut or a fast scroll ends one)
+        // A shot is a run of looks each within `slow` of the last (a picture that moves a little, a blinking light, a fade, is
+        // still one; a cut ends it), and a picture taking over slowly (a crossfade, a scroll) ends it too: when a look is
+        // `drift` from the best one so far. Once a shot has lasted `hold` frames, the look of it that changed least from
+        // the one before (the plateau of a fade, the end of a scroll; the latest of equals) is the candidate, kept when the
+        // shot ends.
         if (change > m_options.slow) {
-            m_cut++;
-            m_shotSince = m_stillSince = -1;
-            m_taken = false;
-            m_peak = 0;
+            Commit();
+            m_shotSince = -1;
             return;
+        }
+        if (m_shotSince >= 0 && m_pending.has && Difference(m_pending.look, look) > m_options.drift) {
+            Commit();
+            m_shotSince = -1;
         }
         if (m_shotSince < 0) {
             m_shotSince = static_cast<int64_t>(frame);
-            m_afterMotion = m_cut >= 3;
-            m_cut = 0;
-            m_peak = 0;
         }
-        m_peak = std::max(m_peak, change);
-        m_stillSince = change > m_options.still ? -1 : m_stillSince < 0 ? static_cast<int64_t>(frame) : m_stillSince;
-        if (m_taken) {
-            return;
+        // (a look's worth: the less it is changing, the better: a fade's end, not its start)
+        const double score = -change;
+        if (static_cast<int64_t>(frame) - m_shotSince >= m_options.hold && score >= m_pending.score) {
+            m_pending = {true, frame, w, h, backdrop, picture, used, look, change, score};
         }
-        const int64_t held = static_cast<int64_t>(frame) - m_shotSince;
-        const bool still = m_peak <= m_options.still;
-        const bool settled = still && m_afterMotion && held >= m_options.hold / 3;
-        if (held < m_options.hold && !settled) {
-            return;
-        }
-        m_taken = true; // (one look at each time the picture stops; the next at its next stop)
-        Consider(frame, w, h, backdrop, picture, used, still ? (held >= m_options.hold ? "held" : "settled") : "shot");
     }
 
     // The index, last
     bool Finish() {
+        Commit();
         FILE *f = fopen((m_folder / "index.txt").string().c_str(), "w");
         if (!f) {
             return false;
@@ -138,14 +135,28 @@ private:
         uint64_t frame = 0, hash = 0;
         int x = 0, y = 0, w = 0, h = 0;
     };
+    struct Pending {
+        bool has = false;
+        uint64_t frame = 0;
+        int w = 0, h = 0;
+        uint32_t backdrop = 0;
+        std::vector<uint32_t> picture;
+        std::string used;
+        std::vector<uint8_t> look;
+        double change = 0, score = -1e9;
+    } m_pending;
+    void Commit() {
+        if (m_pending.has) {
+            Consider(m_pending.frame, m_pending.w, m_pending.h, m_pending.backdrop, m_pending.picture, m_pending.used,
+                     m_pending.change <= m_options.still ? "held" : "shot");
+        }
+        m_pending.has = false;
+    }
     Options m_options;
     std::filesystem::path m_folder;
     std::vector<Kept> m_kept;
     std::vector<uint8_t> m_look;
-    int64_t m_stillSince = -1, m_shotSince = -1;
-    int m_cut = 0;
-    double m_peak = 0;
-    bool m_afterMotion = false, m_taken = false;
+    int64_t m_shotSince = -1;
 
     static uint32_t Grey(uint32_t p) {
         return ((p & 0xFF) * 77 + ((p >> 8) & 0xFF) * 150 + ((p >> 16) & 0xFF) * 29) >> 8;
@@ -181,15 +192,15 @@ private:
         return static_cast<double>(sum) / a.size();
     }
     // A difference hash of the brightness: 9 x 8 cells' means, each bit "this cell is brighter than the next to its right"
-    static uint64_t Hash(const std::vector<uint32_t> &p, int w, int h) {
+    static uint64_t Hash(const std::vector<uint32_t> &p, int w, int bx, int by, int bw, int bh) { // (of the box)
         double cell[8][9] = {};
         for (int gy = 0; gy < 8; gy++) {
             for (int gx = 0; gx < 9; gx++) {
-                const int x0 = gx * w / 9, x1 = std::max(x0 + 1, (gx + 1) * w / 9), y0 = gy * h / 8, y1 = std::max(y0 + 1, (gy + 1) * h / 8);
+                const int x0 = bx + gx * bw / 9, x1 = std::max(x0 + 1, bx + (gx + 1) * bw / 9), y0 = by + gy * bh / 8, y1 = std::max(y0 + 1, by + (gy + 1) * bh / 8);
                 double sum = 0;
                 int n = 0;
-                for (int y = y0; y < y1 && y < h; y++) {
-                    for (int x = x0; x < x1 && x < w; x++, n++) {
+                for (int y = y0; y < y1 && y < by + bh; y++) {
+                    for (int x = x0; x < x1 && x < bx + bw; x++, n++) {
                         sum += Grey(p[static_cast<size_t>(y) * w + x]);
                     }
                 }
@@ -231,7 +242,7 @@ private:
         if (bright / total < 8 || x1 < 0 || *std::max_element(bins.begin(), bins.end()) > 0.93 * total) {
             return;
         }
-        const uint64_t hash = Hash(p, w, h);
+        const uint64_t hash = Hash(p, w, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
         for (const Kept &k : m_kept) {
             if (__builtin_popcountll(k.hash ^ hash) <= m_options.duplicate) {
                 return;

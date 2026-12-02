@@ -582,6 +582,21 @@ bool Port::Init(std::string &error) {
             }
         };
     }
+    {
+        // ("@NAME=VALUE" among the features: a run argument for the game's sources, game.h's RunArg)
+        std::string kept, item;
+        std::stringstream list(opt.features);
+        while (std::getline(list, item, ',')) {
+            if (!item.empty() && item[0] == '@') {
+                const size_t equals = item.find('=');
+                SetRunArg(item.substr(1, equals == std::string::npos ? std::string::npos : equals - 1),
+                          equals == std::string::npos ? std::string() : item.substr(equals + 1));
+            } else if (!item.empty()) {
+                kept += (kept.empty() ? "" : ",") + item;
+            }
+        }
+        opt.features = kept;
+    }
     LoadFeatures(opt.settingsPath, opt.features);
     if (std::filesystem::path launcher = LauncherFolder(); !launcher.empty() && !opt.settingsPath.empty()) {
         // (the launcher's first-page switches, which the menu changes too: a collection's are in its own folder. Only
@@ -4349,7 +4364,11 @@ void StartArtScan(port::Port &p) {
     if (p.opt.frames == 0) {
         p.opt.frames = 4000;
     }
-    p.artScan = std::make_unique<port::ArtScan>(p.opt.artScanOut);
+    port::ArtScan::Options scan;
+    if (const char *hold = std::getenv("ART_SCAN_HOLD")) { // (frames a picture holds to be kept: 30 by default)
+        scan.hold = std::max(2, atoi(hold));
+    }
+    p.artScan = std::make_unique<port::ArtScan>(p.opt.artScanOut, scan);
 }
 
 // A start that went wrong: said on the standard error, and, with a window wanted, in a message box too (a
