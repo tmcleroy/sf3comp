@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **3rd Strike: the arcade endings as side art**: Side art's pictures include 57 pictures from each character's arcade ending
+- **3rd Strike: the arcade endings as side art**: Side art's pictures include 50 pictures from each character's arcade ending
   ("Ending: Alex" and so on, 2 to 5 each, 19 characters), after the existing ones, so a saved choice keeps its picture. Each
   character's ending is made in a run of its own (chooses the character, wins the last match unseen), so making side art for
   3rd Strike takes about 40 seconds longer, once.
