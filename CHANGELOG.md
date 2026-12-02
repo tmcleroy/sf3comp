@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The launcher's tiles can show the games' title screens**: Filter & Sort > Pictures > **Title screen** puts each game's
+  title (made with its side art) on its tile in place of its last screen; a game whose title has not been made keeps the
+  picture it had. Last screen is as before.
 - **3rd Strike: the arcade endings as side art**: Side art's pictures include 50 pictures from each character's arcade ending
   ("Ending: Alex" and so on, 2 to 5 each, 19 characters), after the existing ones, so a saved choice keeps its picture. Each
   character's ending is made in a run of its own (chooses the character, wins the last match unseen), so making side art for
