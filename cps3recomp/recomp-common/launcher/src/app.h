@@ -96,7 +96,10 @@ private:
         std::string genre;               // a collection's game's genre (launcher::CollectionGame::genre), or ""
         std::string series;              // a collection's game's series (launcher::CollectionGame::series), or ""
         std::string released, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
-        std::string mod_of;              // the id of the game it is a mod of (launcher::CollectionGame::mod_of), or ""
+        std::string mod_of;              // the id of the game it is a mod or a version of (launcher::CollectionGame::mod_of,
+                                         // version_of), or ""
+        bool version = false;            // mod_of names the game it is a version of (version_of), not a mod's
+        std::string mod_author, mod_url; // (launcher::CollectionGame's: a mod's maker and page, or "")
         std::string exe;                 // its program, beside the launcher
         std::string file_section;        // launcher.ini: where its file is ("game", or "game.<id>")
         std::string video_section;       // its Display switches ("video", or "video.<id>")
@@ -222,6 +225,13 @@ private:
     size_t mod_parent(size_t which) const;
     size_t mod_base(size_t which) const;  // (the Library tab's: set up or not)
     std::vector<size_t> mods_in_library(size_t which) const;  // (those shown)
+    // The Library's tiles: a game's versions and mods (mod_base) folded into its tile, unless launcher.ini [games]
+    // versions_as_tiles=1 (a tile each, after the game's); the one of a tile's that is played (the game, or the one
+    // chosen in its Version list: [games] version.<the game's id>, or one the search found by name); a version's or
+    // mod's name past what it shares with its game's ("Ver 1.0", "CSL Edition")
+    bool fold_versions() const;
+    size_t tile_choice(size_t base) const;
+    std::string short_name(size_t which) const;
     std::vector<size_t> mods_of(size_t which) const;
     std::vector<size_t> with_mods(const std::vector<size_t>& list) const;
     bool mods_open(const std::string& id) const;
@@ -456,6 +466,8 @@ private:
     std::map<std::string, long long> played_;      // (a game's id: its log's time, for Last played; 0: never played)
     double played_checked_ = 0;
     std::string library_series_;  // (a series' name, kOtherSeries, or empty: every game)
+    bool library_mods_ = false;   // (the Has mods pill: only the games with a mod, and their mods)
+    std::map<std::string, std::string> search_choice_;  // (a game's id: its version or mod the search found by name)
     std::vector<std::string> listed_series_;  // (the series the Library has pills for, as last drawn)
     static constexpr const char* kOtherSeries = "\x01other";  // (the Other pill: the games in none of those)
     void library_links(float width);  // (the community's and the code's links, as text)
@@ -463,10 +475,13 @@ private:
         std::filesystem::path path;
         std::filesystem::file_time_type time{};
         SDL_Texture* texture = nullptr;
+        SDL_Texture* behind = nullptr;  // (a title's: it blurred, for the rest of the tile)
         int w = 0, h = 0;
+        bool title = false;  // (the game's title, Collection::title_picture: shown whole)
         Uint64 looked = 0;
     };
     std::map<std::string, Picture> pictures_;
+    bool title_pictures() const;
     std::filesystem::path folder_;          // the player's (a collection's: its own, with its launcher.ini)
     recomp::Ini prefs_;     // launcher.ini: where each game's file is, the Display switches
     std::filesystem::path program_folder_;  // the launcher's

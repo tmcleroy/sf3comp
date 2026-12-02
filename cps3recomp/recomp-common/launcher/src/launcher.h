@@ -331,6 +331,15 @@ struct CollectionGame {
     // (Layout::Tabs) has a pill for each distinct genre, to list only those games. (Last, so that a port's list of
     // values in order keeps its meaning: set it as `c.games.back().genre = "Fighting"`.)
     const char *genre = nullptr;
+    // The id of the game it is another version of (an official revision or region of that game's: "ddpdfk" for its
+    // Ver 1.0), or nullptr. Listed as a mod is (under that game's row in the sidebar), and in the Library tab folded
+    // into that game's tile with its mods, chosen in the tile's Version list. A new version of a game that players
+    // take as a game of its own (a Black Label) is not one: it has a tile of its own. (Set it or mod_of, not both.)
+    const char *version_of = nullptr;
+    // A mod's maker, as the player reads it ("retromeister"), and its page (where its patch is had: the collection
+    // has the patched set's checksums, not the patch), or nullptr. Shown with it in the Library's pane.
+    const char *mod_author = nullptr;
+    const char *mod_url = nullptr;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under
@@ -391,6 +400,10 @@ struct Tool {
 struct Collection {
     const char *subtitle = "";
     const char *intro = "";       // the Games page's first lines
+    // A game's title screen as a picture the game makes, in its saves folder ("side-art/title.png"): Filter & Sort then
+    // has Pictures, Last screen or Title screen, and with Title screen a game's tile shows it where it is there (whole,
+    // its pixels' shape from the side-art.txt beside it). nullptr: no such choice.
+    const char *title_picture = nullptr;
     const char *find_title = "";  // the row that looks in a folder for every game's file, and what it says
     const char *find_detail = "";
     std::vector<CollectionGame> games;
