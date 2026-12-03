@@ -17,7 +17,7 @@
 //                                                                     for, while it can be joined: the launcher's Join)
 //   GET  /v1/lobby?protocol=N                                      -> {matches: [{game, title, version, code, name, waiting}]}
 //   POST /v1/room                {secret, name, country, games, protocol, version, invitable, blocked, lobby}
-//                                                                  -> {id, players: [{id, name, games, country}], invitations: [{code, from,
+//                                                                  -> {id, players: [{id, name, games, country, version}], others: [as players, on another version], invitations: [{code, from,
 //                                                                     name, game, title, version}], matches}   (the waiting room:
 //                                                                     below; with `lobby: true`, also every game's open matches,
 //                                                                     as GET /v1/lobby says them: one request for the Online page)
@@ -560,20 +560,24 @@ export class Room {
       seen: now,
     };
     this.players.set(id, me);
-    const players = [];
+    // (those on another version apart, in `others`: a launcher from before it would offer to invite them, which can't be)
+    const players = [], others = [];
     for (const [other, player] of this.players) {
-      if (other !== id && player.invitable && player.protocol === me.protocol && player.version === me.version && !this.apart(id, other)) {
-        players.push({ id: other, name: player.name, games: player.games, ...(player.country ? { country: player.country } : {}) });
+      if (other !== id && player.invitable && !this.apart(id, other)) {
+        const same = player.protocol === me.protocol && player.version === me.version;
+        (same ? players : others).push({ id: other, name: player.name, games: same ? player.games : [], version: player.version,
+                                         ...(player.country ? { country: player.country } : {}) });
       }
     }
     players.sort((a, b) => a.name.localeCompare(b.name));
+    others.sort((a, b) => a.name.localeCompare(b.name));
     const invitations = [];
     for (const [code, invitation] of this.invitations.get(id) || []) {
       if (!this.apart(id, invitation.from)) {
         invitations.push({ code, from: invitation.from, name: invitation.name, game: invitation.game, title: invitation.title || invitation.game, version: invitation.version });
       }
     }
-    return json({ id, players: players.slice(0, 200), invitations });
+    return json({ id, players: players.slice(0, 200), invitations, others: others.slice(0, 100) });
   }
 }
 
