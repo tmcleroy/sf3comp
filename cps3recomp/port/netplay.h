@@ -276,7 +276,19 @@ private:
     std::vector<NetAddress> candidates; // the other side's addresses
     uint64_t punchedAt = 0;
     bool Introduce(uint64_t now, std::string &error);
-    bool TakeStun(const uint8_t *data, int size);
+    bool TakeStun(const uint8_t *data, int size, const NetAddress &from);
+    // (hosting, waiting: a STUN server asked every 15 seconds, or the router forgets the port the other player is told;
+    // when the answer is another address, `moved`: the service is told it, with the same code)
+    NetAddress seenBy; // (the server seenAs is from)
+    bool keeping = false, moved = false;
+    uint64_t joinedAt = 0; // (hosting: when the service said someone joined)
+    void AskStun(uint64_t now);
+    void KeepOpen(uint64_t now);
+    void Renew(); // (the same code asked for again)
+    // (joining by a code) the host's packet came from an address the service didn't say: a strict router gives each
+    // place it sends to a port of its own, so this is the port that reaches the host from here. The hello goes there too
+    size_t learned = 0;
+    void Punched(const NetAddress &from);
     std::string Addresses() const; // (this side's, as JSON)
     NetAddress peer;
     int local = 0, remote = 1;

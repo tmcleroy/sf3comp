@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Online: fewer matches that connect only when the other player hosts.** A player joining a host on a strict network now
+  answers the address the host is really heard from. A host that has waited a while stays reachable, and its code works
+  again after someone joined but couldn't connect.
 - **The launcher's tiles can show the games' title screens**: Filter & Sort > Pictures > **Title screen** puts each game's
   title (made with its side art) on its tile in place of its last screen; a game whose title has not been made keeps the
   picture it had. Last screen is as before.
