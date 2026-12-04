@@ -252,6 +252,33 @@ template <const VideoPlaces &P> bool TextColours(Guest &g) {
     return true;
 }
 
+// 0610D638: an object's 48 colours at its step (r4 the object: +0x98 the step; r5 its steps, 8 bytes each: two words kept
+// at +0x9A and +0x96, then where the colours are), written straight to colour RAM at r6. (Gill's in 4rd Strike's
+// demonstration fight: two sets, a step every 5 frames.)
+bool SteppedColours(Guest &g) {
+    const uint32_t object = g.R(4), step = g.R(5) + static_cast<uint32_t>(static_cast<int16_t>(g.Read16(object + 0x98))) * 8;
+    g.Write16(object + 0x9A, g.Read16(step));
+    g.Write16(object + 0x96, g.Read16(step + 2));
+    uint32_t from = Long(g, step + 4), to = g.R(6);
+    uint16_t colour = 0;
+    for (int i = 0; i < 48; i++, from += 2, to += 2) {
+        colour = g.Read16(from);
+        g.Write16(to, colour);
+        if (to >= kColourRam && to < kColourRam + 0x40000) {
+            g.Board().NativeColour((to - kColourRam) >> 1, colour);
+        }
+    }
+    g.R(0) = 0x98;
+    g.R(1) = object + 0x96;
+    g.R(2) = Signed(static_cast<int16_t>(colour));
+    g.R(3) = g.R(4) = g.R(7) = 48;
+    g.R(5) = from;
+    g.R(6) = to;
+    g.SetT(true);
+    g.Return(235);
+    return true;
+}
+
 // (made for each game: video_games.cpp registers them)
 template bool AskPalette<kThirdStrikeVideo>(Guest &g);
 template bool StartNextDma<kThirdStrikeVideo>(Guest &g);

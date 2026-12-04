@@ -41,6 +41,7 @@
 // registered as lifts, not compared). They leave every register as the game's code does.
 #include "game.h"
 #include "lift.h"
+#include "program.h"
 #include "recomp.h"
 #include "session.h"
 #include "sfiii3.h"
@@ -125,14 +126,15 @@ namespace {
     constexpr uint32_t kSelectStep = 0x020154B8;  // word: character select's own step (S_No[1])
     constexpr uint32_t kBossRank = 0x02016B33;    // byte: the opponents to come are the last ones (EM_Rank)
     constexpr uint32_t kBonusesOn = 0x0206AC69;   // byte: bit 0, bonus stages in the one-player game
-    constexpr uint32_t kFirstOpponent = 0x060A1A54; // the first opponent chosen and shown (Select_CPU_First): r0 not 0
+    namespace program = sfiii3::program;
+    constexpr uint32_t kFirstOpponent = program::kFirstOpponent; // the first opponent chosen and shown (Select_CPU_First): r0 not 0
                                                     // once done
-    constexpr uint32_t kSetupId = 0x060A0712;     // which side is the player's, which the computer's (Setup_ID)
-    constexpr uint32_t kBonusType_ = 0x060A2EE8;  // (Check_Bonus_Type, below)
+    constexpr uint32_t kSetupId = program::kSetupId;     // which side is the player's, which the computer's (Setup_ID)
+    constexpr uint32_t kBonusType_ = program::kCheckBonusType.address;  // (Check_Bonus_Type, below)
     constexpr int kLastOpponents = 9;             // (opponents beaten from which the last ones come)
     // The stun gauges, each player's (the most stun it can take a word at +2: sfiii3.h's kStunMost its low byte)
     constexpr uint32_t kStunGauges = 0x020695F4; // (20 bytes a player)
-    constexpr uint32_t kStunMostOf = 0x065EADBC, kStunRateOf = 0x065EADEC; // (a word, and a long, a character)
+    constexpr uint32_t kStunMostOf = program::kStunMostOf, kStunRateOf = program::kStunRateOf; // (a word, and a long, a character)
     constexpr uint32_t kChosenCharacter = 0x02011387; // (a byte a player)
 
     // 061186F2 (the stun gauge's set-up, player r4), as the one-player game's set-up of a match (0x06095758) calls it
@@ -303,9 +305,9 @@ namespace {
     }
 
     const Lift kLifts[] = {
-        {"SelectExitThird", 0x060A0912, 0x3A, 0xC43BE36AB973FC63ull, ExitThird, true},
-        {"CheckBonusStage", 0x060A2E66, 0x44, 0x293772A0F1200530ull, CheckBonusStage, true},
-        {"CheckBonusType", 0x060A2EE8, 0x42, 0xEE39622C5ABA4AE7ull, CheckBonusType, true},
+        {"SelectExitThird", program::kExitThird.address, program::kExitThird.size, program::kExitThird.hash, ExitThird, true},
+        {"CheckBonusStage", program::kCheckBonusStage.address, program::kCheckBonusStage.size, program::kCheckBonusStage.hash, CheckBonusStage, true},
+        {"CheckBonusType", program::kCheckBonusType.address, program::kCheckBonusType.size, program::kCheckBonusType.hash, CheckBonusType, true},
     };
 } // namespace
 

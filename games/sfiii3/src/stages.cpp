@@ -29,6 +29,14 @@
 namespace cps3recomp {
 
 namespace {
+    // Whether this game has New Generation's and 2nd Impact's stages (game.cfg's stage_ng and stage_2i: the definitive
+    // version's). 990608 and 4rd Strike, built from these sources too, have only their own, for the modes
+#ifdef GAME_STAGE_NG_BIOS
+    constexpr bool kGuests = true;
+#else
+    constexpr bool kGuests = false;
+#endif
+
     // A stage game's stage from its own stage code alone (DEFINITIVE.md, "The stage alone"): its board started once and
     // kept where its game task runs the game's modes each frame (`modes`: the routines called there, by the task's
     // first step, the title's and attract mode's and the game's), which are replaced: no mode, no character select, no
@@ -482,6 +490,9 @@ namespace {
             fprintf(stderr, "stages: %s could not be read again: %s\n", RomPath().c_str(), error.c_str());
             return nullptr;
         }
+#ifndef GAME_STAGE_NG_BIOS
+        return nullptr;
+#else
         RomList list;
         list.set = game.set;
         const bool ng = game.set == std::string("sfiiin");
@@ -517,6 +528,7 @@ namespace {
         }
         fprintf(stderr, "stages: the set %s is not beside %s%s%s\n", game.set, RomPath().c_str(), error.empty() ? "" : ": ", error.c_str());
         return nullptr;
+#endif
     }
 
     // Whether another game's set is where LoadSet looks for it (the launcher's choice, or beside 3rd Strike's)
@@ -2690,7 +2702,7 @@ void StageForMode(int choice) {
 // (the names of those choices, in order)
 std::vector<const char *> GuestStageNames() {
     std::vector<const char *> names;
-    for (int c = 1; c < kOpponentsFirst; c++) {
+    for (int c = 1; kGuests && c < kOpponentsFirst; c++) {
         names.push_back(kNames[c]);
     }
     return names;
@@ -2846,29 +2858,36 @@ void RegisterStages(Game &game) {
                                        "Ken's", "Sean's", "Urien's", "Akuma's", "Akuma's (red)", "Chun-Li's", "Makoto's", "Q's", "Twelve's", "Remy's"};
     std::vector<const char *> names = {"The game's choice"};
     names.insert(names.end(), std::begin(kOwn), std::end(kOwn));
-    names.insert(names.end(), std::begin(kNames) + 1, std::end(kNames));
-    game.features.push_back({"stage", "Stage", "Stage",
-                             "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
-                             "of their own to say: one of 3rd Strike's stages, or one of New Generation's or 2nd Impact's, drawn by "
-                             "running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin and "
-                             "sfiii2n, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to reach its stage "
-                             "after it is chosen. The opponent's: each fight on that game's stage of the character whose stage "
-                             "3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
-                             kFeatureMenuChoices, names});
-    game.features.push_back({"stage_random_version", "Stage", "Opponent's stage, any game",
-                             "In the arcade game, with Stage at the game's choice: each fight is on the opponent's stage from "
-                             "3rd Strike, New Generation or 2nd Impact, one of them at random (only the games whose sets are there "
-                             "and which have that character's stage). With 3rd Strike's set alone it changes nothing.",
-                             kFeatureEnhanced});
-    game.features.push_back({"stages_preload", "Stage", "Load ahead",
-                             "With the opponent's stages: between fights, the game's other stages are taken to their fights one by "
-                             "one and kept, so that each opponent's is there at once. It takes the processor's time while no fight "
-                             "is on (the stage game run fast), and about 150 MB of memory.",
-                             kFeatureEnhanced});
+    if (!kGuests) {
+        game.features.push_back({"stage", "Stage", "Stage",
+                                 "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
+                                 "of their own to say. Online, the host's choice.",
+                                 kFeatureMenuChoices, names});
+    } else {
+        names.insert(names.end(), std::begin(kNames) + 1, std::end(kNames));
+        game.features.push_back({"stage", "Stage", "Stage",
+                                 "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
+                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's or 2nd Impact's, drawn by "
+                                 "running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin and "
+                                 "sfiii2n, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to reach its stage "
+                                 "after it is chosen. The opponent's: each fight on that game's stage of the character whose stage "
+                                 "3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
+                                 kFeatureMenuChoices, names});
+        game.features.push_back({"stage_random_version", "Stage", "Opponent's stage, any game",
+                                 "In the arcade game, with Stage at the game's choice: each fight is on the opponent's stage from "
+                                 "3rd Strike, New Generation or 2nd Impact, one of them at random (only the games whose sets are there "
+                                 "and which have that character's stage). With 3rd Strike's set alone it changes nothing.",
+                                 kFeatureEnhanced});
+        game.features.push_back({"stages_preload", "Stage", "Load ahead",
+                                 "With the opponent's stages: between fights, the game's other stages are taken to their fights one by "
+                                 "one and kept, so that each opponent's is there at once. It takes the processor's time while no fight "
+                                 "is on (the stage game run fast), and about 150 MB of memory.",
+                                 kFeatureEnhanced});
+    }
     // (the stage games whose stages are made alone: their modes' routine)
     static std::vector<Lift> alone;
     for (const StageGame *game : {&kNewGeneration, &kSecondImpact}) {
-        if (!game->alone) {
+        if (!kGuests || !game->alone) {
             continue;
         }
         for (const Routine &modes : game->alone->modes) {
@@ -2879,7 +2898,7 @@ void RegisterStages(Game &game) {
     }
     // (the check: the match's stage's frame, where what the match hands it is taken)
     for (const StageGame *game : {&kNewGeneration, &kSecondImpact}) {
-        if (game->alone && game->alone->stageFrame.at) {
+        if (kGuests && game->alone && game->alone->stageFrame.at) {
             Lift l{"MatchStageFrame", game->alone->stageFrame.at, game->alone->stageFrame.size, game->alone->stageFrame.hash, nullptr};
             l.hookFn = MatchStageFrame;
             l.boards = Lift::kStageBoards;

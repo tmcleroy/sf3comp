@@ -180,7 +180,7 @@ def gauge(path, log):
         if was == (0, 0):
             continue
         checked += 1
-        if now != was:
+        if now != was and not (now[0] == was[0] and 0 < now[1] - was[1] <= 4): # (a little gained in the frames between)
             lost.append((i, was, now))
     print("%d next opponents (%d opponent changes seen), %d with a gauge to carry, lost %s" % (matches, len(changes), checked, lost[:4]))
     if checked == 0:
@@ -202,6 +202,14 @@ def playtime(path, log):
         fail("no ring out")
     if not rises:
         fail("the computer's play time (its level) not put up for the opponents rung out")
+    # (and each one rung out followed by the next: a winner still in its move when it was to jump down stayed there for
+    # good, the jump asked for once; the last 1000 frames' aside)
+    text = open(log).read()
+    early = [int(n) for n in re.findall(r'frame (\d+) \(machine \d+\), side 2 rung out', text)]
+    last = len(time) - 1000
+    due = [n for n in early if n < last - 565] # (the battle's frames begin some 565 after the run's)
+    if len(re.findall(r'ring outs \d+: the computer', text)) < len(due):
+        fail("an opponent rung out and no next one came")
     print("ok")
 
 

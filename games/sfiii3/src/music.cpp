@@ -16,6 +16,7 @@
 //   it plays (MusicVoice).
 #include "game.h"
 #include "lift.h"
+#include "program.h"
 #include "system.h"
 #include "sfiii3.h"
 
@@ -202,7 +203,7 @@ void RegisterMusic(Game &game) {
     if (Machine *machine = TheMachine()) {
         machine->soundtrack.SetMusic(std::move(songs));
     }
-    AddHook("Song asked for", 0x061394D0, 8, 0x1BF90A4B22ACB049ull, StartSongHook);
+    AddHook("Song asked for", sfiii3::program::kSongAskedFor.address, sfiii3::program::kSongAskedFor.size, sfiii3::program::kSongAskedFor.hash, StartSongHook);
     game.features.push_back({"fight_music", "Game", "Fight music",
                              "The music of a fight: its stage's own, or another stage's (both its halves, as the match goes on).",
                              kFeatureMenuChoices,

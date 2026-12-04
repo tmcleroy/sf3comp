@@ -82,6 +82,7 @@ struct VideoRoutine {
 struct VideoRoutines {
     VideoRoutine askPalette, startNext, textColours, objectScrolls, tilemapRegisters, screenRegisters, pictureZoom, textPalette, listHeads,
         clearListArea, emptyFrame;
+    VideoRoutine steppedColours = {}; // (3rd Strike's only)
 };
 
 extern const VideoPlaces kThirdStrikeVideo, kNewGenerationVideo, kSecondImpactVideo;
@@ -90,6 +91,7 @@ extern const VideoPlaces kThirdStrikeVideo, kNewGenerationVideo, kSecondImpactVi
 template <const VideoPlaces &P> bool AskPalette(Guest &g);
 template <const VideoPlaces &P> bool StartNextDma(Guest &g);
 template <const VideoPlaces &P> bool TextColours(Guest &g);
+bool SteppedColours(Guest &g);
 template <const VideoPlaces &P> bool ObjectScrolls(Guest &g);
 template <const VideoPlaces &P> bool TilemapRegisters(Guest &g);
 template <const VideoPlaces &P> bool ScreenRegisters(Guest &g);

@@ -27,7 +27,8 @@
 # code (CPS3RECOMP_LIFT_CHECK, with only them registered) over attract mode and the one-player game. Exit 0 when all
 # the same.
 #
-#   games/sfiii3/checknative.sh ROM [BUILD] [FRAMES]     (BUILD: build/sfiii3; FRAMES: 12000 a run)
+#   games/sfiii3/checknative.sh ROM [BUILD] [FRAMES]     (BUILD: build/$GAME; GAME: sfiii3, or sfiii3n or sfiii4n, the
+#   games on the 990608 program, with their own set; FRAMES: 12000 a run)
 #
 # CHECKNATIVE_ARCADE=1: the native runs with the arcade timing on (the arcade_timing feature: the board's exact cycles).
 # The game's own code then runs in place of the rewrites (but in the port's own modes, Game::rewritesNeeded: the
@@ -46,16 +47,21 @@
 # CHECKNATIVE_JOBS: how many runs at once (6: each takes about 1 GB; all eight at once filled a 16 GB Mac's memory with
 # the other checks)
 ROM=${1:?usage: checknative.sh ROM [BUILD] [FRAMES]}
-BUILD=${2:-build/sfiii3}
+GAME=${GAME:-sfiii3}
+export GAME
+BUILD=${2:-build/$GAME}
 FRAMES=${3:-12000}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
-REWRITES="AskPalette,StartNextDma,TextColours,ObjectScrolls,TilemapRegisters,ScreenRegisters,PictureZoom,TextPalette,ListHeads,ClearListArea"
+REWRITES="AskPalette,StartNextDma,TextColours,SteppedColours,ObjectScrolls,TilemapRegisters,ScreenRegisters,PictureZoom,TextPalette,ListHeads,ClearListArea"
 NAMES=(attract cpu7 versus training stage-ng stage-2i)
 # (the guest stages: the stage games' sets beside ROM, sfiiin.zip and sfiii2n.zip; src/stages.cpp's choices 12, New
 # Generation's Ken's, and 20, 2nd Impact's Hugo's: its market has pieces in front of the fighters)
 ARGS=("" "--auto 7:300:1" "--auto 31:300:2 --features widescreen,widescreen_walls" "--keys 30:ctraining_start --auto 3:300:1"
     "--auto 7:300:1 --features stage=33" "--auto 31:300:2 --features stage=41,widescreen,widescreen_walls")
+if [ "$GAME" != sfiii3 ]; then # (no other game's stages in those)
+    NAMES=(attract cpu7 versus training)
+fi
 status=0
 JOBS=${CHECKNATIVE_JOBS:-6}
 run() { # name kind args...
@@ -72,7 +78,7 @@ run() { # name kind args...
             timing=()
             [ -n "$CHECKNATIVE_ARCADE" ] && timing=(--features arcade_timing)
             CPS3RECOMP_PRESENT_COMPARE=1 CPS3RECOMP_PRESENT_COMPARE_SHOTS=different nice -n 20 lockf -k /tmp/recomp-gpu.lock gtimeout -k 30 1800 \
-                "$BUILD/sfiii3" --rom "$ROM" --headless --frames "$FRAMES" --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" "${timing[@]}" \
+                "$BUILD/$GAME" --rom "$ROM" --headless --frames "$FRAMES" --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" "${timing[@]}" \
                 --present-every 1:"$OUT/$name-" --present-size 768x448 $@ > /dev/null 2> "$OUT/$name.log"
             echo $? > "$OUT/$name.status"
         ) &
@@ -88,14 +94,14 @@ run() { # name kind args...
             # from WindowServer until the watchdog restarted the Mac (twice, 2026-11-05). lockf lets go when the run ends. The lock is shared by every recomp project on this Mac, and a run is ended after 30 minutes.
             gpulock=()
             [ -z "$CHECKNATIVE_NO_GPU" ] && gpulock=(lockf -k /tmp/recomp-gpu.lock gtimeout -k 30 1800)
-            CPS3RECOMP_STAGE_LOG=1 CPS3RECOMP_NATIVE_CHECK=1 nice -n 20 "${gpulock[@]}" "$BUILD/sfiii3" --rom "$ROM" --headless --frames "$FRAMES" \
+            CPS3RECOMP_STAGE_LOG=1 CPS3RECOMP_NATIVE_CHECK=1 nice -n 20 "${gpulock[@]}" "$BUILD/$GAME" --rom "$ROM" --headless --frames "$FRAMES" \
                 --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" "${timing[@]}" $@ > /dev/null 2> "$OUT/$name.log"
             echo $? > "$OUT/$name.status"
         ) &
     else
         # shellcheck disable=SC2068
         (
-            SFIII3_LIFTS_ONLY="$REWRITES" CPS3RECOMP_LIFT_CHECK=1 nice -n 20 "$BUILD/sfiii3" --rom "$ROM" --headless --frames "$FRAMES" \
+            SFIII3_LIFTS_ONLY="$REWRITES" CPS3RECOMP_LIFT_CHECK=1 nice -n 20 "$BUILD/$GAME" --rom "$ROM" --headless --frames "$FRAMES" \
                 --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" $@ > /dev/null 2> "$OUT/$name.log"
             echo $? > "$OUT/$name.status"
         ) &
@@ -105,7 +111,7 @@ for i in "${!NAMES[@]}"; do
     run "${NAMES[$i]}" native ${ARGS[$i]}
 done
 PRESENTS=()
-if [ -z "$CHECKNATIVE_NO_GPU" ]; then
+if [ -z "$CHECKNATIVE_NO_GPU" ] && [ "$GAME" = sfiii3 ]; then
     # (the stages chosen again every 330 frames from 2000: src/stages.cpp's choices 1-13 New Generation's, 14-28 2nd
     # Impact's; then none, then one again)
     keys=""

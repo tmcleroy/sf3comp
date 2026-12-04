@@ -38,9 +38,12 @@
 #               300 frames (seed 5: the computer's partner brought in as the clock ran out, the round decided within
 #               the tag's held frames, and the picture held for good)
 #
-#   games/sfiii3/checkmodes.sh ROM [BUILD]     (BUILD: build/sfiii3)
+#   games/sfiii3/checkmodes.sh ROM [BUILD]     (BUILD: build/$GAME; GAME: sfiii3, or sfiii3n or sfiii4n, the
+#   games on the 990608 program, with their own set)
 ROM=${1:?usage: checkmodes.sh ROM [BUILD]}
-BUILD=${2:-build/sfiii3}
+GAME=${GAME:-sfiii3}
+export GAME
+BUILD=${2:-build/$GAME}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
 CHECK="python3 $HERE/modecheck.py"
@@ -51,52 +54,57 @@ run() { # NAME FRAMES ARGS...: a run, its stderr in OUT/NAME.log
     local name=$1 frames=$2
     shift 2
     mkdir -p "$OUT/$name"
-    nice -n 20 $LIMITED -k 10 "${LIMIT:-300}" "$BUILD/sfiii3" --rom "$ROM" --headless --frames "$frames" --settings "$OUT/$name/settings.ini" \
+    nice -n 20 $LIMITED -k 10 "${LIMIT:-300}" "$BUILD/$GAME" --rom "$ROM" --headless --frames "$frames" --settings "$OUT/$name/settings.ini" \
         --eeprom "$OUT/$name/eeprom.bin" "$@" > /dev/null 2> "$OUT/$name.log"
     echo $? > "$OUT/$name.status"
 }
+throttle() { # (CHECKMODES_JOBS runs at a time)
+    while [ "$(jobs -rp | wc -l)" -ge "${CHECKMODES_JOBS:-6}" ]; do
+        sleep 1
+    done
+}
 D="$OUT"
-run model 2200 --keys 30:cmodel_start --shot-every 25:"$D/model/m_" --trace 20154A7-20154A7:"$D/model/state.bin" &
+run model 2200 --keys 30:cmodel_start --shot-every 25:"$D/model/m_" --trace 20154A7-20154A7:"$D/model/state.bin" & throttle
 run colours 1400 --features model_character=2 --keys 30:ccolours_start --shot-every 25:"$D/colours/m_" \
-    --trace 20154A7-20154A7:"$D/colours/state.bin" &
+    --trace 20154A7-20154A7:"$D/colours/state.bin" & throttle
 SFIII3_STAGE_CAMERA=1 SFIII3_STAGE_CAMERA_ALL=1 run viewer 2500 --features viewer_stage=12,viewer_scroll=2 --keys 30:cviewer_start \
-    --audio-dump "$D/viewer/sound.wav" &
-run viewer_quiet 2000 --features viewer_stage=12,viewer_music=1 --keys 30:cviewer_start --audio-dump "$D/viewer_quiet/sound.wav" &
-SFIII3_BATTLE_LOG=1 run teams 3000 --keys 30:cteam_start,300:cteam_start &
-SFIII3_BATTLE_SEED=7 SFIII3_BATTLE_TIMES=1 SFIII3_BATTLE_LOG=1 run tag 6000 --keys 30:cteam_start --auto 7:300:1 &
+    --audio-dump "$D/viewer/sound.wav" & throttle
+run viewer_quiet 2000 --features viewer_stage=12,viewer_music=1 --keys 30:cviewer_start --audio-dump "$D/viewer_quiet/sound.wav" & throttle
+SFIII3_BATTLE_LOG=1 run teams 3000 --keys 30:cteam_start,300:cteam_start & throttle
+SFIII3_BATTLE_SEED=7 SFIII3_BATTLE_TIMES=1 SFIII3_BATTLE_LOG=1 run tag 6000 --keys 30:cteam_start --auto 7:300:1 & throttle
 wait
 SFIII3_BATTLE_SEED=7 SFIII3_BATTLE_LOG=1 run survival 5500 --keys 30:csurvival_start --auto 7:300:1 --poke 20691A3=08 \
-    --trace 20694C4-20695BF:"$D/survival/trace.bin" &
-SFIII3_BATTLE_SEED=7 SFIII3_BATTLE_LOG=1 run ringout 6500 --keys 30:cringout_start --auto 11:300:1 --trace 2011372-2011373:"$D/ringout/trace.bin" &
+    --trace 20694C4-20695BF:"$D/survival/trace.bin" & throttle
+SFIII3_BATTLE_SEED=7 SFIII3_BATTLE_LOG=1 run ringout 6500 --keys 30:cringout_start --auto 11:300:1 --trace 2011372-2011373:"$D/ringout/trace.bin" & throttle
 SFIII3_BATTLE_SEED=7 SFIII3_BATTLE_LOG=1 run ringout_gauge 6500 --keys 30:cringout_start --auto 11:300:1 --poke 20691A3=08 \
-    --trace 20694C4-20695BF:"$D/ringout_gauge/trace.bin" &
-SFIII3_BONUS_LOG=1 run ball 2600 --keys 30:cbonus_ball --auto 7:300:1 --trace 20695F7-2069600:"$D/ball/trace.bin" &
+    --trace 20694C4-20695BF:"$D/ringout_gauge/trace.bin" & throttle
+SFIII3_BONUS_LOG=1 run ball 2600 --keys 30:cbonus_ball --auto 7:300:1 --trace 20695F7-2069600:"$D/ball/trace.bin" & throttle
 wait
 # (the viewer and the editor: pictures every 10 frames, the match's state and the sides' locks traced)
 look() { # NAME: the arguments for its pictures and trace
     echo --shot-every 10:"$D/$1/m_" --trace 20154A7-20154C8:"$D/$1/state.bin"
 }
 PLAY_ALL=skip_intro=1,free_play=1,model_animation=1,model_all=1
-run view_q 5000 --features $PLAY_ALL,model_character=18,model_background=22 --keys 30:cmodel_start $(look view_q) &
-run view_alex 7000 --features $PLAY_ALL,model_character=1,model_background=1 --keys 30:cmodel_start $(look view_alex) &
+run view_q 5000 --features $PLAY_ALL,model_character=18,model_background=22 --keys 30:cmodel_start $(look view_q) & throttle
+run view_alex 7000 --features $PLAY_ALL,model_character=1,model_background=1 --keys 30:cmodel_start $(look view_alex) & throttle
 run view_again 9000 --features $PLAY_ALL,model_character=16,model_background=1 --keys 30:cmodel_start,1000:cmodel_start,1600:fmodel_character=11 \
-    $(look view_again) &
+    $(look view_again) & throttle
 run edit_ryu 6000 --features skip_intro=1,free_play=1,model_character=2,model_background=1,colours_animation=1531 \
-    --keys 30:ccolours_start,1100:fmodel_character=4 $(look edit_ryu) &
+    --keys 30:ccolours_start,1100:fmodel_character=4 $(look edit_ryu) & throttle
 run edit_again 6000 --features skip_intro=1,free_play=1,model_character=11,model_background=4,colours_animation=481 \
-    --keys 30:ccolours_start,1000:ccolours_start $(look edit_again) &
+    --keys 30:ccolours_start,1000:ccolours_start $(look edit_again) & throttle
 SFIII3_BATTLE_SEED=5 run view_after_tag 10500 --features team_size=1,model_character=7 --keys 30:cteam_start,7400:cmodel_start \
-    --auto 5:300:1 $(look view_after_tag) &
+    --auto 5:300:1 $(look view_after_tag) & throttle
 wait
 # (tag team battles, two a run: pictures every 10 frames)
 tags() { # NAME SEED SIZE
     SFIII3_BATTLE_SEED=$2 SFIII3_BATTLE_TIMES=1 SFIII3_BATTLE_LOG=1 run "$1" 14000 --features team_size=$3 --keys 30:cteam_start,9000:cteam_start \
         --auto "$2":300:1 $(look "$1")
 }
-tags tag_3 3 1 &
-tags tag_5 5 1 &
-tags tag_11 11 1 &
-tags tag_13 13 0 &
+tags tag_3 3 1 & throttle
+tags tag_5 5 1 & throttle
+tags tag_11 11 1 & throttle
+tags tag_13 13 0 & throttle
 wait
 
 status=0

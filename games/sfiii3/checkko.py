@@ -38,6 +38,7 @@ KO_AFTER = 60     # frames of the knock-out's sound looked at
 WINDOW = 0.010    # seconds an envelope step
 DRIFT = 0.040     # seconds the heard sound may move against the game's over the knock-out
 LOUDNESS = 1.0    # dB
+TIE = 0.1         # correlations this close are as good as each other
 FOUND = 0.6       # the envelopes' correlation that counts as the place found (about 0.8 at the knock-out, 0.9-1 elsewhere)
 
 
@@ -105,8 +106,9 @@ def envelope(a, rate):
     return out
 
 
-def lag_at(ref, heard, t, span=0.5, search=2.0):
-    """Where `heard` best matches `ref`'s envelope from `t` seconds on: its lag in seconds and the correlation"""
+def lag_at(ref, heard, t, span=0.5, search=2.0, near=None):
+    """Where `heard` best matches `ref`'s envelope from `t` seconds on: its lag in seconds and the correlation. `near`: of
+    places that match about as well (TIE), the one nearest that lag (a sound that repeats matches itself a beat away)"""
     i0 = int(t / WINDOW)
     n = int(span / WINDOW)
     a = ref[i0:i0 + n]
@@ -115,6 +117,7 @@ def lag_at(ref, heard, t, span=0.5, search=2.0):
     ma = sum(a) / n
     da = math.sqrt(sum((x - ma) ** 2 for x in a)) or 1
     best = (None, -2)
+    found = []
     for lag in range(-int(search / WINDOW), int(search / WINDOW)):
         j = i0 + lag
         if j < 0 or j + n > len(heard):
@@ -123,8 +126,11 @@ def lag_at(ref, heard, t, span=0.5, search=2.0):
         mb = sum(b) / n
         db = math.sqrt(sum((y - mb) ** 2 for y in b)) or 1
         c = sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (da * db)
+        found.append((lag * WINDOW, c))
         if c > best[1]:
             best = (lag * WINDOW, c)
+    if near is not None and found:
+        best = min((f for f in found if f[1] >= max(FOUND, best[1] - TIE)), key=lambda f: abs(f[0] - near), default=best)
     return best
 
 
@@ -187,8 +193,9 @@ def main():
         eh = envelope(heard, rate)
         points = [fk - 120, fk, fk + 45, fk + 100, fk + 150, fk + 200, fk + 260]
         lags = []
+        at_ko = lag_at(eref, eh, fk / FPS)[0]
         for f in points:
-            lag, c = lag_at(eref, eh, f / FPS)
+            lag, c = lag_at(eref, eh, f / FPS, near=at_ko)
             if lag is None or c < FOUND:
                 problems.append('%s: frame %d of the game not found in what was heard (correlation %.2f)' % (name, f, c))
                 continue

@@ -15,6 +15,7 @@
 // from outside stays as it was drawn, until the next hit's points. So the port's features that change it ask for it to
 // be drawn (AskScoresDrawn), and the round's time (fight_round.cpp) draws it at its next frame.
 #include "fight_core.h"
+#include "program.h"
 
 #include <iterator>
 
@@ -34,7 +35,7 @@ namespace {
                                                 // layer, by kDigitsSet
     constexpr uint32_t kDigitsSet = 0x0206AC62; // byte: which of the two (signed)
     constexpr uint32_t kDrawDigit = 0x060D5E44; // r4 the column, r5 the row, r6 the size, r7 the digit: draws it
-    constexpr uint32_t kDrawScore = 0x0609E57A;
+    constexpr uint32_t kDrawScore = sfiii3::program::kDrawScore;
 
     // --- the attacker's record (a player's, or one of its effects': a projectile) ---
     constexpr uint32_t kKind = 0x06;     // word: 1 a player's record (wu.work_id)
