@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-beta.1
+
+**Online sets with the score on the screen, rewind and a practice point in every game, the in-game menu in tabs and a
+new launcher, the games' own art beside the picture, and CRTs with one setting.** Online, both players need this
+version.
 
 - **Online: fewer matches that connect only when the other player hosts.** A player joining a host on a strict network now
   answers the address the host is really heard from. A host that has waited a while stays reachable, and its code works
@@ -58,7 +62,11 @@
   screen's own shape leaves room beside the picture. Before, Game Mode scaled the 4:3 window with bars of its own and
   the bezels and Side art had nowhere to go.
 - **Make side art for every game at once** (launcher, Tools): each game's side art made from your ROM sets now, two
-  games at a time with a progress bar, instead of the first time each is played. Games already made are passed over.
+  games at a time with a progress bar. Games already made are passed over.
+- **Clear keyboard** (the launcher's Controllers page): one click leaves every key of a player not set, their gamepad as
+  it is, so typing in the chat throws no punches.
+- **SOCD cleaner**: what the game sees when two opposite directions are held at once, with Fightcade's choices: Off (as
+  the board), Neutral, Hit box (up + down is up) or 4-way.
 - **An icon**: III over COMP in fire colours, a gold outline and a deep arcade-logo drop. On macOS, Windows, Linux and
   Android, on each game's window, beside the name in the launcher and at the left of the in-game menu's top row.
 - **The in-game menu in tabs** (cps2recomp's, #493 there): Back, Save state, Load state, Slot, Reset game, Quit game and
@@ -80,13 +88,12 @@
   in the in-game menu. The launcher has tabs along the top, and the games as a grid of pictures, each the last screen
   you quit it on.
 - **Side art** (Display page): the game's own pictures beside a 4:3 picture in a wide window, off unless chosen. Made
-  from your ROM set the first time it is on (the game program run again unseen for a few seconds) and kept beside the
-  game's saves; nothing from the game is shipped. The title and the opening's art (Gill, Akuma, the handshake...), or
+  from your ROM set by the launcher (Tools > Make side art) and kept beside the game's saves; nothing from the game is shipped. The title and the opening's art (Gill, Akuma, the handshake...), or
   with **Follow the fighters** each player's fighter's portrait from character select on their side while they fight.
   One each side or one split across both; whole over a blurred copy, or filling the side; your own left.png,
   right.png or split.png shown instead. Over the bezel where there is one. Not on Android.
 - **Export pictures** (Game > Pictures): the same pictures written as PNG files to exports/pictures beside the saves
-  ("Street Fighter III 3rd Strike Fighter Chun-Li.png"), made first if they are not yet; **Show pictures folder**
+  ("Street Fighter III 3rd Strike Fighter Chun-Li.png"), once the launcher has made them; **Show pictures folder**
   opens it. Not on Android.
 - **Timed super arts with the gauge kept full**: Yun's and Yang's 3rd (Genei-jin, Sei'ei-enbu), Oro's 1st and 3rd,
   Makoto's, Q's and Twelve's 3rd now last their whole time with training's **Gauge refills** or the **Full gauge**
@@ -151,21 +158,11 @@
   one comes or goes), in place of the first one connected always being player 1's. A Steam Deck's own controls can
   be Not used, so two pads plugged into it play each other. Nothing chosen: as before. The Start + Back menu chord
   comes only from a player's gamepad.
-- **Arcade monitor: super resolution, synced to the screen, modes at the board's exact rate** (as CPS-2 Recomp's; the
-  page now comes from recomp-common's `arcade_sdl.h` and `arcade_screen.h` in place of the port's own code). **Full
-  screen resolution** gains **Super resolution**: a mode of the board's 224 lines and 1920 columns or more (CRT
-  Emudriver's 2560 x 224) with the picture stretched across it, or, where the screen has none, one of 240 lines with
-  the 224 one for one in its middle; 384 x 224 chosen before stays chosen. **Keep the board's pace** (off by default):
-  off, in full screen at an arcade resolution the game runs one frame per screen refresh, each shown as it refreshes
-  (VSync on), so a mode that isn't exactly the board's 59.60 Hz never shows a frame twice or tears; on, the board's own
-  clock as before; online, always the board's pace. Synced, on Windows, a **frame delay** reads each frame's controls
-  and makes its picture as late before the refresh as it can. On Windows, **Make the mode at the board's rate** has
-  [Switchres](https://github.com/antonioginer/switchres) (GroovyMAME's, downloaded at build time) make the chosen mode
-  at exactly 59.60 Hz within the ranges of the **Monitor** chosen (Arcade 15 kHz, Generic 15 kHz, NTSC TV, PAL TV,
-  Arcade 15/25 kHz, Arcade 15/25/31 kHz, Arcade 31 kHz) and switch the desktop to it until the game ends; if it
-  can't, the mode the system lists. Both set on the launcher. The game's log says the mode chosen or made, and every
-  ten seconds the rate measured. Online, the Arcade monitor page is now each player's own, as the Display page is (a
-  match turned it off, which took full screen out of the arcade resolution).
+- **Arcade monitor: synced to the screen**: the game runs one frame per refresh of the CRT, so none is shown twice or
+  torn, and on Windows a **frame delay** reads each frame's controls as late before the refresh as it can. The mode is
+  made with [Switchres](https://github.com/antonioginer/switchres) (GroovyMAME's). The game's log says the mode and the
+  rate measured. Online, the Arcade monitor page is now each player's own, as the Display page is (a match turned it
+  off, which took full screen out of the arcade resolution).
 - **The Discord link at the top of the launcher's Online page** ("Join us on Discord"), as cps2recomp has it.
 - recomp-common synced to eac7765 (recomp-common#88 merged: the arcade monitor's Switchres modes, screen sync and
   frame delay, `arcade_screen.h`; and the launcher's Discord link for a game of its own, #87).
