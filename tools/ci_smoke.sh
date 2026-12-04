@@ -25,6 +25,13 @@ if command -v c++ >/dev/null 2>&1; then
     c++ -std=c++20 -Wall -Wextra -Werror -Wno-unused-parameter -I"$ROOT/cps3recomp/machine" -I"$ROOT/cps3recomp/video" \
         -I"$ROOT/cps3recomp/sound" -I"$ROOT/cps3recomp/runtime" "$ROOT/cps3recomp/tools/check_socd.cpp" -o "$B/check_socd"
     "$B/check_socd"
+    # (run-ahead's Auto, its cap at the game's own lag and its setting kept by name: cps3recomp/port/auto_ahead.h)
+    for check in check_auto_ahead check_ahead_cap check_run_ahead_settings; do
+        more=""
+        [ "$check" != check_run_ahead_settings ] || more="$ROOT/cps3recomp/recomp-common/settings.cpp"
+        c++ -std=c++20 -Wall -Wextra -Werror "$ROOT/cps3recomp/tools/$check.cpp" ${more:+"$more"} -o "$B/$check"
+        "$B/$check"
+    done
 fi
 BIN="${BIN:-$B}"
 EXE=""

@@ -136,9 +136,12 @@ void RegisterPortFeatures() {
     // (run_ahead: Port::RunAhead)
     TheGame().features.push_back({"run_ahead", "Game", "Run-ahead",
                                   "Shows the game a frame or two further on than it is, so that what you press is seen sooner than "
-                                  "on the board (input lag taken away). The game runs as it does without it; it takes two or three "
-                                  "times the processor. Off by itself in the game's own modes beyond fights and training.",
-                                  0, {"Off", "1 frame", "2 frames"}});
+                                  "on the board (input lag taken away). The game runs as it does without it; it takes two to four "
+                                  "times the processor. Never more frames than the game's own lag (found in a fight; until then "
+                                  "Auto runs 1 at most). Auto: as many as this machine has time for, from none to 3: fewer as "
+                                  "soon as frames start coming late, more again once a few seconds show the next fits. Off by "
+                                  "itself in the game's own modes beyond fights and training, and online.",
+                                  0, port::kRunAheadChoices, port::kRunAheadIds, port::kRunAheadNumbered});
     // (rewind, practice_point: Port::RewindTick, PracticeSet; docs/FEATURES.md)
     TheGame().features.push_back({"rewind", "Game", "Rewind",
                                   "Hold R (a gamepad's left trigger) and the game runs backwards, three times as fast as play, "
@@ -1166,7 +1169,7 @@ bool Port::Tick() {
                 const std::string what = opt.keys.substr(colon + 2, end - colon - 2);
                 const size_t eq = what.find('=');
                 if (eq != std::string::npos) {
-                    SetFeatureValue(what.substr(0, eq).c_str(), atoi(what.c_str() + eq + 1));
+                    SetFeatureValue(what.substr(0, eq).c_str(), FeatureChoiceNamed(what.substr(0, eq), what.substr(eq + 1)));
                 }
             } else {
                 Key(key, key == 'k' || key == 'z' || key == 'm' ? static_cast<unsigned>(atoi(opt.keys.c_str() + colon + 2)) : 0);
@@ -2483,6 +2486,7 @@ void Port::PutBackState(const std::vector<uint8_t> &data, bool inMemory) {
 }
 
 void Port::Step(const uint16_t *players) {
+    const uint64_t from = NowNs();
     SoundtrackFollow();
     memcpy(machine->players, players, sizeof(machine->players));
     if (onlineReselect.boot >= 0) {
@@ -2495,6 +2499,8 @@ void Port::Step(const uint16_t *players) {
     if (TheGame().frame) {
         TheGame().frame(*machine);
     }
+    boardTime.ns += NowNs() - from; // (run-ahead's Auto: AutoAheadFrame)
+    boardTime.count++;
 }
 
 // --rollback-test (port.h, RollbackTest): the frame run with the others' controls guessed where they have not
@@ -2589,15 +2595,60 @@ void Port::RollbackFrame(const uint16_t *real) {
 // the readout) of the last is the one shown; then the machine and the game's sources are put back as they were
 // after the frame, and its sound is the frame's own. So the game goes on exactly as without it, and the picture
 // shows what a press does a frame or two sooner. Not done for a frame a spare machine ran in (runtime/spare.h).
-bool Port::RunsAhead() const {
+// The frames: the setting's, or Auto's level, never past what run-ahead can hide once that is known (auto_ahead.h).
+int Port::RunsAhead() const {
+    return RunsAheadMay() ? AheadFrames(FeatureValue("run_ahead"), autoAhead.Level(), Hideable()) : 0;
+}
+
+bool Port::RunsAheadMay() const {
     // (nor while stopped, stepped a frame at a time or slowed: there the frame shown is the frame)
-    return FeatureValue("run_ahead") > 0 && !FastForward() && !hurry && !paused && menu.FullSpeed() && !rewind.was &&
+    return !net && !FastForward() && !hurry && !paused && menu.FullSpeed() && !rewind.was &&
            !(replay.playing && !replay.anyTaken()) &&
            !(TheGame().noRunAhead && TheGame().noRunAhead());
 }
 
+// The frames run-ahead can hide: the game's own after the one a press first shows in (the input lag search's
+// Port::Lag::game, less 1); -1 while it is not found
+int Port::Hideable() const {
+    return lag.game > 0 ? lag.game - 1 : -1;
+}
+
+// Run-ahead's Auto (auto_ahead.h), once a frame, from the work the frame took (`workNs`: the tick's, run-ahead's frames
+// and the lag search's included; not the picture's drawing by the GPU or the wait). The board's frames are timed apart
+// (boardTime: Step and each frame ahead); the rest of the frame's time is its other work. The level only changes while
+// run-ahead may run. CPS3RECOMP_AHEAD_FORCE_CYCLE=N (a check's) sets the level by turns instead, 0, 3, 1, 0, 2, 3, 1, 2,
+// every N ticks, whatever the time; CPS3RECOMP_AHEAD_LOG=1 says each change and why.
+void Port::AutoAheadFrame(uint64_t workNs) {
+    const BoardTime board = boardTime;
+    boardTime = {};
+    if (FeatureValue("run_ahead") != kRunAheadAuto) {
+        autoWas = false;
+        return;
+    }
+    if (!autoWas) {
+        autoAhead.Reset();
+        autoWas = true;
+    }
+    autoAhead.Cap(AutoCap(Hideable()));
+    static const int cycle = getenv("CPS3RECOMP_AHEAD_FORCE_CYCLE") ? atoi(getenv("CPS3RECOMP_AHEAD_FORCE_CYCLE")) : 0;
+    static const bool say = getenv("CPS3RECOMP_AHEAD_LOG") != nullptr;
+    const double workMs = static_cast<double>(workNs) / 1e6, boardMs = static_cast<double>(board.ns) / 1e6;
+    bool changed = false;
+    if (cycle > 0) {
+        static const int kCycle[] = {0, 3, 1, 0, 2, 3, 1, 2};
+        changed = autoAhead.Force(kCycle[(tick / static_cast<uint64_t>(cycle)) % 8], workMs);
+    } else if (RunsAheadMay()) {
+        changed = autoAhead.Frame(workMs, std::max(0.0, workMs - boardMs), board.count ? boardMs / static_cast<double>(board.count) : -1);
+    }
+    if (changed && say) {
+        fprintf(stderr, "run-ahead auto: frame %llu: %s\n", static_cast<unsigned long long>(frame), autoAhead.Why());
+    }
+}
+
 void Port::LagMeasure() {
-    const bool on = FeatureOn("input_lag") && !net && !replay.playing && !opt.rollbackTest;
+    // (searched for the readout, and for run-ahead's cap (Hideable); the readout is shown only when its row is on: LagLine)
+    const bool readout = FeatureOn("input_lag");
+    const bool on = (readout || FeatureOn("run_ahead")) && !net && !replay.playing && !opt.rollbackTest;
     if (on != lag.wasOn) {
         lag = {};
         lag.wasOn = on;
@@ -2605,6 +2656,9 @@ void Port::LagMeasure() {
     const Game &game = TheGame();
     if (!on || lag.tries >= Lag::kTries || frame < lag.nextAt || FastForward() || !game.fighting || !game.fighting()) {
         return;
+    }
+    if (!readout && !RunsAheadMay()) {
+        return; // (for run-ahead alone: not where its frames may not be run and taken back)
     }
     lag.nextAt = frame + 240;
     static std::vector<uint8_t> kept;
@@ -2690,18 +2744,20 @@ std::string Port::LagLine() const {
     if (!FeatureOn("input_lag") || net || replay.playing) {
         return {};
     }
-    const int ahead = RunsAhead() ? FeatureValue("run_ahead") : 0;
+    const int ahead = RunsAhead();
+    const bool autoOn = FeatureValue("run_ahead") == kRunAheadAuto;
     char text[96];
     if (!lag.game) {
         snprintf(text, sizeof(text), "INPUT LAG  GAME ? (IN A FIGHT)  PORT %.0f MS", lag.portMs);
-        return text;
+        return autoOn ? std::string(text) + "  RUN-AHEAD AUTO -" + std::to_string(ahead) : std::string(text);
     }
     // (the frame the press is first in is the port's time; the game's other frames after it, less run-ahead's)
     const double frameMs = 1000.0 / 59.6;
     const int after = std::max(0, lag.game - 1 - ahead);
     const double port = lag.presses ? lag.portMs : frameMs;
-    if (ahead) {
-        snprintf(text, sizeof(text), "INPUT LAG  GAME %dF  RUN-AHEAD -%d  PORT %.0f MS  = %.0f MS", lag.game, ahead, port, after * frameMs + port);
+    if (ahead || autoOn) { // (Auto: the level in use now, 0 too)
+        snprintf(text, sizeof(text), "INPUT LAG  GAME %dF  RUN-AHEAD %s-%d  PORT %.0f MS  = %.0f MS", lag.game, autoOn ? "AUTO " : "", ahead, port,
+                 after * frameMs + port);
     } else {
         snprintf(text, sizeof(text), "INPUT LAG  GAME %dF  PORT %.0f MS  = %.0f MS", lag.game, port, after * frameMs + port);
     }
@@ -2709,19 +2765,20 @@ std::string Port::LagLine() const {
 }
 
 void Port::RunAhead(void (*shown)(Port &port)) {
-    ranAhead = 0;
-    if (!RunsAhead()) {
+    ranAhead = RunsAhead();
+    if (!ranAhead) {
         return;
     }
     memcpy(ranAheadWith, machine->players, sizeof(ranAheadWith));
-    ranAhead = FeatureValue("run_ahead");
     RunFramesAhead(ranAhead, ranAheadWith, shown);
 }
 
 // The frames ahead run again from the frame (the machine as it was put back, the same controls: the same frames, the
 // same picture), for something to be taken of the frame shown
 void Port::RunAheadAgain(void (*shown)(Port &port)) {
+    const BoardTime were = boardTime; // (not the frame's own work: Auto's measure leaves them out)
     RunFramesAhead(ranAhead, ranAheadWith, shown);
+    boardTime = were;
 }
 
 void Port::RunFramesAhead(int ahead, const uint16_t *players, void (*shown)(Port &port)) {
@@ -2735,6 +2792,7 @@ void Port::RunFramesAhead(int ahead, const uint16_t *players, void (*shown)(Port
     SetRunningAhead(true);
     for (int n = 0; n < ahead; n++) {
         memcpy(machine->players, held, sizeof(held));
+        const uint64_t from = NowNs();
         if (TheGame().beforeFrame) {
             TheGame().beforeFrame(*machine);
         }
@@ -2742,6 +2800,8 @@ void Port::RunFramesAhead(int ahead, const uint16_t *players, void (*shown)(Port
         if (TheGame().frame) {
             TheGame().frame(*machine);
         }
+        boardTime.ns += NowNs() - from;
+        boardTime.count++;
     }
     if (shown) {
         shown(*this);
@@ -3800,6 +3860,7 @@ void Port::Finish() {
     if (hashFile) {
         fclose(hashFile);
     }
+    autoAhead.Report(stderr);
     if (opt.rollbackTest) {
         const RollbackTest &t = rollbackTest;
         const auto ms = [](double total, uint64_t count) { return count ? 1000 * total / count : 0.0; };
@@ -4511,7 +4572,11 @@ int main(int argc, char **argv) {
         // (online: at the board's pace, as a window would be, unless --unthrottled)
         auto paced = std::chrono::steady_clock::now();
         while (!p.quit && (p.opt.frames == 0 || p.frame < p.opt.frames)) {
+            const uint64_t workFrom = port::NowNs();
             const bool ran = p.Tick();
+            if (ran) {
+                p.AutoAheadFrame(port::NowNs() - workFrom);
+            }
             p.ReplayMake(); // (the instant replay being made, if it is)
             if (p.net && !p.opt.unthrottled) {
                 paced += std::chrono::nanoseconds(static_cast<int64_t>(1e9 / Machine::kFramesPerSecond));

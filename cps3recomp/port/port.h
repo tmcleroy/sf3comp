@@ -4,6 +4,7 @@
 // Shared between the port's entry point (main.cpp) and its window (frontend_sdl.cpp).
 #pragma once
 
+#include "auto_ahead.h"
 #include "system.h"
 #include "menu.h"
 #include "netplay.h"
@@ -530,7 +531,17 @@ struct Port {
     // `shown`: called at the last frame run ahead, the one shown, before the machine is put back (the scene export's:
     // the picture and what it was drawn from are that frame's there)
     void RunAhead(void (*shown)(Port &port) = nullptr);
-    bool RunsAhead() const; // (whether RunAhead runs frames ahead now)
+    int RunsAhead() const;     // (the frames RunAhead runs ahead now: 0 when it does not)
+    bool RunsAheadMay() const; // (nothing stops run-ahead: not paused, slowed, fast-forwarded, online, a mode that forbids it...)
+    // Run-ahead's choice, Auto's level, and the game's own lag as the cap (auto_ahead.h). AutoAheadFrame, once a frame, is
+    // told how long the frame's work took and chooses Auto's level for the frames from the next on.
+    int Hideable() const; // (the frames run-ahead can hide: -1 while the game's own lag is not found)
+    void AutoAheadFrame(uint64_t workNs);
+    AutoAhead autoAhead{1000.0 / cps3recomp::Machine::kFramesPerSecond};
+    bool autoWas = false;
+    struct BoardTime {
+        uint64_t ns = 0, count = 0; // (the board frames run since AutoAheadFrame was last called: the game's and those ahead)
+    } boardTime;
     // How many frames the last frame ran ahead (0: none), and the controls it ran them with: so that a scene saved
     // between frames (from the menu, paused) is taken of the frame shown, the same frames run again (RunAheadAgain)
     int ranAhead = 0;

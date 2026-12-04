@@ -91,6 +91,15 @@ const std::string &SettingsPath() {
     return g_settingsPath;
 }
 
+int FeatureChoiceNamed(const std::string &name, const std::string &text) {
+    for (const Feature &feature : TheGame().features) {
+        if (name == feature.name) {
+            return ChoiceOfText(feature.ids, text);
+        }
+    }
+    return atoi(text.c_str());
+}
+
 void LoadFeatures(const std::string &settingsPath, const std::string &list) {
     g_settingsPath = settingsPath;
     g_on.clear();
@@ -116,7 +125,7 @@ void LoadFeatures(const std::string &settingsPath, const std::string &list) {
             // (NAME, -NAME, or NAME=N for one of a feature's choices)
             const size_t eq = name.find('=');
             if (eq != std::string::npos) {
-                g_on[name.substr(0, eq)] = atoi(name.c_str() + eq + 1);
+                g_on[name.substr(0, eq)] = FeatureChoiceNamed(name.substr(0, eq), name.substr(eq + 1));
             } else {
                 g_on[off ? name.substr(1) : name] = off ? 0 : 1;
             }

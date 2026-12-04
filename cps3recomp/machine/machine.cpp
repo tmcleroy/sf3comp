@@ -1002,6 +1002,10 @@ void Machine::SyncNative() {
     for (int page = 0; page < kCharPages; page++) {
         if (!m_nativeStampsKnown || m_nativeStamps[page] != m_charStamp[page]) {
             native.textures.PutPage(page, m_charRam.data() + static_cast<size_t>(page) * 0x10000);
+            // (the two hold the same now: nothing for TakeFromNative to take. Else it copies the page back and stamps it as
+            // written, the next state put back copies it again, and so does this: run-ahead and rollback had every page
+            // ever put back copied three times a frame from then on)
+            m_pagesTaken[page] = native.textures.PageVersion(page);
         }
     }
     native.textures.SetTable(m_tableAddress);
