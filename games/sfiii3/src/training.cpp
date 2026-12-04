@@ -10,6 +10,7 @@
 // published frame data counts too. Not compared with that data yet.
 #include "fight.h"
 #include "game.h"
+#include "program.h"
 #include "session.h"
 #include "sfiii3.h"
 #include "state.h"
@@ -133,7 +134,7 @@ namespace {
     // The computer player's levels: its play time (Control_Time, a word of seconds fought), and the board difficulty's set
     // of level tables (kRank); the level of eight's table (Level_08_Data: for each kRank three rows of seven play times, at
     // which levels 1-7 end; computer_entry.cpp's LevelByPlayTime, row 0)
-    constexpr uint32_t kPlayTime = 0x02011372, kRank = 0x0201584C, kLevels8 = 0x061753E6;
+    constexpr uint32_t kPlayTime = 0x02011372, kRank = 0x0201584C, kLevels8 = sfiii3::program::kLevels8;
     // The play time at which level `level` (0-7) begins, as the game reads the tables (the set's offset cut to a signed
     // byte, as its code has it)
     int PlayTimeOfLevel(int level) {
@@ -854,6 +855,14 @@ void RegisterTraining(Game &game) {
     d.dummy.getUpWords = "How player 2 gets up after being knocked down: where it fell, a quick stand (down as it lands), or either at random.";
     session::Register(d);
     game.state = [](Archive &ar) {
+        if (sfiii3::program::kStateMark) {
+            // (990608 and 4rd Strike: a save state from 0.3.0 and before has another training mode's state here, and no
+            // modes': the board's state is all of it that is taken)
+            if (!ar.Saving() && !ar.Next(sfiii3::program::kStateMark)) {
+                return;
+            }
+            ar.Mark(sfiii3::program::kStateMark);
+        }
         WidescreenState(ar);
         BattleState(ar);
         BonusState(ar);

@@ -13,11 +13,21 @@
 // place, compiled otherwise and read to be the same steps.
 #include "video.h"
 
+#include "game_info.h"
+#include "program.h"
+
 #include <deque>
 #include <string>
 #include <vector>
 
 namespace cps3recomp {
+
+namespace program = sfiii3::program;
+namespace {
+    constexpr VideoRoutine From(const program::Routine &r) {
+        return {r.address, r.size, r.hash};
+    }
+} // namespace
 
 // 3rd Strike's (the names as before: the checks' lists name them)
 const VideoPlaces kThirdStrikeVideo = {
@@ -28,22 +38,22 @@ const VideoPlaces kThirdStrikeVideo = {
     .shakeX = 0x0200DCD2, .shakeY = 0x0200DCD4, .objectOffsetX = 0x0200DCD6, .objectOffsetY = 0x0200DCD8, .objectLayers = 0x0206A084,
     .tilemapLayers = 0x0206A104, .tilemapWork = 0x0206A154, .tilemapOffsetX = 0x0200DCDE, .tilemapOffsetY = 0x0200DCE0,
     .tilemapSettings = 0x0206A1BC, .tilemapFlips = 0x0206A1CC, .tilemapBases = 0x0206A17C, .tileBanksAsked = 0x0206A1E0,
-    .tileBankSettings = 0x0206A1DE, .tileBankNext = 0x0206A1DC, .tileMasks = 0x06605548, .textLayer = 0x0206A144,
+    .tileBankSettings = 0x0206A1DE, .tileBankNext = 0x0206A1DC, .tileMasks = program::kVideoTileMasks, .textLayer = 0x0206A144,
     .textOffsetX = 0x0200DCC6, .textShakeX = 0x0200DCDA, .textOffsetY = 0x0200DCC8, .textShakeY = 0x0200DCDC, .turnSet = 0x02000660,
-    .screenAsked = 0x0200DCD1, .mode = 0x0200DCA4, .sprites = 0x0200DCC4, .textKind = 0x0200DCCC, .textKinds = 0x0613E442,
-    .turnedOffsets = 0x0613E482, .zoomAsked = 0x0200DCD0, .zoom = 0x0200DCB4, .centreX = 0x0200DCE2, .centreY = 0x0200DCE4,
+    .screenAsked = 0x0200DCD1, .mode = 0x0200DCA4, .sprites = 0x0200DCC4, .textKind = 0x0200DCCC, .textKinds = program::kVideoTextKinds,
+    .turnedOffsets = program::kVideoTurnedOffsets, .zoomAsked = 0x0200DCD0, .zoom = 0x0200DCB4, .centreX = 0x0200DCE2, .centreY = 0x0200DCE4,
     .headsAsked = 0x020700A9, .prioritySet = 0x020700A8, .priorities = 0x0206FC94, .priorities2 = 0x0206FE94, .screenPlace = 0x02007ED0,
     .freePages = 0x02074FB8, .takenPages = 0x02072FB4, .ownerPages = 0x02075FBC, .divideError = 0x02079C90,
-    .setCharBank = 0x0613AA5E, .restoreCharBank = 0x0613AAB0, .setTileBanks = 0x0612E14C, .modeChanged = 0x06005AFC, .divide = 0x0612D428,
-    .takeArea = 0x061379EC, .areaPlace = 0x06137980,
+    .setCharBank = program::kVideoSetCharBank, .restoreCharBank = program::kVideoRestoreCharBank, .setTileBanks = program::kVideoSetTileBanks, .modeChanged = program::kVideoModeChanged, .divide = program::kVideoDivide,
+    .takeArea = program::kVideoTakeArea, .areaPlace = program::kVideoAreaPlace,
 };
 const VideoRoutines kThirdStrikeRoutines = {
-    .askPalette = {0x06137DF0, 0x1B8, 0xC2DBCF8B57239313ull}, .startNext = {0x06138168, 0x230, 0xD09F1A5FC6A6A73Full},
-    .textColours = {0x061388F0, 0x28, 0x93363361932173FCull}, .objectScrolls = {0x0612DDCC, 0x9C, 0xBDC47072323497EDull},
-    .tilemapRegisters = {0x0612E610, 0x404, 0x78CCA79ED47596D7ull}, .screenRegisters = {0x06005C00, 0x11E, 0x90CC17B7165E52F1ull},
-    .pictureZoom = {0x06005FB8, 0x58, 0xFC8223620916E67Full}, .textPalette = {0x061388DA, 0x16, 0xFDC3A59BA456D6DEull},
-    .listHeads = {0x06136F90, 0x284, 0x06D76DCD2C3326A5ull}, .clearListArea = {0x06136782, 0x6A, 0x64F2ABB38AEAC94Full},
-    .emptyFrame = {0x061367EE, 0xC0, 0x2A10159006482AFEull},
+    .askPalette = From(program::kVideoAskPalette), .startNext = From(program::kVideoStartNext),
+    .textColours = From(program::kVideoTextColours), .objectScrolls = From(program::kVideoObjectScrolls),
+    .tilemapRegisters = From(program::kVideoTilemapRegisters), .screenRegisters = From(program::kVideoScreenRegisters),
+    .pictureZoom = From(program::kVideoPictureZoom), .textPalette = From(program::kVideoTextPalette),
+    .listHeads = From(program::kVideoListHeads), .clearListArea = From(program::kVideoClearListArea),
+    .emptyFrame = From(program::kVideoEmptyFrame),
 };
 
 // New Generation's: the frame's places 0x50480 on from 3rd Strike's, the rest in blocks of their own
@@ -146,11 +156,13 @@ void RegisterVideo() {
     // (3rd Strike's rewrites through RegisterGameLifts, SFIII3_LIFTS_ONLY's choice; the hook as hooks are, always)
     RegisterGameLifts(own.data(), own.size() - 1);
     RegisterLifts(&own.back(), 1);
+    RegisterVideoForms<kThirdStrikeVideo>();
+#ifdef GAME_STAGE_NG_BIOS // (the definitive version's, which shows their stages: stages.cpp)
     RegisterLifts(newGeneration.data(), newGeneration.size());
     RegisterLifts(secondImpact.data(), secondImpact.size());
-    RegisterVideoForms<kThirdStrikeVideo>();
     RegisterVideoForms<kNewGenerationVideo>();
     RegisterVideoForms<kSecondImpactVideo>();
+#endif
 }
 
 } // namespace cps3recomp

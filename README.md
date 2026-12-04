@@ -83,14 +83,14 @@ at that moment to try again.
 ## 3rd Strike's other revision
 
 The board had two releases a month apart. The definitive version is made from the first, 990512 (`sfiii3nr1`), the one
-tournaments and Fightcade play. The later one, 990608 (`sfiii3n`), is in the launcher as a game of its own, with
-training mode, widescreen, online play and replays, as the two older games have.
+tournaments and Fightcade play. The later one, 990608 (`sfiii3n`), is in the launcher as a game of its own, with the
+definitive version's training mode, alternative modes, widescreen, online play and replays, on its own stages only.
 
 ## 4rd Strike
 
 **4rd Strike** (4rd Arrange Edition 2013, the fan rebalance of 3rd Strike; the set `sfiii4n`) is a game of its own in
-the launcher too, with the same: training mode, widescreen, online play (its own waiting room, apart from 3rd
-Strike's) and replays. It is made on the 990608 revision and has none of the definitive version's own extras.
+the launcher too, with the same: training mode, alternative modes, widescreen, online play (its own waiting room,
+apart from 3rd Strike's) and replays. It is made on the 990608 revision.
 
 ## The definitive version's stages (3rd Strike)
 
@@ -99,7 +99,7 @@ each opponent's own, with that game's music: in arcade fights, training, the sta
 game each opponent's stage can also come from any of the three games at random. Their stages are drawn by their own
 games' stage code, run beside 3rd Strike's.
 
-## Alternative modes (3rd Strike)
+## Alternative modes (3rd Strike, both revisions, and 4rd Strike)
 
 The in-game menu's Modes tab has ways to play the board never had: **survival**, **endless battle** (the game plays
 both fighters on stages that scroll or fade one into the next; touch the controls to take one over), **ring out**,

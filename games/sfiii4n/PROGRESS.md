@@ -13,11 +13,11 @@ most in 0x06620000-0x06780000: the characters' moves). In the code only two rout
 `add #-1,r0` made `nop`) and 0x0609F66C (a compare made `cmp/eq #3`, a constant 0 made 6, two branches retargeted).
 There is no new code.
 
-So the memory is laid out as 990608's and its facts (`src/facts.cpp`, 990608's as they are) hold. The block list is
+So the memory is laid out as 990608's and its addresses (`games/shared/990608/program.h`) hold. The block list is
 990608's without the 22 blocks the hack changes, and what recorded play finds (translate.sh with frames).
 
-It has what the other games share (games/shared/sf3) and the port's own features, and none of the definitive
-version's own sources: those follow 990512's code, which the hack changes.
+It has the definitive version's sources as 990608 has them (games/sfiii3n/PROGRESS.md): the routines they hook or
+rewrite are the same in the hack, byte for byte.
 
 ## Checks
 

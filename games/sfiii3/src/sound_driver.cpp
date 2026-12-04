@@ -32,6 +32,7 @@
 //   95, 96 fine tune and transpose; 102, 105, 107 a new note (with a new sample: 102; the music's again: 107);
 //   103, 104 the second timer on; 108 the envelope's phase; 109 the pan; 110 the waves' directions; 111 the effect's
 #include "lift.h"
+#include "program.h"
 #include "machine.h"
 
 #include <cstdlib>
@@ -64,9 +65,9 @@ namespace {
     constexpr uint32_t kDriverFlags = 0x02079C8C;  // byte: 1 on, 2 the music's, 4 paused
     constexpr uint32_t kKeptKeys = 0x02079C78;     // word: the keys as a pause found them
     constexpr uint32_t kKeptFlags = 0x02079C7C;    // bytes, by channel: the music's flags as a pause found them
-    constexpr uint32_t kVolumeOf = 0x0613B226;     // r4 level, r5 the tremolo, r6 the music's volume, r7 the channel: r0
-    constexpr uint32_t kStepOf = 0x0613B1D8;       // r4 pitch: r0 the chip's step
-    constexpr uint32_t kSteps = 0x0660CFF8;        // the pitch's steps: words, 0xC00 of them (an octave), in the program
+    constexpr uint32_t kVolumeOf = sfiii3::program::kVolumeOf;     // r4 level, r5 the tremolo, r6 the music's volume, r7 the channel: r0
+    constexpr uint32_t kStepOf = sfiii3::program::kStepOf;       // r4 pitch: r0 the chip's step
+    constexpr uint32_t kSteps = sfiii3::program::kSteps;        // the pitch's steps: words, 0xC00 of them (an octave), in the program
     constexpr uint32_t kSoundMode = 0x02079C10;    // long: the chip's mode word as set up (bit 16: the volumes curved)
     constexpr uint32_t kMasterFade = 0x02078D04;   // long: the music's fade (its bits 8-23)
 
@@ -668,17 +669,17 @@ namespace {
     // chip; on the stack, the chip's other mode byte (long 0's low byte) and whether it is stereo (long 1's). The chip
     // silenced: every voice's registers cleared and the keys off.
     void SetUp(Driver &g, uint32_t sp, uint32_t table, uint32_t second, uint32_t third, uint32_t mode) {
-        g.Write32(0x02078CE8, 0x0660CBF8); // (the driver's tables in the program: the release's rates and four more)
-        g.Write32(kReleaseRates, 0x0660CC78);
-        g.Write32(0x02078CF0, 0x0660CCF8);
-        g.Write32(0x02078CF4, 0x0660CDF8);
-        g.Write32(0x02078CF8, 0x0660CEF8);
+        g.Write32(0x02078CE8, sfiii3::program::kDriverTable1); // (the driver's tables in the program: the release's rates and four more)
+        g.Write32(kReleaseRates, sfiii3::program::kDriverTable2);
+        g.Write32(0x02078CF0, sfiii3::program::kDriverTable3);
+        g.Write32(0x02078CF4, sfiii3::program::kDriverTable4);
+        g.Write32(0x02078CF8, sfiii3::program::kDriverTable5);
         g.Write32(0x02078CFC, second);
         g.Write32(0x02078D00, third);
         g.Write8(kStereo, g.Read8(sp + 7));
         // (21 words of settings for the other device, each given time to take)
         for (uint32_t i = 0; i < 42; i += 2) {
-            g.Write16(kOtherChip, g.Read16(0x0660C758 + i));
+            g.Write16(kOtherChip, g.Read16(sfiii3::program::kOtherChipSetUp + i));
         }
         for (uint8_t v = 0; v < 16; v++) {
             for (uint32_t i = 0; i < 32; i += 2) {
@@ -792,10 +793,10 @@ namespace {
     }
 
     const Lift kLifts[] = {
-        {"SoundSetUp", 0x06139316, 0x22E, 0x90E9CE5D71582AD6ull, SetUpRewrite, true, 0x100FF},
-        {"SoundStopAll", 0x0613A334, 0xD4, 0x5F8C7600B189AA26ull, StopAllRewrite, true, 0x100FF},
+        {"SoundSetUp", sfiii3::program::kSoundSetUp.address, sfiii3::program::kSoundSetUp.size, sfiii3::program::kSoundSetUp.hash, SetUpRewrite, true, 0x100FF},
+        {"SoundStopAll", sfiii3::program::kSoundStopAll.address, sfiii3::program::kSoundStopAll.size, sfiii3::program::kSoundStopAll.hash, StopAllRewrite, true, 0x100FF},
         // {"SoundResume", 0x0613A272, 0x86, 0xC2CCA2D3E2FE96B4ull, Resume, true, 0x100FF}, (not reached by any check yet: left to the game\'s code; nothing in the program names it or its pause, 0x0613A21C)
-        {"SoundChannel", 0x0613B3CC, 0x8E0, 0x7781CBAA0B34ED7Dull, ChannelRewrite, true, 0x1007F},
+        {"SoundChannel", sfiii3::program::kSoundChannel.address, sfiii3::program::kSoundChannel.size, sfiii3::program::kSoundChannel.hash, ChannelRewrite, true, 0x1007F},
     };
 } // namespace
 
@@ -813,13 +814,13 @@ void RegisterSoundDriver() {
         return;
     }
     if (GameLiftWanted("SoundSetUpEvents")) {
-        AddHook("SoundSetUpEvents", 0x06139316, 0x22E, 0x90E9CE5D71582AD6ull, SetUpHook);
+        AddHook("SoundSetUpEvents", sfiii3::program::kSoundSetUp.address, sfiii3::program::kSoundSetUp.size, sfiii3::program::kSoundSetUp.hash, SetUpHook);
     }
     if (GameLiftWanted("SoundStopAllEvents")) {
-        AddHook("SoundStopAllEvents", 0x0613A334, 0xD4, 0x5F8C7600B189AA26ull, StopAllHook);
+        AddHook("SoundStopAllEvents", sfiii3::program::kSoundStopAll.address, sfiii3::program::kSoundStopAll.size, sfiii3::program::kSoundStopAll.hash, StopAllHook);
     }
     if (GameLiftWanted("SoundChannelEvents")) {
-        AddHook("SoundChannelEvents", 0x0613B3CC, 0x8E0, 0x7781CBAA0B34ED7Dull, ChannelHook);
+        AddHook("SoundChannelEvents", sfiii3::program::kSoundChannel.address, sfiii3::program::kSoundChannel.size, sfiii3::program::kSoundChannel.hash, ChannelHook);
     }
 }
 

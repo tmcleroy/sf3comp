@@ -22,8 +22,8 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Display | Input lag readout, FPS counter |
 | Replays | Keep my matches (the Replays page lists them to watch and to play on from) |
 
-The table is the definitive version's (3rd Strike, 990512). The launcher's other games (New Generation, 2nd Impact,
-3rd Strike 990608 and 4rd Strike) have the shared part of it: free play, straight to the title, the board's settings,
+The table is the definitive version's (3rd Strike, 990512). 3rd Strike 990608 and 4rd Strike have
+all of it but the other games' stages. New Generation and 2nd Impact have the shared part of it: free play, straight to the title, the board's settings,
 cheats, training mode and the dummy, widescreen, online play, replays, run-ahead, rewind and the practice point, and the
 input lag readout.
 

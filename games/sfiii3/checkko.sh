@@ -10,11 +10,14 @@
 # and the Mac's 44.1 kHz. Prints what it measured and "checkko: all the same", or what is wrong. Exit 0 when all is well.
 # About a minute (two of its runs play in real time, one after the other).
 #
-#   games/sfiii3/checkko.sh ROM [BUILD]     (BUILD: build/sfiii3)
+#   games/sfiii3/checkko.sh ROM [BUILD]     (BUILD: build/$GAME; GAME: sfiii3, or sfiii3n or sfiii4n, the
+#   games on the 990608 program, with their own set)
 #
 # (checksound.sh runs it at its end)
 ROM=${1:?usage: checkko.sh ROM [BUILD]}
-BUILD=${2:-build/sfiii3}
+GAME=${GAME:-sfiii3}
+export GAME
+BUILD=${2:-build/$GAME}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${CHECKKO_KEEP:-$(mktemp -d)} # (CHECKKO_KEEP=DIR: the runs kept there)
 mkdir -p "$OUT"
@@ -29,7 +32,7 @@ status=0
 headless() { # name args...
     local name=$1
     shift
-    nice -n 20 "$BUILD/sfiii3" --rom "$ROM" --headless --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" "$@" > /dev/null 2> "$OUT/$name.log" ||
+    nice -n 20 "$BUILD/$GAME" --rom "$ROM" --headless --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" "$@" > /dev/null 2> "$OUT/$name.log" ||
         { echo "$name: the run failed"; tail -3 "$OUT/$name.log"; status=1; }
 }
 headless native --frames 5400 "${GAME[@]}" --audio-dump "$OUT/native.wav" --trace "$SLOW:$OUT/native.slow" --state-save "$STATE_AT:$OUT/ko.state" &
@@ -41,7 +44,7 @@ heard() { # the frontend's runs from the state
         rate=${sink%%:*}
         # (in real time: not niced, one at a time, and the frontend's own pacing; no window: SDL's dummy video driver; and
         # no sound device: SDL's dummy sound driver, for a build without the sink)
-        SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy CPS3RECOMP_AUDIO_SINK="$OUT/heard-$rate.raw:$sink" "$BUILD/sfiii3" --rom "$ROM" \
+        SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy CPS3RECOMP_AUDIO_SINK="$OUT/heard-$rate.raw:$sink" "$BUILD/$GAME" --rom "$ROM" \
             --frames "$AFTER" --settings "$OUT/heard-$rate.ini" --eeprom "$OUT/heard-$rate.bin" "${GAME[@]}" --state-load "1:$OUT/ko.state" \
             --trace "$SLOW:$OUT/heard-$rate.slow" > /dev/null 2> "$OUT/heard-$rate.log" ||
             { echo "heard-$rate: the run failed"; tail -3 "$OUT/heard-$rate.log"; status=1; }

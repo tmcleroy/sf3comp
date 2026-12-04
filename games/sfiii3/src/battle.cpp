@@ -25,6 +25,7 @@
 #include "fight_core.h"
 #include "game.h"
 #include "lift.h"
+#include "program.h"
 #include "session.h"
 #include "sfiii3.h"
 #include "recomp.h"
@@ -103,6 +104,7 @@ namespace {
     constexpr int32_t kFlungAcross = 192, kFlungUp = 1536, kPull = 104; // (256ths of a pixel a frame: away, up; taken off up)
     constexpr int kGoneBelow = 400;       // how far under the floor one falling stops
     constexpr int kDropJump = 8;          // the frame of the way down at which the winner jumps off the old stage
+    constexpr int kJumpTaken = 80;        // ... and the frames after it by which a jump is over
     constexpr int kDropInside = 48;       // the winner is kept at least this far inside the picture's edges
     constexpr int kDropFollow = 4;        // the camera goes a quarter of the way to where it follows the winner a frame
     constexpr int kDropMost = 400;        // frames after which the way down is over, landed or not
@@ -727,8 +729,8 @@ namespace {
         g.Return(20);
         return true;
     }
-    const Lift kWallLift[] = {{"Wall (let go in a ring out)", 0x0611DFB8, 8, 0x2E0F9B3860C660B1ull, WallLift},
-                              {"Knock-out (not the end in a tag)", 0x06117D28, 8, 0x5E15D2C766C200CDull, KnockOutLift}};
+    const Lift kWallLift[] = {{"Wall (let go in a ring out)", sfiii3::program::kWall.address, sfiii3::program::kWall.size, sfiii3::program::kWall.hash, WallLift},
+                              {"Knock-out (not the end in a tag)", sfiii3::program::kKnockOut.address, sfiii3::program::kKnockOut.size, sfiii3::program::kKnockOut.hash, KnockOutLift}};
 } // namespace
 
 // The endless battle's stage behind its fighters: shuffled (fought on for its minutes, then faded into another made
@@ -1542,12 +1544,19 @@ namespace {
             SetRam16(out + sfiii3::kX, static_cast<uint16_t>(b.fx / 256));
             SetRam16(out + sfiii3::kY, static_cast<uint16_t>(b.fy / 256));
             SetRam8(out + sfiii3::kFreeze, 3);
-            if (!g_next.ready) {
-                b.since = std::min<uint16_t>(b.since, kDropJump - 1); // (waits for it)
+            // (waits for it, and for the winner to be free to jump: one still in the move that did it, or landing, did not
+            // take the jump, which was asked for once, and the way down never went on)
+            if (!g_next.ready || (b.since == kDropJump && !CanAct(0))) {
+                b.since = std::min<uint16_t>(b.since, kDropJump - 1);
                 m.players[0] = 0;
                 return false;
             }
             const int y = Word(winner + sfiii3::kY);
+            if (b.since > kDropJump + kJumpTaken && y <= 0) {
+                b.since = kDropJump - 1; // (no jump came of it: asked for again, the next match's winner down again too)
+                m.players[0] = 0;
+                return false;
+            }
             m.players[0] = b.since >= kDropJump && b.since < kDropJump + 3 ? kUp : 0;
             SetRam8(winner + 3, 1);
             if (b.since >= kDropJump) {

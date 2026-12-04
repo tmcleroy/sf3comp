@@ -18,13 +18,16 @@
 # kHz. Prints "all the same",
 # or the first frame, voice and sample that differ. Exit 0 when all the same.
 #
-#   games/sfiii3/checksound.sh ROM [BUILD] [FRAMES]     (BUILD: build/sfiii3; FRAMES: 12000 a run)
+#   games/sfiii3/checksound.sh ROM [BUILD] [FRAMES]     (BUILD: build/$GAME; GAME: sfiii3, or sfiii3n or sfiii4n, the
+#   games on the 990608 program, with their own set; FRAMES: 12000 a run)
 #
 # CHECKSOUND_NO_LIFTS=1: the runs with neither the rewrites nor the hooks (nothing handed over), to see that the check
 # finds that. CHECKSOUND_JOBS: how many runs at once (4: each takes about 1 GB, and more at once filled a 16 GB Mac's
 # memory until its watchdog restarted it)
 ROM=${1:?usage: checksound.sh ROM [BUILD] [FRAMES]}
-BUILD=${2:-build/sfiii3}
+GAME=${GAME:-sfiii3}
+export GAME
+BUILD=${2:-build/$GAME}
 FRAMES=${3:-12000}
 OUT=$(mktemp -d)
 REWRITES="SoundSetUp,SoundStopAll,SoundChannel"
@@ -48,7 +51,7 @@ game() { # name arcade(0/1) args...: a run of the game, its log in OUT/name.log,
     (
         [ -n "$CHECKSOUND_NO_LIFTS" ] && export CPS3RECOMP_NO_LIFTS=1
         [ "$arcade" = 1 ] && export CPS3RECOMP_BUS_TIMING=1
-        nice -n 20 "$BUILD/sfiii3" --rom "$ROM" --headless --frames "$FRAMES" --settings "$OUT/$name.ini" \
+        nice -n 20 "$BUILD/$GAME" --rom "$ROM" --headless --frames "$FRAMES" --settings "$OUT/$name.ini" \
             --eeprom "$OUT/$name.bin" $@ > /dev/null 2> "$OUT/$name.log"
         echo $? > "$OUT/$name.status"
     ) &

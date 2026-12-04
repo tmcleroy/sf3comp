@@ -10,18 +10,26 @@ differ from 990512's, nearly all of them addresses (every routine is somewhere e
 first kilobyte on. The memory is laid out the same: of the 1,533 places in memory that a routine of 990512 and the
 same routine here both name, 1,527 are the same address (the six others are tables that moved with the code).
 
-So what reads and writes the game's memory carries over unchanged, and what names code does not. This game has the
-shared sources (games/shared/sf3: free play, the straight start, the board's settings, cheats, training mode,
-widescreen), with 3rd Strike's own facts (`src/facts.cpp`), and the port's own features (online play, replays, save
-states, run-ahead). It has none of the definitive version's sources: no alternative modes, no stages of the other
-games, no model viewer, no native sound (the board's mixer is heard), no arcade-timing rewrites.
+So what reads and writes the game's memory carries over unchanged, and what names code or a table does not.
 
-## To bring it the definitive version's sources (not done)
+## The definitive version's sources here
 
-Every routine of 990512 would need its place here: the two programs compared instruction by instruction with
-addresses left out gives it for the routines that are the same, and names the ones the revision changed (whose
-rewrites would then be 990512's behaviour, and must stay off). A plain comparison of bytes does not: the routines'
-literal pools and their branches to each other move with them (tried: 434 of 9,892 routines matched that way).
+This game and 4rd Strike compile the definitive version's own sources (`sources_of = sfiii3 ...` in game.cfg): the
+modes, the training mode, widescreen, the native picture and sound, the music. What those name in the program (the
+routines they hook or rewrite, with their hashes, and the tables) is in a `program.h` of each program:
+`games/sfiii3/program.h` for 990512 and `games/shared/990608/program.h` for these two, every address and hash of which
+is the same in both. `games/shared/990608/lifts.cpp` registers the rewrites.
+
+Found with `cps3recomp/tools/revmap.py`: it compares the two programs' routines instruction by instruction with branch
+targets and literal pools left out (7,965 of 10,120 routines placed; a comparison of bytes placed 434), and places a
+table by the literals of the routines that name it. The routine that ends the select screen (`Exit_3rd`) has its
+instructions in another order here, with the same result.
+
+Not here: the other games' stages (New Generation's and 2nd Impact's code would be in each of these programs too), and
+990512's readable rewrites of the fight, the computer player and the stages, which the game's own code runs instead.
+
+A save state from 0.3.0 and before has another training mode's state after the board's: only the board's is taken
+(`kStateMark`).
 
 ## Checks
 
@@ -36,3 +44,6 @@ literal pools and their branches to each other move with them (tried: 434 of 9,8
   the older games' Ryu: Alex's crouching light kicks do not combo, its motion makes no super art of his (the gauge
   itself read full on every frame), too little damage was done to try a knock-out, and the feature list has the
   throw escape, which the check expects only of 2nd Impact. Not checked: the throw escape itself, a super art made.
+- With the definitive version's sources: `GAME=sfiii3n games/sfiii3/checkmodes.sh` (every mode), `checktraining.sh`,
+  `checknative.sh` (CHECKNATIVE_NO_GPU=1: the GPU's picture not compared here) and `checksound.sh` all pass, and the same
+  for 4rd Strike; `check_online` too. Mid-fight save states made by 0.3.0 load and play on.

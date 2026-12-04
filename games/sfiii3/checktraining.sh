@@ -23,9 +23,12 @@
 #                writes (it stopped for good at the first move hit out of: three moves in a session)
 #   features     the training page has no Stage viewer (the Alternative modes' stage viewer is the mode)
 #
-#   games/sfiii3/checktraining.sh ROM [BUILD]     (BUILD: build/sfiii3)
+#   games/sfiii3/checktraining.sh ROM [BUILD]     (BUILD: build/$GAME; GAME: sfiii3, or sfiii3n or sfiii4n, the
+#   games on the 990608 program, with their own set)
 ROM=${1:?usage: checktraining.sh ROM [BUILD]}
-BUILD=${2:-build/sfiii3}
+GAME=${GAME:-sfiii3}
+export GAME
+BUILD=${2:-build/$GAME}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
 CHECK="python3 $HERE/trainingcheck.py"
@@ -38,7 +41,7 @@ run() { # NAME FRAMES SCRIPT ARGS...: a training session of player 1 playing SCR
     shift 3
     mkdir -p "$OUT/$name"
     $CHECK movie "$script" $START "$frames" "$OUT/$name/movie.txt"
-    SFIII3_TRAINING_LOG=1 SFIII3_PARRIES=1 CPS3RECOMP_HUD_LOG=1 nice -n 20 "$BUILD/sfiii3" --rom "$ROM" --headless --frames "$frames" \
+    SFIII3_TRAINING_LOG=1 SFIII3_PARRIES=1 CPS3RECOMP_HUD_LOG=1 nice -n 20 "$BUILD/$GAME" --rom "$ROM" --headless --frames "$frames" \
         --settings "$OUT/$name/settings.ini" --eeprom "$OUT/$name/eeprom.bin" --keys 30:ctraining_start \
         --movie "$OUT/$name/movie.txt" "$@" > /dev/null 2> "$OUT/$name.log"
     echo $? > "$OUT/$name.status"
@@ -62,7 +65,7 @@ run level_8 7000 idle $RYUS --features dummy_computer,dummy_level=8 & throttle
 run inputs 3000 inputs $RYUS --features input_display & throttle
 run framelog 6000 normals $RYUS --features frame_log,dummy_guard=3 & throttle
 wait
-"$BUILD/sfiii3" --list-features > "$OUT/features.txt" 2> /dev/null
+"$BUILD/$GAME" --list-features > "$OUT/features.txt" 2> /dev/null
 echo $? > "$OUT/features.status"
 
 status=0

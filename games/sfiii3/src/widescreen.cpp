@@ -6,6 +6,7 @@
 // that the wider picture never shows past the stage's ends. So the corners come 64 columns sooner than on the board.
 #include "game.h"
 #include "lift.h"
+#include "program.h"
 #include "sfiii3.h"
 #include "state.h"
 #include "system.h"
@@ -107,7 +108,7 @@ void WidescreenBeforeFrame(Machine &m, bool fighting) {
 // columns already: wide enough. (games/sfiii3/checkpopin.sh)
 namespace {
     constexpr uint32_t kStageHead = 0x02026BAC; // (bg_w: stage_camera.cpp)
-    constexpr uint32_t kEntriesFrom = 0x060B65E0, kEntriesTo = 0x060B6B00;
+    constexpr uint32_t kEntriesFrom = sfiii3::program::kEntriesFrom, kEntriesTo = sfiii3::program::kEntriesTo;
     bool RangeAcross(Guest &g) {
         const uint32_t from = g.PR();
         static const bool log = getenv("SFIII3_WIDE_LOG") != nullptr; // (debugging aid: every ask, its caller and places)
@@ -133,7 +134,7 @@ namespace {
         return true;
     }
     const Lift kWideLifts[] = {
-        {"WideRangeAcross", 0x060B6404, 0x6C, 0xF1AF3CD8C070CEC7ull, RangeAcross, false, 0, nullptr, false, Lift::kFirstBoard | Lift::kStageBoards},
+        {"WideRangeAcross", sfiii3::program::kRangeAcross.address, sfiii3::program::kRangeAcross.size, sfiii3::program::kRangeAcross.hash, RangeAcross, false, 0, nullptr, false, Lift::kFirstBoard | Lift::kStageBoards},
     };
 } // namespace
 

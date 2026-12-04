@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **3rd Strike 990608 and 4rd Strike: the alternative modes** (the in-game menu's Modes tab, until now only in the
+  definitive version): survival, endless battle, ring out, tag team battle, the bonus games, stage viewer, model viewer,
+  colour editor and attract mode, and Gill playable. They also get the definitive version's training mode (red parry drill
+  and Evo Moment 37 included), native picture and sound, and the choice of a fight's music. The other games' stages are
+  still only in the definitive version. Save states from 0.3.0 still load. Online, both players need this version.
+- **Ring out: the next opponent always comes.** When the winner was still in a move as it was to jump down to the next
+  stage, the jump was missed and the mode stayed there for good.
+
 ## 0.3.0-beta.1
 
 **Online sets with the score on the screen, rewind and a practice point in every game, the in-game menu in tabs and a
