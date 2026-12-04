@@ -5,8 +5,10 @@
 // and the like), what to do around every frame, and their own state for save states.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -207,6 +209,13 @@ int FeatureValue(const char *name);
 // a game what its moment needs ("@ending=2"); "" when not given
 std::string RunArg(const char *name);
 void SetRunArg(const std::string &name, const std::string &value);
+// A choice as text, among a feature's ids (Feature::ids): the id's place; text that is no id (or no ids): its number
+inline int ChoiceOfText(const std::vector<const char *> &ids, const std::string &text) {
+    const auto id = std::find_if(ids.begin(), ids.end(), [&](const char *each) { return text == each; });
+    return id != ids.end() ? static_cast<int>(id - ids.begin()) : atoi(text.c_str());
+}
+// A feature's choice as --features has it (NAME=text): one of its ids where it has them, else the choice's number
+int FeatureChoiceNamed(const std::string &name, const std::string &text);
 void SetFeatureValue(const char *name, int value);
 // ... for this run only, settings.ini left as it is (online play: the host's choices, port/netplay.h)
 void SetFeatureForNow(const char *name, int value);

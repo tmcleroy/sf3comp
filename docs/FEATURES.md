@@ -30,6 +30,23 @@ input lag readout.
 How each part works and what it was checked against: [games/sfiii3/PROGRESS.md](../games/sfiii3/PROGRESS.md),
 [games/sfiii3/DEFINITIVE.md](../games/sfiii3/DEFINITIVE.md) (the stages), [docs/TIMING.md](TIMING.md) (arcade timing).
 
+## Run-ahead
+
+`run_ahead` (`Port::RunAhead`, `cps3recomp/port/auto_ahead.h`; as cps2recomp's) is Off, Auto, 1, 2 or 3 frames, Off by
+default, and off online. It is kept by name (`run_ahead_id`), so a saved `run_ahead = 2` is still 2 frames and an older
+build reads Auto as Off; `--features run_ahead=N` is N frames and `run_ahead=auto` is Auto.
+
+- **Never past the game's own lag.** A press first shows some frames after it; run one fewer than that ahead, it shows in
+  the very next picture, and further ahead its first frames would be skipped. The input lag search finds the number in a
+  fight (it runs whenever run-ahead or the readout is on). Until then Auto runs 1 at most and a fixed choice as chosen.
+- **Auto** goes by the port's time for a frame against the board's (16.8 ms). Down a level at once when 3 of the last 30
+  frames are over it; up a level after 3 s with at most 1 over, when the next level's cost fits in 85% of it. A step up
+  taken back within 10 s doubles the wait before the next (30 s at most). The thresholds are Spelunkomp's, from a Steam
+  Deck.
+- The input lag readout says `RUN-AHEAD AUTO -N`, N being the frames run now. `CPS3RECOMP_AHEAD_LOG=1` says each change.
+- Checks: `tools/ci_smoke.sh` runs the controller, the cap and the setting on made-up numbers;
+  `cps3recomp/tools/check_run_ahead.sh ROMSET [FRAMES]` compares every frame's hash with run-ahead on and off.
+
 ## Rewind and the practice point
 
 Two switches on the Game tab of the in-game menu, off unless chosen, in every game

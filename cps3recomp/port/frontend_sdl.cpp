@@ -1615,7 +1615,12 @@ int RunWindowed(Port &port) {
         // (the game's time to the screen's: under 1 slowed, over 1 faster than the board)
         const auto rate = port.menu.GameRate();
         const double pace = port.paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks;
+        const uint64_t workFrom = NowNs();
         const bool ran = port.Tick();
+        const uint64_t workNs = NowNs() - workFrom;
+        if (ran) {
+            port.AutoAheadFrame(workNs); // (run-ahead's Auto: the frame's work, not the wait for the screen)
+        }
 
         drainSink(); // (the checks' sink: what a device would have taken by now)
         if (audio && silent != (port.menu.muted || audioLog)) {
