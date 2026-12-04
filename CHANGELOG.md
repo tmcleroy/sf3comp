@@ -7,6 +7,8 @@
   frames start coming late, more again once a few seconds show the next fits. Run-ahead never runs more frames than it
   can hide, so none of what a press does is skipped; the game's own lag is found in a fight, and until then Auto runs 1
   at most. The input lag readout shows `RUN-AHEAD AUTO -N`. Still off online.
+- **Run-ahead and online rollback copy less memory**: graphics memory put back once was copied three times every frame
+  from then on, whether it changed or not.
 - **3rd Strike 990608 and 4rd Strike: the alternative modes** (the in-game menu's Modes tab, until now only in the
   definitive version): survival, endless battle, ring out, tag team battle, the bonus games, stage viewer, model viewer,
   colour editor and attract mode, and Gill playable. They also get the definitive version's training mode (red parry drill
