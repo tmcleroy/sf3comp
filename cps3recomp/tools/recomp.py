@@ -280,6 +280,9 @@ def main():
                          "the tables register themselves by this name (blocks.h, RegisterBlockTables)")
     ap.add_argument("--index-base", type=int, default=0,
                     help="first BlockSet number (different for each game linked into one program)")
+    ap.add_argument("--apart", action="append", default=[],
+                    help="address (hex): a rewritten routine the game's code also branches to (a tail call): never joined into "
+                         "the function that does, so that the dispatcher meets its rewrite there too")
     ap.add_argument("--region", action="append", default=[],
                     help="LO-HI (hex): only generate blocks in these address ranges (default: the ROMs and main RAM)")
     ap.add_argument("--names", default="",
@@ -305,7 +308,8 @@ def main():
     for pc, code in blocks:
         count[pc] = count.get(pc, 0) + 1
     nodes = {pc: code for pc, code in blocks if count[pc] == 1 and not (0x02000000 <= pc < 0x02080000)}
-    succ = {pc: [t for t in gen.successors(pc, code) if t in nodes] for pc, code in nodes.items()}
+    apart = {int(a, 16) for a in args.apart}
+    succ = {pc: [t for t in gen.successors(pc, code) if t in nodes and t not in apart] for pc, code in nodes.items()}
     has_pred = set(t for pc in succ for t in succ[pc] if t != pc)
     functions = {}
     assigned = set()

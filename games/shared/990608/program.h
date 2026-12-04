@@ -62,6 +62,7 @@ constexpr uint32_t kVideoAreaPlace = 0x06137ACC;
 constexpr Routine kVideoAskPalette = {0x06137F3C, 0x1B8, 0xC2DBCF8B57239313ull};
 constexpr Routine kVideoStartNext = {0x061382B4, 0x230, 0x10645154A228BB07ull};
 constexpr Routine kVideoTextColours = {0x06138A3C, 0x28, 0x93363361932173FCull};
+constexpr Routine kVideoSteppedColours = {0x0610D75C, 0x50, 0x9D4E5AD5D809B24Bull};
 constexpr Routine kVideoObjectScrolls = {0x0612DF18, 0x9C, 0xBDC47072323497EDull};
 constexpr Routine kVideoTilemapRegisters = {0x0612E75C, 0x404, 0x4B4D141A946D8305ull};
 constexpr Routine kVideoScreenRegisters = {0x06005C00, 0x11E, 0x90CC17B7165E52F1ull};

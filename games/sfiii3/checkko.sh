@@ -21,10 +21,10 @@ BUILD=${2:-build/$GAME}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${CHECKKO_KEEP:-$(mktemp -d)} # (CHECKKO_KEEP=DIR: the runs kept there)
 mkdir -p "$OUT"
-GAME=(--auto 7:300:1)
+PLAY=(--auto 7:300:1)
 # (CHECKKO_FEATURES=A,B: the runs with those features too, to see that the check finds a fault: board_sound=1, the board's
 # JAMMA sound, say)
-[ -n "$CHECKKO_FEATURES" ] && GAME+=(--features "$CHECKKO_FEATURES")
+[ -n "$CHECKKO_FEATURES" ] && PLAY+=(--features "$CHECKKO_FEATURES")
 SLOW=0200EEC0-0200EEDF # (EXE_flag, SLOW_flag, SLOW_timer: checkko.py)
 STATE_AT=4787
 AFTER=700 # frames run from the state (the knock-out, its hold and its slow motion, and a little more)
@@ -35,17 +35,17 @@ headless() { # name args...
     nice -n 20 "$BUILD/$GAME" --rom "$ROM" --headless --settings "$OUT/$name.ini" --eeprom "$OUT/$name.bin" "$@" > /dev/null 2> "$OUT/$name.log" ||
         { echo "$name: the run failed"; tail -3 "$OUT/$name.log"; status=1; }
 }
-headless native --frames 5400 "${GAME[@]}" --audio-dump "$OUT/native.wav" --trace "$SLOW:$OUT/native.slow" --state-save "$STATE_AT:$OUT/ko.state" &
-headless board --frames 5400 "${GAME[@]}" --board --audio-dump "$OUT/board.wav" --trace "$SLOW:$OUT/board.slow" &
+headless native --frames 5400 "${PLAY[@]}" --audio-dump "$OUT/native.wav" --trace "$SLOW:$OUT/native.slow" --state-save "$STATE_AT:$OUT/ko.state" &
+headless board --frames 5400 "${PLAY[@]}" --board --audio-dump "$OUT/board.wav" --trace "$SLOW:$OUT/board.slow" &
 wait
-headless from --frames "$AFTER" "${GAME[@]}" --state-load "1:$OUT/ko.state" --audio-dump "$OUT/from.wav" --trace "$SLOW:$OUT/from.slow"
+headless from --frames "$AFTER" "${PLAY[@]}" --state-load "1:$OUT/ko.state" --audio-dump "$OUT/from.wav" --trace "$SLOW:$OUT/from.slow"
 heard() { # the frontend's runs from the state
     for sink in 48000:512 44100:441; do
         rate=${sink%%:*}
         # (in real time: not niced, one at a time, and the frontend's own pacing; no window: SDL's dummy video driver; and
         # no sound device: SDL's dummy sound driver, for a build without the sink)
         SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy CPS3RECOMP_AUDIO_SINK="$OUT/heard-$rate.raw:$sink" "$BUILD/$GAME" --rom "$ROM" \
-            --frames "$AFTER" --settings "$OUT/heard-$rate.ini" --eeprom "$OUT/heard-$rate.bin" "${GAME[@]}" --state-load "1:$OUT/ko.state" \
+            --frames "$AFTER" --settings "$OUT/heard-$rate.ini" --eeprom "$OUT/heard-$rate.bin" "${PLAY[@]}" --state-load "1:$OUT/ko.state" \
             --trace "$SLOW:$OUT/heard-$rate.slow" > /dev/null 2> "$OUT/heard-$rate.log" ||
             { echo "heard-$rate: the run failed"; tail -3 "$OUT/heard-$rate.log"; status=1; }
         grep "audio sink" "$OUT/heard-$rate.log" | sed "s/^cps3recomp: /heard-$rate: /"

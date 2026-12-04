@@ -46,4 +46,5 @@ A save state from 0.3.0 and before has another training mode's state after the b
   throw escape, which the check expects only of 2nd Impact. Not checked: the throw escape itself, a super art made.
 - With the definitive version's sources: `GAME=sfiii3n games/sfiii3/checkmodes.sh` (every mode), `checktraining.sh`,
   `checknative.sh` (CHECKNATIVE_NO_GPU=1: the GPU's picture not compared here) and `checksound.sh` all pass, and the same
-  for 4rd Strike; `check_online` too. Mid-fight save states made by 0.3.0 load and play on.
+  for 4rd Strike; `check_online` too. (checkko.sh, checksound.sh's last part, plays in real time: on a busy Mac 4rd Strike's failed some
+  runs on the frontend's timing and passed others; its sound against the board model's was the same in all.) Mid-fight save states made by 0.3.0 load and play on.

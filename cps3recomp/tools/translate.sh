@@ -72,8 +72,10 @@ esac
 # (the routines' names in comments, where their table has been fetched: tools/names.py fetch)
 NAMES_ARGS=""
 [ -f "$WORK/functions.tsv" ] && NAMES_ARGS="--names $WORK/functions.tsv"
+# (game.cfg's `apart`: the rewritten routines the game's code branches to as well as calls)
+APART_ARGS=$(sed -n 's/^apart *= *//p' "$TOP/games/$GAME/game.cfg" | tr -s ' ' '\n' | sed -n 's/^\([0-9A-Fa-f]\{8\}\)$/--apart \1/p' | tr '\n' ' ')
 # shellcheck disable=SC2086
-python3 "$TOP/cps3recomp/tools/recomp.py" --blocks "$WORK/blocks.txt" --ops "$TOP/cps3recomp/machine/sh2_ops.h" --out "$WORK/gen" $PREFIX_ARGS $NAMES_ARGS
+python3 "$TOP/cps3recomp/tools/recomp.py" --blocks "$WORK/blocks.txt" --ops "$TOP/cps3recomp/machine/sh2_ops.h" --out "$WORK/gen" $PREFIX_ARGS $NAMES_ARGS $APART_ARGS
 cmake -S "$TOP" -B "$BUILD" >/dev/null
 ninja -C "$BUILD" "$GAME-headless" >/dev/null
 echo "built $GAME_BIN with the translated code"

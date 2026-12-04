@@ -53,7 +53,7 @@ BUILD=${2:-build/$GAME}
 FRAMES=${3:-12000}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
-REWRITES="AskPalette,StartNextDma,TextColours,ObjectScrolls,TilemapRegisters,ScreenRegisters,PictureZoom,TextPalette,ListHeads,ClearListArea"
+REWRITES="AskPalette,StartNextDma,TextColours,SteppedColours,ObjectScrolls,TilemapRegisters,ScreenRegisters,PictureZoom,TextPalette,ListHeads,ClearListArea"
 NAMES=(attract cpu7 versus training stage-ng stage-2i)
 # (the guest stages: the stage games' sets beside ROM, sfiiin.zip and sfiii2n.zip; src/stages.cpp's choices 12, New
 # Generation's Ken's, and 20, 2nd Impact's Hugo's: its market has pieces in front of the fighters)

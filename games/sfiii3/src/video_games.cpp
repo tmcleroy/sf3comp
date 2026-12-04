@@ -53,7 +53,7 @@ const VideoRoutines kThirdStrikeRoutines = {
     .tilemapRegisters = From(program::kVideoTilemapRegisters), .screenRegisters = From(program::kVideoScreenRegisters),
     .pictureZoom = From(program::kVideoPictureZoom), .textPalette = From(program::kVideoTextPalette),
     .listHeads = From(program::kVideoListHeads), .clearListArea = From(program::kVideoClearListArea),
-    .emptyFrame = From(program::kVideoEmptyFrame),
+    .emptyFrame = From(program::kVideoEmptyFrame), .steppedColours = From(program::kVideoSteppedColours),
 };
 
 // New Generation's: the frame's places 0x50480 on from 3rd Strike's, the rest in blocks of their own
@@ -137,6 +137,9 @@ namespace {
             rewrite("ListHeads", r.listHeads, ListHeads<P>, 0x1007F),
             rewrite("ClearListArea", r.clearListArea, ClearListArea<P>, 0x100FF),
         };
+        if (r.steppedColours.address) {
+            t.push_back(rewrite("SteppedColours", r.steppedColours, SteppedColours, 0));
+        }
         // 061367EE (hooked: it ends by waiting for the object DMA it starts, which a rewrite cannot)
         Lift hook{name("EmptyFrame"), r.emptyFrame.address, r.emptyFrame.size, r.emptyFrame.hash, nullptr};
         hook.hookFn = EmptyFrame<P>;

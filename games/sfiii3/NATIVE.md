@@ -48,8 +48,12 @@ a few lines of the old colours: not modelled, and not wanted).
   0x0613AA5E/0x0613AAB0, 040C0086; r4 2: the next palette transfer, 040C00A0-AE). From the DMA-done interrupt
   (0x060004D0 -> 0x061380E4) and the vertical blank's kick (0x0613809A). About 3000 calls in 12000 frames of attract mode.
 - 0x061388F0, the text layer's colours (r6 words from r5 to colour r4/2 of the set at 0x02078CE4, 0xFFFF left as it is):
-  the only colours the game's code writes itself (256, once, at start-up); 0x061388DA sets that set's base and the
+  colours the game's code writes itself (256, once, at start-up); 0x061388DA sets that set's base and the
   text layer's palette base register (05050024).
+- 0x0610D638 (990608 and 4rd Strike: 0x0610D75C), an object's 48 colours at its step, straight to colour RAM: the other
+  place the game's code writes colours itself (found in 4rd Strike's demonstration fight with Gill, 96 colours every 5
+  frames). It is reached by a branch as well as by calls, so game.cfg's `apart` keeps it out of the function that branches
+  to it (tools/recomp.py), where its rewrite would not be met.
 - The boot ROM writes a few colours of its own at start-up (its memory test and warning: 0x00000E88 clears colour RAM,
   0x0000F3D2-F432, 0x0001030C, 0x0000287C, 0x00013546). **Nothing reads colour RAM back.**
 
