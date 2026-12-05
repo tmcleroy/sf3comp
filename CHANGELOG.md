@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- **Borderless full screen from recomp-common's `borderless.h`** (the code the other ports share now; Full screen as works
-  as before).
+- **Start up** (the launcher's Settings tab): open the launcher with the computer, open it full screen, and start a game
+  full screen as soon as it opens; quitting the game comes back to the launcher. With Restart and shut down on, the
+  game's menu has a System tab with Restart the computer and Shut down the computer, in red, each asking for a second
+  press, and the launcher has the same buttons.
+- **Card size** (the launcher's Filter & Sort): Small, as the game cards were, Medium or Large.
 - **Touch controls: 3P and 3K buttons**, all three punches or all three kicks at once, above the punches,
   for EX moves with one finger.
 - **Run-ahead: Auto, and never past the game's own lag.** Game > Run-ahead is Off, Auto, 1, 2 or 3 frames (Off stays
