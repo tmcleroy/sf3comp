@@ -22,6 +22,13 @@
 
 namespace launcher {
 
+// One of the versions of the game a game file can be played as (another region's, say, in the same archive or beside it)
+struct FileVersion {
+    std::string id;   // kept in launcher.ini beside the file, and given to the game (Launch::file_version)
+    std::string name; // in the list: "Japan 980123"
+    std::string full; // what the check's message says with it chosen, or "" (the message as it is)
+};
+
 // What the port found the player's game file to be. The file is only ever read.
 struct FileCheck {
     enum class Result {
@@ -31,6 +38,10 @@ struct FileCheck {
     };
     Result result = Result::NotUsable;
     std::string message; // for the player
+    // Optional: the versions the player may choose from with this file. Two or more: a list of them is shown with the
+    // file, headed Description::file_versions. `version` is the one it is played as while none is chosen.
+    std::vector<FileVersion> versions;
+    size_t version = 0;
     bool usable() const { return result != Result::NotUsable; }
 };
 
@@ -55,6 +66,8 @@ struct Toggle {
 // What Play starts the game with
 struct Launch {
     std::string file;                        // the player's game file
+    std::string file_version;                // the version of it chosen (FileVersion::id), or "": the file decides. The
+                                             // version's own file may be gone since: the game then plays what there is
     std::filesystem::path folder;            // the player's folder: settings.ini is in it, saves/ if asked for
     std::function<bool(const char *)> on;    // a Display switch's state, by its key
     // (a collection) the file chosen for another of its games, by the game's id: empty if none (a game that reads
@@ -232,6 +245,7 @@ struct Description {
     const char *file_not_set_up = "";         // what --play says when none is chosen
     SDL_DialogFileFilter file_filter = {"Game file", "*"};
     const char *file_key = "file";            // its key in launcher.ini, under [game]
+    const char *file_versions = "Version";    // over the list of the file's versions (FileCheck::versions)
     // Android: the game file needs files beside it (a disc image's .cue and its tracks), so the system's picker takes
     // several, all copied into the app's folder; the game file is the first of them with an extension file_filter
     // names (elsewhere the file is read where it is, beside its own)
@@ -397,6 +411,14 @@ struct Tool {
     int none_code = 2;
 };
 
+// A match the player's game kept, for the Tools tab's Replays (Collection::replays)
+struct SavedReplay {
+    std::filesystem::path path;
+    std::string detail;       // what the row says under the game's name (when, how long, whom against)
+    long long when = 0;       // (the newest first, all the games' together)
+    bool playable = true;     // false: greyed, with no button; `detail` says why
+};
+
 struct Collection {
     const char *subtitle = "";
     const char *intro = "";       // the Games page's first lines
@@ -431,8 +453,17 @@ struct Collection {
     const char *room = nullptr;
     int room_protocol = 0;
     const char *file_name = "game file"; // what a game's file is called, as the Online page says it ("ROM set")
-    // The Games page's Tools card, after the games (none: no card)
+    // The Tools card: on the Tools tab (Layout::Tabs), or on the Games page after the games (none: no card)
     std::vector<Tool> tools;
+    // The Tools tab's Saved scenes (Layout::Tabs; scene_page.h): every game's saved scenes, clips and whole stages, each
+    // opened in the viewer in the browser. The viewer's file, shipped as a Tool's; nullptr (or not there): no such card.
+    const char *scene_viewer = nullptr;
+    const char *scenes_hint = "";  // (what its card says while there are none: how to save one)
+    // The Tools tab's Replays: the matches kept in a game's saves folder (called on a thread of its own), and the argument
+    // before the path of the one its game is started with. None: no such card.
+    std::function<std::vector<SavedReplay>(const std::filesystem::path &saves)> replays;
+    const char *replay_argument = nullptr; // "--match-replay"
+    const char *replays_hint = "";
     // The category of the features the Online page shows too, as the Features page does (what a match shows: the
     // ping...), or nullptr
     const char *online_features = nullptr;

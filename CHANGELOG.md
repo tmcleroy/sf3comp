@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Borderless full screen from recomp-common's `borderless.h`** (the code the other ports share now; Full screen as works
+  as before).
 - **Touch controls: 3P and 3K buttons**, all three punches or all three kicks at once, above the punches,
   for EX moves with one finger.
 - **Run-ahead: Auto, and never past the game's own lag.** Game > Run-ahead is Off, Auto, 1, 2 or 3 frames (Off stays
