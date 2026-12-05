@@ -17,6 +17,7 @@
 #include "i18n.h"
 #include "../runtime/recomp.h"
 #include "../recomp-common/arcade_screen.h"
+#include "../recomp-common/borderless.h"
 #include "../recomp-common/folders.h"
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/proxy.h"
@@ -421,13 +422,10 @@ void RegisterPortFeatures() {
                                   0});
 #ifndef __ANDROID__
     // (display_borderless: frontend_sdl.cpp, GoFullScreen; issue #20)
-    TheGame().features.push_back({"display_borderless", "Display", "Full screen as",
-                                  "Full screen: the game takes the screen over. Borderless window: a window with no edges as "
-                                  "large as the screen, in its place, for what needs the game in a window: HDR made by the "
-                                  "graphics card (NVIDIA RTX HDR), overlays and recorders, switching to other windows at once. "
-                                  "The launcher's Full screen, F11 and Alt+Enter go to whichever is chosen. Not with the Arcade "
-                                  "monitor's full screen resolutions, which always take the screen over.",
-                                  0, {"Full screen", "Borderless window"}});
+    static const std::string borderlessText = recomp::sdl::BorderlessDescription("F11 and Alt+Enter", true);
+    TheGame().features.push_back({recomp::sdl::kBorderlessFeature, "Display", recomp::sdl::kBorderlessName, borderlessText.c_str(), 0,
+                                  std::vector<const char *>(std::begin(recomp::sdl::kBorderlessChoices),
+                                                            std::end(recomp::sdl::kBorderlessChoices))});
 #endif
     TheGame().features.push_back({"window_size", "Display", "Window size",
                                   "How large the window opens, in times the board's 224 lines (it can be made any size by "

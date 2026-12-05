@@ -16,6 +16,7 @@
 #include "../../assets/icon/icon_png.h"
 #include "../recomp-common/icon.h"
 #include "../recomp-common/arcade_screen.h"
+#include "../recomp-common/borderless.h"
 #include "../recomp-common/crt_picture.h"
 #include "../recomp-common/gamepads.h"
 #include "../recomp-common/menu_sdl.h"
@@ -78,65 +79,20 @@ namespace {
 
     // Full screen as the Display page's "Full screen as" says (BorderlessFullScreen, issue #20): SDL's full screen, or
     // a window with no edges as large as the chosen screen (for what needs a window: NVIDIA RTX HDR, overlays). Where
-    // and how large the window was before is kept, to put it back
-    struct Borderless {
-        bool on = false, maximized = false;
-        int x = 0, y = 0, width = 0, height = 0;
-    } g_borderless;
+    // and how large the window was before is kept, to put it back (recomp-common's borderless.h)
+    recomp::sdl::BorderlessWindow g_borderless;
     bool IsFullScreen(SDL_Window *window) {
-        return (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) || g_borderless.on;
-    }
-    // (the window made edgeless and as large as the chosen screen, all of it)
-    void CoverScreen(SDL_Window *window) {
-        SDL_Rect bounds;
-        if (!SDL_GetDisplayBounds(ChosenDisplay(), &bounds)) {
-            fprintf(stderr, "borderless window: %s\n", SDL_GetError());
-            return;
-        }
-        SDL_SetWindowBordered(window, false);
-        SDL_SetWindowPosition(window, bounds.x, bounds.y);
-        SDL_SetWindowSize(window, bounds.w, bounds.h);
-        SDL_SyncWindow(window);
+        return g_borderless.IsFullScreen(window);
     }
     // Full screen (`full`) or a window again, either way as chosen now; a full screen of the other way becomes this one
     void GoFullScreen(SDL_Window *window, bool full) {
-        if (full == IsFullScreen(window) && (!full || BorderlessFullScreen() == g_borderless.on)) {
-            return;
-        }
-        if (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) {
-            SDL_SetWindowFullscreen(window, false);
-            SDL_SyncWindow(window);
-            if (recomp::sdl::SwitchresActive()) {
-                Arcade().SetFullscreen(window, ArcadeChosen(), false); // (a window again: the desktop's own mode back)
+        g_borderless.Go(window, full, BorderlessFullScreen(), ChosenDisplay(), [](SDL_Window *w, bool entering) {
+            if (entering) {
+                Arcade().SetFullscreen(w, ArcadeChosen(), true);
+            } else if (recomp::sdl::SwitchresActive()) {
+                Arcade().SetFullscreen(w, ArcadeChosen(), false); // (a window again: the desktop's own mode back)
             }
-        }
-        if (g_borderless.on) {
-            g_borderless.on = false;
-            SDL_SetWindowBordered(window, true);
-            SDL_SetWindowSize(window, g_borderless.width, g_borderless.height);
-            SDL_SetWindowPosition(window, g_borderless.x, g_borderless.y);
-            if (g_borderless.maximized) {
-                SDL_MaximizeWindow(window);
-            }
-            SDL_SyncWindow(window);
-        }
-        if (!full) {
-            return;
-        }
-        if (BorderlessFullScreen()) {
-            g_borderless.maximized = SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED;
-            if (g_borderless.maximized) {
-                SDL_RestoreWindow(window);
-                SDL_SyncWindow(window);
-            }
-            SDL_GetWindowPosition(window, &g_borderless.x, &g_borderless.y);
-            SDL_GetWindowSize(window, &g_borderless.width, &g_borderless.height);
-            g_borderless.on = true;
-            CoverScreen(window);
-        } else {
-            Arcade().SetFullscreen(window, ArcadeChosen(), true);
-            SDL_SetWindowFullscreen(window, true);
-        }
+        });
     }
 #else
     bool IsFullScreen(SDL_Window *window) {
@@ -418,8 +374,8 @@ int RunWindowed(Port &port) {
             Arcade().SetFullscreen(made, ArcadeChosen(), fullscreen && !borderless);
             if (borderless) {
                 // (made again, for or without a shader: as large as the screen again, where it was before kept)
-                if (g_borderless.on) {
-                    CoverScreen(made);
+                if (g_borderless.On()) {
+                    recomp::sdl::BorderlessWindow::Cover(made, ChosenDisplay());
                 } else {
                     GoFullScreen(made, true);
                 }
