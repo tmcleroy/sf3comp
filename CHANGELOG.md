@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Touch controls: 3P and 3K buttons**, all three punches or all three kicks at once, above the punches,
+  for EX moves with one finger.
 - **Run-ahead: Auto, and never past the game's own lag.** Game > Run-ahead is Off, Auto, 1, 2 or 3 frames (Off stays
   the default, and a saved 1 or 2 frames is kept). Auto picks 0 to 3 frames as this machine keeps up: fewer as soon as
   frames start coming late, more again once a few seconds show the next fits. Run-ahead never runs more frames than it

@@ -24,6 +24,11 @@ namespace {
 
 constexpr int kLeast = 4; // the frames a press lasts at least (a quick tap's down and up can come in one frame)
 constexpr uint64_t kIdleMs = 5000; // no finger for this long: not drawn
+constexpr uint16_t kPunches = 7 << kFirstButton, kKicks = 7 << (kFirstButton + 3); // the 3P and 3K buttons'
+
+bool Together(uint16_t bits) {
+    return bits == kPunches || bits == kKicks;
+}
 
 // A colour, its alpha premultiplied, as the overlay takes it (red in the low byte)
 uint32_t Premultiplied(int r, int g, int b, float alpha) {
@@ -197,6 +202,12 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         }
         m_controls.push_back({x, y, button, static_cast<uint16_t>(1 << (kFirstButton + i)), m_names.empty() ? kSix[i] : m_names[static_cast<size_t>(i)]});
     }
+    if (m_names.empty()) {
+        // (a fighting game's: the three punches and the three kicks at once, in a row above the punches, sloped as theirs)
+        const float y = h * 0.56f - gap;
+        m_controls.push_back({across - gap * 0.5f, y - button * 0.175f, button, kPunches, "3P"});
+        m_controls.push_back({across + gap * 0.5f, y + button * 0.175f, button, kKicks, "3K"});
+    }
     const float small = std::min(side * 0.12f, h * 0.06f), top = small * 1.6f;
     Control menu{side * 0.25f, top, small, 0, "MENU"};
     menu.menu = true;
@@ -337,14 +348,16 @@ uint16_t TouchControls::Read(bool menuOpen) {
     m_stickBefore = m_stick;
     // (held past a moment in the menu, let go for a frame in every four: another press of it, on to the next row)
     uint16_t bits = menuOpen && m_stickHeld > 18 && m_stickHeld % 4 == 0 ? 0 : m_stick;
+    // (not 3P and 3K in the menu: the first two buttons choose and go back there, and 3P has both)
+    const auto given = [menuOpen](uint16_t pressed) { return menuOpen && Together(pressed) ? uint16_t{0} : pressed; };
     for (auto &[finger, held] : m_fingers) {
         if (held.control >= 0) {
-            bits |= m_controls[static_cast<size_t>(held.control)].bits;
+            bits |= given(m_controls[static_cast<size_t>(held.control)].bits);
         }
         held.reads++;
     }
     for (auto &[lingering, left] : m_lingering) {
-        bits |= lingering;
+        bits |= given(lingering);
         left--;
     }
     m_lingering.erase(std::remove_if(m_lingering.begin(), m_lingering.end(), [](const auto &l) { return l.second <= 0; }), m_lingering.end());
@@ -407,11 +420,11 @@ void TouchControls::Draw() {
             down[static_cast<size_t>(held.control)] = true;
         }
     }
-    // The buttons: the punches, kicks and the game's own in the cabinet's colours, the rest grey
+    // The buttons: the punches, kicks and the game's own in the cabinet's colours, the rest (3P and 3K too) grey
     static const int kColours[kButtons][3] = {{70, 140, 255}, {255, 200, 50}, {240, 70, 70}, {70, 140, 255}, {255, 200, 50}, {240, 70, 70}};
     for (size_t i = 0; i < m_controls.size(); i++) {
         const Control &c = m_controls[i];
-        const int button = c.bits ? static_cast<int>(std::log2(c.bits)) - kFirstButton : -1;
+        const int button = c.bits && !Together(c.bits) ? static_cast<int>(std::log2(c.bits)) - kFirstButton : -1;
         const int *colour = button >= 0 && button < kButtons ? kColours[button] : nullptr;
         const int r = colour ? colour[0] : 200, g = colour ? colour[1] : 200, b = colour ? colour[2] : 200;
         p.Disc(c.x * by, c.y * by, c.radius * by, 0, r, g, b, down[i] ? 0.65f : 0.25f);
