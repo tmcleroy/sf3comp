@@ -138,6 +138,8 @@ playable by either player.
   arranged stage themes play in place of the board's ([docs/DREAMCAST_MUSIC.md](docs/DREAMCAST_MUSIC.md)).
 - **Arcade timing** (on by default): the processor slows down where the real board does, checked frame by frame
   against a cycle-accurate model of it ([docs/TIMING.md](docs/TIMING.md)).
+- **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game, and restart or
+  shut the computer down from the game's menu, so a stick is all it needs (the launcher's Start up card).
 - **A launcher** that checks your ROM set, sets every feature and both players' controls, hosts and joins online
   matches, and adds the game to Steam.
 
