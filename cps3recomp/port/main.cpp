@@ -265,7 +265,7 @@ void RegisterPortFeatures() {
     // (display_shader: Port::ShaderPreset, shading.h; the presets are in shaders/ beside the program, kShaderPresets.
     // librashader is in each release, tools/librashader.sh; on Android the presets are unpacked by GameActivity.java)
     TheGame().features.push_back({"display_shader", "Display", "Shader",
-                                  "The picture drawn through one of RetroArch's shaders. CRT: a curved arcade monitor. CRT "
+                                  "The picture drawn through one of RetroArch's shaders. CRT Geom: a curved arcade monitor. CRT "
                                   "Lottes and CRT Guest: flat monitors, sharp and bright. CRT Royale: the closest to a real "
                                   "monitor's glass and the slowest. CRT Light: lines and a faint mask, for a slow computer. "
                                   "Scanlines: the lines alone, light, strong, or dark (a black line between each two, best "
@@ -276,7 +276,7 @@ void RegisterPortFeatures() {
                                   "through. The picture's "
                                   "shape and size stay as set; the shader draws its pixels in place of Scaling.",
                                   kFeatureMenuChoices,
-                                  {"Off", "CRT", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines: light",
+                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines: light",
                                    "Scanlines: strong", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
                                   // (kept by name since OSSC's scanlines were taken out on 2026-11-26: a RetroArch preset
                                   // for that box's "Full" aspect, it drew the picture 4:3 with the sides smeared; a saved
