@@ -436,6 +436,7 @@ namespace {
         }
     }
     void LogTeams();
+    bool g_rematch = false; // (RematchOnline's StartTeam: its teams put in after, and logged then)
     void StartTeam(Machine &machine) {
         Begin(machine, kTeam);
         b.size = static_cast<uint8_t>(FeatureValue("team_size") == 1 ? 3 : 2);
@@ -471,7 +472,9 @@ namespace {
             b.stageNow = static_cast<uint8_t>(chosen > 0 && chosen <= kCharacterCount ? chosen - 1 : Next() % kCharacterCount);
             b.preparing = !getenv("SFIII3_TAG_NO_PREPARE"); // (debugging aid: the fights made only as they are needed)
         }
-        LogTeams();
+        if (!g_rematch) {
+            LogTeams();
+        }
     }
     // Online, a tag team battle won: the next one at once, the same teams on both machines (their fighters, super arts,
     // size and style as the last one had them), as the next round of the set; new dice from the last ones, so both
@@ -481,7 +484,9 @@ namespace {
     void RematchOnline(Machine &machine) {
         const State last = b;
         g_onlineSeed = Next() | 1;
+        g_rematch = true;
         StartTeam(machine);
+        g_rematch = false;
         b.size = last.size;
         b.tagStyle = last.tagStyle;
         b.preparing = last.preparing;
