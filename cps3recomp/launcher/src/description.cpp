@@ -335,7 +335,7 @@ launcher::Description describe_game(const GameInfo& game) {
     d.controls_heading = "WHILE PLAYING";
     d.controls = {{"Keys", "Esc, F1, a gamepad's Guide, or Start and Select together: the in-game menu (save states, coin, quit; Menu "
                            "button, above: which gamepad buttons)   "
-                           "P / O: stop, one frame on   - / =: speed   F5 / F9: save and load a state   F6 / F7: slot   F2: operator's "
+                           "P / O: stop, one frame on   - / =: speed   F3: reset the game (online: for both players)   F5 / F9: save and load a state   F6 / F7: slot   F2: operator's "
                            "test switch   F11: full screen. On a gamepad: right stick's click stops the game and starts it again, left "
                            "trigger goes on a frame while it is stopped. (A key or button given to the game above does only that.)"}};
     // (the launcher shows only what is set before a game starts: port/main.cpp's LauncherFeatureList marks them;
