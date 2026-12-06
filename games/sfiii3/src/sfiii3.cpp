@@ -35,6 +35,7 @@ void RegisterColours(Game &game);
 void RegisterBattle(Game &game);
 bool StartBattleOnline(Machine &machine, int mode, uint32_t seed); // battle.cpp
 bool BattleOn();
+int OnlineBattleResult(); // battle.cpp
 void RegisterRingOut(Game &game);
 void RegisterMusic(Game &game);
 void WidescreenBeforeFrame(Machine &m, bool fighting);
@@ -149,8 +150,11 @@ void RegisterGame() {
     game.startOnline = StartBattleOnline;
     // (online sets and win streaks, runtime/game.h: a match of the board's own between two people, from the match's
     // records as fight_match.cpp has them: two people (Play_Type 1), and a player with the rounds (PL_Wins against
-    // Battle_Number); not in training, the sources' modes, attract mode or the bonus games)
+    // Battle_Number), and the online tag team battle's winner; not in training, the other modes, attract mode or the bonus games)
     game.matchResult = [] {
+        if (const int tag = OnlineBattleResult(); tag >= 0) {
+            return tag; // (the online tag team battle: each one won is a game of the set)
+        }
         constexpr uint32_t kPlayType = 0x020113B4, kWins = 0x02011382, kRounds = 0x02016D7D;
         const bool locked = Ram8(sfiii3::kLocked[0]) == 0xFF || Ram8(sfiii3::kLocked[1]) == 0xFF;
         if (!locked || Ram16(kPlayType) != 1 || session::InSession() || BattleOn() || AttractOn() || BonusOn() || ModelViewerOn()) {

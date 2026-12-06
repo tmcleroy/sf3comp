@@ -435,6 +435,7 @@ namespace {
             b.want[p] = chosen >= 0 ? static_cast<uint8_t>(chosen) : RandomCharacter();
         }
     }
+    void LogTeams();
     void StartTeam(Machine &machine) {
         Begin(machine, kTeam);
         b.size = static_cast<uint8_t>(FeatureValue("team_size") == 1 ? 3 : 2);
@@ -470,6 +471,35 @@ namespace {
             b.stageNow = static_cast<uint8_t>(chosen > 0 && chosen <= kCharacterCount ? chosen - 1 : Next() % kCharacterCount);
             b.preparing = !getenv("SFIII3_TAG_NO_PREPARE"); // (debugging aid: the fights made only as they are needed)
         }
+        LogTeams();
+    }
+    // Online, a tag team battle won: the next one at once, the same teams on both machines (their fighters, super arts,
+    // size and style as the last one had them), as the next round of the set; new dice from the last ones, so both
+    // machines make the same. (The board was started again before, which lost the mode: the players were back at
+    // character select with no tag team battle, from a round's end as they saw it.) "Pick characters again" or the
+    // host's menu leaves it.
+    void RematchOnline(Machine &machine) {
+        const State last = b;
+        g_onlineSeed = Next() | 1;
+        StartTeam(machine);
+        b.size = last.size;
+        b.tagStyle = last.tagStyle;
+        b.preparing = last.preparing;
+        for (int side = 0; side < 2; side++) {
+            for (int n = 0; n < kMost; n++) {
+                b.member[side][n] = last.member[side][n];
+                b.memberArt[side][n] = last.memberArt[side][n];
+                b.kept[side][n] = n < b.size ? sfiii3::kFullLife : 0;
+            }
+            b.want[side] = b.member[side][0];
+            b.wantArt[side] = b.memberArt[side][0];
+        }
+        if (getenv("SFIII3_BATTLE_LOG")) { // (debugging aid)
+            fprintf(stderr, "battle: online, the next tag team battle at machine frame %llu\n", static_cast<unsigned long long>(machine.frame));
+        }
+        LogTeams();
+    }
+    void LogTeams() {
         if (getenv("SFIII3_BATTLE_LOG")) { // (debugging aid; checkmodes.sh reads it)
             fprintf(stderr, "battle: teams of %d: %s, %s, %s against %s, %s, %s\n", b.size, kCharacters[b.member[0][0]], kCharacters[b.member[0][1]],
                     kCharacters[b.member[0][2]], kCharacters[b.member[1][0]], kCharacters[b.member[1][1]], kCharacters[b.member[1][2]]);
@@ -1326,6 +1356,15 @@ bool BattleOn() {
     return b.mode != kNone;
 }
 
+// Online, the tag team battle's result for the set's score (Game::matchResult): 0 while it is fought, then the winning
+// player's number (1 or 2) while the end is shown; -1 in any other mode
+int OnlineBattleResult() {
+    if (b.mode != kTeam || !b.online) {
+        return -1;
+    }
+    return b.over && b.winner >= 0 ? b.winner + 1 : 0;
+}
+
 // The ring out's frame (before the port's machine's): the next match made ready; a fighter past the picture's edge at
 // an open end out, flung over it and falling; then the way down: the winner jumps off the old stage, and at the top of
 // its jump is put in the next match as high above its stage as it was above the old one and more, the camera held that
@@ -1704,9 +1743,9 @@ void ModesFrame(Machine &m) {
     }
     if (b.over) {
         // (the battle won or the run over: said for a while, nobody fighting on; then the mode ends and the menu opens
-        // on the page it was started from, for another, the board going on as it is underneath. Online the board
-        // starts again instead, as Back to Versus does, the same frame on both sides: the 2P match underneath would
-        // go on to a round 2 with the fighters last on, and its winner into arcade mode past the opponent select)
+        // on the page it was started from, for another, the board going on as it is underneath. Online the next tag
+        // team battle starts instead, the same frame on both sides (RematchOnline): left alone, the 2P match underneath
+        // would go on to a round 2 with the fighters last on, and its winner into arcade mode past the opponent select)
         for (int p = 0; p < Machine::kMaxPlayers; p++) {
             m.players[p] = 0;
         }
@@ -1715,10 +1754,8 @@ void ModesFrame(Machine &m) {
             StageBehind(-1);
             SetHud({});
             if (b.online) {
-                if (getenv("SFIII3_BATTLE_LOG")) { // (debugging aid)
-                    fprintf(stderr, "battle: over online at battle frame %u, the board starts again\n", b.frames);
-                }
-                m.Reset();
+                RematchOnline(m);
+                return;
             }
             AskMenu();
         }
