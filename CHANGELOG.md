@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A ROM manager's list of every set** ([`dat/sf3comp.dat`](dat/sf3comp.dat)): clrmamepro or ROMVault can check your
+  sets against what the games read (each file's size, CRC32 and SHA-1) or rebuild them.
 - **Online tag team battle: the next one starts with the same teams.** When a team wins, the next tag team battle starts
   at once on both sides with the same fighters and super arts, and the win counts in the set's score (FT3, FT5, FT10 end
   the match as in versus). Until now the board started again at character select and the tag team battle was gone.
