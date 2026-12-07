@@ -657,6 +657,22 @@ inline constexpr Entry kSpanish[] = {
     {"no answer", "sin respuesta"},
     {"not a PNG", "no es un PNG"},
     {"the libretro project's arcade flyers", "los folletos de arcade del proyecto libretro"},
+    {"Player {}: {}", "Jugador {}: {}"},
+    {"gamepad", "mando"},
+    {"keyboard", "teclado"},
+    {"Press any button on the controller to set up", "Pulsa cualquier botón del mando que quieras configurar"},
+    {"Keyboard: 1 to {} for that player's keys", "Teclado: 1 a {} para las teclas de ese jugador"},
+    {"Keyboard: 1 or 2 for that player's keys", "Teclado: 1 o 2 para las teclas de ese jugador"},
+    {"Keyboard: 1 for its keys", "Teclado: 1 para sus teclas"},
+    {"Esc or Guide: leave", "Esc o Guide: salir"},
+    {"Press {}", "Pulsa {}"},
+    {"A button already set skips this one", "Un botón ya configurado salta este"},
+    {"Esc or Guide: leave, nothing changed", "Esc o Guide: salir sin cambiar nada"},
+    {"Try them: what you press lights up", "Pruébalos: lo que pulses se ilumina"},
+    {"Start: keep them   Coin: set them up again", "Start: guardarlos   Coin: configurarlos de nuevo"},
+    {"Skipped {1}: that button is {2}.", "{1} saltado: ese botón es {2}."},
+    {"That controller plays for nobody: choose its player on the launcher's Controllers page.", "Ese mando no es de ningún jugador: elige su jugador en la página Mandos del lanzador."},
+    {"Coin", "Moneda"},
 };
 
 } // namespace recomp::i18n

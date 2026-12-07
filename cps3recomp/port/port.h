@@ -25,7 +25,7 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
-#include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -199,6 +199,7 @@ struct Port {
     // The picture as it is, for the launcher's tile of the game (picture.png in the game's folder): on quitting
     void KeepPicture();
     std::string shotSaid;
+    bool buttonSetupAsked = false; // (the menu's Set up buttons: frontend_sdl.cpp opens it over the menu, recomp-common's button_panel.h)
     bool crtPictureAsked = false; // (the menu's CRT picture: frontend_sdl.cpp opens it, recomp-common's crt_picture.h)
     int shotTicks = 0;
     // The scene export (scene.h, cps2recomp's issue #366): Shift+F12 or the Scene export page's Save scene, the picture and
@@ -341,6 +342,9 @@ struct Port {
     bool WindowedOverlay(std::vector<uint32_t> &overlay, Zoomed &zoomed) const;
     // ... and the menu's picture's (MenuPicture with the menu drawn over it), the menu's picture's size
     void MenuOverlay(std::vector<uint32_t> &overlay, uint32_t &width, uint32_t &height, int wantWidth = 0, int wantHeight = 0) const;
+    // ... with `over` drawn in the menu's place (Set up buttons: recomp-common's button_panel.h)
+    void MenuOverlay(std::vector<uint32_t> &overlay, uint32_t &width, uint32_t &height, int wantWidth, int wantHeight,
+                     const std::function<void(uint32_t *pixels, int width, int height)> &over) const;
     // What Shown puts over a picture (the readout, the lines at the bottom, online's names and chat)
     void ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels = nullptr, bool notices = true) const;
     mutable std::vector<uint32_t> m_probeBlack, m_probeWhite;

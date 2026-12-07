@@ -319,6 +319,7 @@ private:
     void bind(int player, bool gamepad, int action, SDL_Scancode key, recomp::PadInput input);
     void save_bindings();
     void write_bindings(Slot& slot, const recomp::BindTable& table, const recomp::Bindings& bindings);
+    void bindings_after_game(size_t which);  // (its menu's Set up buttons: what it left is the layout now)
     bool capture(const SDL_Event& event);
 
     // The game file chosen with a gamepad: a list of folders and files in the launcher's own window.
