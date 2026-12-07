@@ -39,6 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: tools/audit.sh
       - run: bash cps3recomp/tools/sync-common.sh --check
+      - run: tools/romdat.py --check # (and dat/sf3comp.dat, for ROM managers)
 
   # Whether anything but words changed (the README, docs/, a changelog): the builds are skipped when not
   changes:

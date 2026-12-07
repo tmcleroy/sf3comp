@@ -174,6 +174,8 @@ Settings, save states and the board's settings memory are kept in your user fold
 - **`sfiiin`**: New Generation (Asia 970204, NO CD), and **`sfiii2n`**: 2nd Impact (Asia 970930, NO CD). Each plays
   as a game of its own, and beside `sfiii3nr1` gives 3rd Strike its stages.
 - Optional: **`sfiii3n`** (3rd Strike, Japan 990608, NO CD) and **`sfiii4n`** (4rd Strike), each a game of its own.
+- [`dat/sf3comp.dat`](dat/sf3comp.dat) lists these sets and the files the games read, with their sizes and checksums,
+  for a ROM manager (clrmamepro, ROMVault) to check your sets or rebuild them.
 - macOS 13 or later (Apple silicon or Intel), Linux x86_64 (SteamOS included), Windows 10 or 11, 64-bit, or
   Android 9 or later on a 64-bit ARM phone or tablet.
 - A gamepad or stick is recommended (six buttons).
