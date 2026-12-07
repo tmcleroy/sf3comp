@@ -49,6 +49,9 @@ struct GameInfo {
     // The game's name on the collection launcher's pages, when it is not `name` (game.cfg's launcher_name; empty:
     // `name`). Its folder stays `name`'s: a player's settings and saves from before are still its own.
     const char *launcher_name;
+    // The game's covers for the Library (Pictures > Cover): flyers' file names in libretro's MAME thumbnails, at the
+    // collection's covers_url (game.cfg's cover lines, || between them; empty: none, the title screen instead)
+    const char *cover;
 };
 
 // (the words made for each game, kept for as long as the launcher runs: the descriptions point into them)
@@ -394,12 +397,17 @@ const launcher::Collection& launcher::describe_collection() {
             c.games.push_back({game.id, *game.launcher_name ? game.launcher_name : game.name, game.id, "", describe_game(game), nullptr, game.name});
             // (the Library's Genre filter and its sorts by date: the boards' own years)
             c.games.back().genre = "Fighting";
+            c.games.back().cover_name = *game.cover ? game.cover : nullptr;
             const std::string id = game.id;
             c.games.back().released = id == "sfiiin" ? "1997-02" : id == "sfiii2n" ? "1997-10" : id == "sfiii3" ? "1999-05" : id == "sfiii4n" ? "2013" : nullptr;
         }
         // (the Library's link above its filters: the source)
         c.repo_url = "https://github.com/tmcleroy/sf3comp";
         c.repo_title = "Source on GitHub";
+        // (the Library's covers, Pictures > Cover: each game's arcade flyers, downloaded by the player's launcher from
+        // the libretro project's thumbnails the first time; none is in this repository or its releases)
+        c.covers_url = "https://raw.githubusercontent.com/libretro-thumbnails/MAME/master/Named_Boxarts/";
+        c.covers_from = "the libretro project's arcade flyers";
         // (the keys and buttons every game shares: the three have the same six buttons)
         c.bindings = port::MakeBoundTable(2, "", true).table;
         // (online play's lobby, every game's: Netplay::kService, kLobbyProtocol, so this collection's own)
