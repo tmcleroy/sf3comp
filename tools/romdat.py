@@ -8,7 +8,8 @@
 # SIMMs' flash chips, the "NO CD" sets; the port reads no CD image, so there is no disk entry). The sizes and SHA-1s
 # come from the list as it is (a file it has already), else from MAME's own list (`mame -listxml`), else from the files
 # themselves in a folder of ROM sets (4rd Strike is not in MAME). A clone names its parent (cloneof, romof), and a file
-# it shares with the parent names the parent's file (merge), as MAME's list does.
+# it shares with the parent names the parent's file (merge), as MAME's list does; but a NO CD set shares no file with its
+# CD parent, so it is a set of its own here, and the parent is left out (it would be a set of no files).
 #   tools/romdat.py [--roms FOLDER]   write dat/sf3comp.dat (FOLDER: where 4rd Strike's set is, ../cps3-roms)
 #   tools/romdat.py --check           only say whether it is as the games list their sets, needing no MAME and no set (CI)
 import glob
@@ -153,11 +154,23 @@ def build(check, roms):
             hashes.setdefault(attrs["crc"], (attrs.get("size"), attrs.get("sha1")))
     for parent in parents:
         machine = listed.get(parent)
+        clones = [one for one in found.values() if one["parent"] == parent]
         if not machine:
+            # (a parent the list left out before, as its clones share none of its files: their entries name no parent)
+            if all(name in listed and not listed[name]["cloneof"] for name, one in found.items() if one["parent"] == parent):
+                for one in clones:
+                    one["parent"] = ""
+                continue
             sys.exit("romdat.py: %s, a parent set, is not in MAME's list or the list as it is: run with MAME" % parent)
-        shared = {crc for name, one in found.items() if one["parent"] == parent for _, crc in one["files"]}
-        found[parent] = {"description": machine["description"], "parent": "", "author": "",
-                         "files": [(attrs["name"], attrs["crc"]) for attrs in machine["roms"] if attrs["crc"] in shared]}
+        shared = {crc for one in clones for _, crc in one["files"]}
+        files = [(attrs["name"], attrs["crc"]) for attrs in machine["roms"] if attrs["crc"] in shared]
+        if not files:
+            # (a NO CD set shares no file with its CD parent: it is a set of its own, the parent left out, so a ROM manager
+            # keeps it in its own zip, as the port reads it, and lists no empty set)
+            for one in clones:
+                one["parent"] = ""
+            continue
+        found[parent] = {"description": machine["description"], "parent": "", "author": "", "files": files}
         for attrs in machine["roms"]:
             hashes.setdefault(attrs["crc"], (attrs.get("size"), attrs.get("sha1")))
     # (a file is named as MAME names it in that set, where game.cfg's name is another: the port finds a file by its CRC,

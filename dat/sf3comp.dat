@@ -9,17 +9,7 @@
 		<homepage>https://github.com/tmcleroy/sf3comp</homepage>
 		<url>https://github.com/tmcleroy/sf3comp</url>
 	</header>
-	<game name="sfiii">
-		<description>Street Fighter III: New Generation (Europe 970204)</description>
-		<year>1997</year>
-		<manufacturer>Capcom</manufacturer>
-	</game>
-	<game name="sfiii2">
-		<description>Street Fighter III 2nd Impact: Giant Attack (USA 970930)</description>
-		<year>1997</year>
-		<manufacturer>Capcom</manufacturer>
-	</game>
-	<game name="sfiii2n" cloneof="sfiii2" romof="sfiii2">
+	<game name="sfiii2n">
 		<description>Street Fighter III 2nd Impact: Giant Attack (Asia 970930, NO CD)</description>
 		<year>1997</year>
 		<manufacturer>Capcom</manufacturer>
@@ -57,12 +47,7 @@
 		<rom name="sfiii2-simm5.6" size="2097152" crc="2edc5986" sha1="761ab2c67d0d873ffd74158eb77f7722c076f3e3"/>
 		<rom name="sfiii2-simm5.7" size="2097152" crc="93ffa199" sha1="33ec2379f30c6fdf47ba72c1d0cad8bdd02f17df"/>
 	</game>
-	<game name="sfiii3">
-		<description>Street Fighter III 3rd Strike: Fight for the Future (Europe 990608)</description>
-		<year>1999</year>
-		<manufacturer>Capcom</manufacturer>
-	</game>
-	<game name="sfiii3n" cloneof="sfiii3" romof="sfiii3">
+	<game name="sfiii3n">
 		<description>Street Fighter III 3rd Strike: Fight for the Future (Japan 990608, NO CD)</description>
 		<year>1999</year>
 		<manufacturer>Capcom</manufacturer>
@@ -108,7 +93,7 @@
 		<rom name="sfiii3-simm6.6" size="2097152" crc="450e8d28" sha1="885db658132aa27926df617ec2d2a1f38abdbb60"/>
 		<rom name="sfiii3-simm6.7" size="2097152" crc="cc5f4187" sha1="248ddace21ed4736a56e92f77cc6ad219d7fef0b"/>
 	</game>
-	<game name="sfiii3nr1" cloneof="sfiii3" romof="sfiii3">
+	<game name="sfiii3nr1">
 		<description>Street Fighter III 3rd Strike: Fight for the Future (Japan 990512, NO CD)</description>
 		<year>1999</year>
 		<manufacturer>Capcom</manufacturer>
@@ -154,7 +139,7 @@
 		<rom name="sfiii3-simm6.6" size="2097152" crc="450e8d28" sha1="885db658132aa27926df617ec2d2a1f38abdbb60"/>
 		<rom name="sfiii3-simm6.7" size="2097152" crc="cc5f4187" sha1="248ddace21ed4736a56e92f77cc6ad219d7fef0b"/>
 	</game>
-	<game name="sfiii4n" cloneof="sfiii3" romof="sfiii3">
+	<game name="sfiii4n">
 		<description>Street Fighter III 3rd Strike: 4rd Arrange Edition 2013 (Japan 990608, NO CD, hack)</description>
 		<rom name="sfiii3_japan_nocd.29f400.u2" size="524288" crc="1edc6366" sha1="60b4b9adeb030a33059d74fdf03873029e465b52"/>
 		<rom name="4rd-simm1.0" size="2097152" crc="ca97f95e" sha1="624f1af8c3722c0554a65bfb4f0682ed66a70b55"/>
@@ -198,7 +183,7 @@
 		<rom name="sfiii3-simm6.6" size="2097152" crc="450e8d28" sha1="885db658132aa27926df617ec2d2a1f38abdbb60"/>
 		<rom name="sfiii3-simm6.7" size="2097152" crc="cc5f4187" sha1="248ddace21ed4736a56e92f77cc6ad219d7fef0b"/>
 	</game>
-	<game name="sfiiin" cloneof="sfiii" romof="sfiii">
+	<game name="sfiiin">
 		<description>Street Fighter III: New Generation (Asia 970204, NO CD, BIOS set 1)</description>
 		<year>1997</year>
 		<manufacturer>Capcom</manufacturer>
