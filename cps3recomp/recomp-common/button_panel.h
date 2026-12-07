@@ -18,7 +18,7 @@
 //            taken). A keyboard is asked for the directions too; a gamepad's are its d-pad and stick, the lever.
 //   Test     the panel lights what is pressed, the lever too: Start keeps it all, Coin sets them up again
 //
-// Esc, or a gamepad's Guide button, leaves at any time with nothing changed. The port opens it from a menu command,
+// Esc, a gamepad's Guide button, or its Start and Select together leave at any time with nothing changed. The port opens it from a menu command,
 // gives it every event while it is open (none go to the game, which doesn't run), draws it over the game's picture
 // each frame and, on Done, puts Given() into its bindings (ApplyButtonSetup) and settings.ini. Header only, SDL 3.
 #pragma once
@@ -145,6 +145,14 @@ public:
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
                 return Close(Result::Cancelled);
+            }
+            // (Start and Select together, as they open the menu: where Steam takes Guide, a Steam Deck's way out)
+            if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_START || ev.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) {
+                SDL_Gamepad *pad = SDL_GetGamepadFromID(ev.gbutton.which);
+                const SDL_GamepadButton other = ev.gbutton.button == SDL_GAMEPAD_BUTTON_START ? SDL_GAMEPAD_BUTTON_BACK : SDL_GAMEPAD_BUTTON_START;
+                if (pad && SDL_GetGamepadButton(pad, other)) {
+                    return Close(Result::Cancelled);
+                }
             }
             input.button = ev.gbutton.button;
             from = ev.gbutton.which;
@@ -614,19 +622,19 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         ask = i18n::Tr("Press any button on the controller to set up");
         help[0] = m_players > 2 ? i18n::TrFormat("Keyboard: 1 to {} for that player's keys", {std::to_string(m_players)}) : m_players == 2 ? i18n::Tr("Keyboard: 1 or 2 for that player's keys")
                                 : i18n::Tr("Keyboard: 1 for its keys");
-        help[1] = i18n::Tr("Esc or Guide: leave");
+        help[1] = i18n::Tr("Esc, Guide or Start+Select: leave");
         break;
     case Stage::Buttons:
         if (m_step >= 0 && m_step < static_cast<int>(m_steps.size())) {
             ask = i18n::TrFormat("Press {}", {Upper(i18n::Tr(m_steps[static_cast<size_t>(m_step)].title))});
         }
         help[0] = i18n::Tr("A button already set skips this one");
-        help[1] = i18n::Tr("Esc or Guide: leave, nothing changed");
+        help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     case Stage::Test:
         ask = i18n::Tr("Try them: what you press lights up");
         help[0] = i18n::Tr("Start: keep them   Coin: set them up again");
-        help[1] = i18n::Tr("Esc or Guide: leave, nothing changed");
+        help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     }
     const float askDot = text::TextWidth(ask.c_str(), big) <= width - 8 * s ? big : dot;
