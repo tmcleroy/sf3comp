@@ -298,7 +298,7 @@ struct Port {
     // The keys that work while playing: 'p' stops and starts, 'o' goes on by a frame, '-' and '=' change the
     // speed, 'k' does the game's command with the key `n` (runtime/game.h, kKeyRestart...), 'n' asks a
     // Multi game run for its next game ('h': its fast forward on and off, for tests; 'z' the zoom pressed for player
-    // `n` + 1, 'm' its camera moved a step, `n` 1-4 left, right, up, down, for tests)
+    // `n` + 1, 'm' its camera moved a step, `n` 1-4 left, right, up, down, for tests; 'r' Reset game, F3: online for both players)
     void Key(char key, unsigned n = 0);
     void RunCommand(size_t index);
     // (rapid fire: how long each player has held each button)
@@ -482,6 +482,10 @@ struct Port {
     // them (Step), kept with the game's state in a rollback (Netplay::Kept)
     OnlineReselect onlineReselect;
     bool OnlineReselectHere() const;
+    // Reset game in a match of two (the match menu's row, F3): either player's, at once for both ("reset=1"), the board
+    // started again at the event's frame, any mode ended (OnlineEvent)
+    bool OnlineResetHere() const;
+    void OnlineResetGame();
     void OnlineReselectBoot();
     std::map<std::string, std::map<uint64_t, int>> onlinePickLog;
     std::map<std::string, int> onlinePickBase; // (each row as it was before its first event)
@@ -514,7 +518,7 @@ struct Port {
     void OnlineCommand(size_t index);
     void LeaveQuestion(unsigned pressed);
     std::vector<int> onlineModes;           // (the menu's commands' modes, in its order)
-    std::vector<std::string> onlineMore;    // (and the commands after them: "swap", "reselect")
+    std::vector<std::string> onlineMore;    // (and the commands after them: "swap", "reselect", "reset")
     std::vector<std::string> onlineRows;    // (the menu's features' rows: the game's features they stand for)
     std::map<std::string, int> onlinePicks; // (this player's picks as chosen, before their events have run)
     int onlineTeamSize = -1;                // (team_size value the open online menu was built with)

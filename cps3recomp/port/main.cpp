@@ -1064,8 +1064,17 @@ void Port::RunCommand(size_t index) {
 }
 
 void Port::Key(char key, unsigned n) {
+    if (key == 'r') {
+        // (F3, as in Fightcade and MAME: the game from the board's reset; online for both players at once)
+        if (net) {
+            OnlineResetGame();
+        } else {
+            MenuAct(Menu::Action::Reset);
+        }
+        return;
+    }
     if (net && key != 'z' && key != 'm' && key != 'l' && key != 'y') {
-        return; // (online: only the leave question, and the zoom's, which does nothing: Zoom::Forbid)
+        return; // (online: only the leave question, the zoom's, which does nothing: Zoom::Forbid, and F3)
     }
     switch (key) {
     case 'p':
@@ -3152,6 +3161,15 @@ void Port::OnlineEvent(int player, int side, const std::string &text, uint64_t a
                 onlineReselect = {};
                 onlineReselect.boot = 0;
             }
+        } else if (name == "reset" && (player == 0 || player == 1) && OnlineReselectHere()) {
+            // (either player's Reset game, F3 as in Fightcade: the board starts again for both at this frame, out of a
+            // stuck game; any mode ends, as Back to Versus ends it, and each presses Start to come back in)
+            fprintf(stderr, "online: player %d reset the game at frame %llu\n", player + 1, static_cast<unsigned long long>(at));
+            onlineModeLog[at] = 0;
+            if (!TheGame().startOnline || !TheGame().startOnline(*machine, 0, 1)) {
+                machine->Reset();
+            }
+            onlineReselect = {};
         } else if (name == "setup" && player == 0) {
             onlineSetupLog[at] = atoi(item.c_str() + eq + 1) != 0;
         } else if (name == "ready" && player == 1) { // (the other player's: their Ready, Port::onlineReadyLog)
@@ -3284,6 +3302,13 @@ void Port::OpenOnlineMenu(bool keep) {
                                    "as well, the game starts again and both of you are put in to choose. The other player is told "
                                    "that you asked. The set's score stays as it is."});
     }
+    if (OnlineResetHere()) {
+        onlineMore.push_back("reset");
+        online.commands.push_back({Menu::kOnlinePage, "Reset game",
+                                   "The game starts again from the board's reset, for both players at once, as F3 does in "
+                                   "Fightcade: for a game that got stuck. A mode running ends. The other player is told who "
+                                   "reset it. F3 does this while playing."});
+    }
     online.value = [this](size_t row) {
         if (row >= onlineRows.size()) {
             return 0;
@@ -3317,6 +3342,14 @@ void Port::OpenOnlineMenu(bool keep) {
     menu.OpenOnline(std::move(online), keep);
 }
 
+bool Port::OnlineResetHere() const {
+    return OnlineReselectHere(); // (a match is two players' alone)
+}
+
+void Port::OnlineResetGame() {
+    if (OnlineResetHere()) net->Command("reset=1");
+}
+
 void Port::OnlineCommand(size_t index) {
     if (net && index >= onlineModes.size() && index - onlineModes.size() < onlineMore.size()) {
         const std::string &what = onlineMore[index - onlineModes.size()];
@@ -3324,6 +3357,8 @@ void Port::OnlineCommand(size_t index) {
             net->Command(Netplay::kSwap);
         } else if (what == "reselect") {
             net->Command(onlineReselect.asked[net->Local()] ? "reselect=0" : "reselect=1");
+        } else if (what == "reset") {
+            OnlineResetGame();
         }
         menu.Close();
         return;
@@ -3383,6 +3418,8 @@ void Port::HearEvents() {
                 said = value ? who + (own ? " asked" : " asks") + " to pick characters again" +
                                    (own ? " (when the other player agrees)" : ": Esc, Pick characters again to agree")
                              : who + " took back the ask to pick characters again";
+            } else if (row == "reset" && (player == 0 || player == 1) && OnlineReselectHere()) {
+                said = who + " reset the game";
             } else if (row == "swap" && player == 0) {
                 // (said as it is made: the sides are the other way round from the event's frame on)
                 said = who + " swapped the sides: you are player " + std::to_string(2 - net->SideOf(net->Local())) + " now";
