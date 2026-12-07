@@ -85,6 +85,12 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"Not during an online match.", "No durante un combate en línea."},
     {"Your buttons are set.", "Tus botones están configurados."},
     {"Your buttons are as they were.", "Tus botones siguen como estaban."},
+    {"Light punch", "Puñetazo débil"},
+    {"Medium punch", "Puñetazo medio"},
+    {"Hard punch", "Puñetazo fuerte"},
+    {"Light kick", "Patada débil"},
+    {"Medium kick", "Patada media"},
+    {"Hard kick", "Patada fuerte"},
 };
 
 } // namespace port
