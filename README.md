@@ -1,6 +1,6 @@
 # SF3comp
 
-**[Join me on Discord](https://discord.gg/FSC9GZ6nm)**
+**[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
 
 [![CI](https://github.com/tmcleroy/sf3comp/actions/workflows/ci.yml/badge.svg)](https://github.com/tmcleroy/sf3comp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/tmcleroy/sf3comp?include_prereleases)](https://github.com/tmcleroy/sf3comp/releases)
