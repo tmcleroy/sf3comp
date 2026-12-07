@@ -1,5 +1,5 @@
 # A copy of recomp-common's src/ and launcher/, made by tools/sync-common.sh. Do not change it here.
-commit 08e930fa6b250a785f4ae6e2d0b4b35e416c7157
+commit 3e156679fd66ecad5b76921f23a5a0366d592165
 1643b2ddb384a04bb4f1bdeb616bf7f2c15d35a3625acdf99ab8ab72207f7f60  arcade_screen.cpp
 426a2534e7c94590e4653c2f288149074ff1849b9c48c2f8c2741905cad90a61  arcade_screen.h
 f43b3613d2ade93906cb7e9fbbbaaf12dc1c8a67f33af8c35a9da8eec8fdb525  arcade_sdl.h
