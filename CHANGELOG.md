@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Online tag team battle: the next one starts with the same teams.** When a team wins, the next tag team battle starts
+  at once on both sides with the same fighters and super arts, and the win counts in the set's score (FT3, FT5, FT10 end
+  the match as in versus). Until now the board started again at character select and the tag team battle was gone.
+  Pick characters again, or the host's match menu, leaves it.
 - **Start up** (the launcher's Settings tab): open the launcher with the computer, open it full screen, and start a game
   full screen as soon as it opens (while the launcher is full screen it has a close button); quitting the game comes back to the launcher. With Restart and shut down on, the
   game's menu has a System tab with Restart the computer and Shut down the computer, in red, each asking for a second
