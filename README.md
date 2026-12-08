@@ -133,7 +133,7 @@ playable by either player.
 - **Video recording**: what you play and hear saved as an MP4 that plays anywhere, the pixels sharp at 3 times the
   board's size or more, the custom soundtrack too (Alt+F12, or the menu's **Capture** tab); and **instant
   replay**, the last 30 seconds saved after they happen (Alt+Shift+F12) ([more](docs/FEATURES.md#video-recording)).
-- **Controls**: keyboard, gamepad or arcade stick, every button changeable per player.
+- **Controls**: keyboard, gamepad or arcade stick, every button changeable per player, also from the in-game menu: press each direction and button as the panel shown asks (handy for a stick with no labels).
 - **A custom soundtrack**: your own music in place of the board's, by song or as a playlist.
 - **The Dreamcast version's arranged music** (3rd Strike): put your own disc image of the Dreamcast 3rd Strike (a .cue or
   .gdi with its tracks, or their .zip or .7z) beside the ROM set and choose Custom soundtrack → Dreamcast arranged; its

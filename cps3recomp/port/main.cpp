@@ -167,6 +167,12 @@ void RegisterPortFeatures() {
                              "is instant. Training, the alternative modes and the viewers keep the "
                              "port's own readable code for the routines it has rewritten.",
                              kFeatureEnhanced});
+    // (button_setup: frontend_sdl.cpp, recomp-common's button_panel.h)
+    TheGame().commands.push_back({"button_setup", "Game", "Set up buttons",
+                                  "A picture of an arcade stick's panel: press the button on your own stick or pad you want for "
+                                  "each one as it lights up, so the buttons are set by where they are, whatever they are called "
+                                  "or labelled. Then try them; Start keeps them. Kept as the launcher's Controllers page keeps them.",
+                                  nullptr});
     // (socd: port/socd.h, in the window's reading of the controls, so online the other side gets them cleaned)
     TheGame().features.push_back({"socd", "Game", "SOCD cleaner",
                                   "What the game sees when you hold two opposite directions at once, as a hit box or a keyboard "
@@ -952,6 +958,14 @@ void Port::MenuAct(Menu::Action action) {
         LeaveOnline();
         return;
     case Menu::Action::Command: {
+        if (menu.Command() < TheGame().commands.size() && !strcmp(TheGame().commands[menu.Command()].name, "button_setup")) {
+            if (net) {
+                menu.Note(recomp::i18n::Tr("Not during an online match."));
+            } else {
+                buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
+            }
+            return;
+        }
         RunCommand(menu.Command());
         const auto &commands = TheGame().commands;
         if (menu.Command() < commands.size() && commands[menu.Command()].note) {
@@ -1007,6 +1021,10 @@ void Port::RunCommand(size_t index) {
     const auto &commands = TheGame().commands;
     if (index < commands.size() && !strcmp(commands[index].name, "online_host")) {
         HostFromMenu();
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "button_setup")) {
+        buttonSetupAsked = !net;
         return;
     }
     if (index < commands.size() && !strcmp(commands[index].name, "crt_picture")) {
@@ -1447,6 +1465,12 @@ bool Port::WindowedOverlay(std::vector<uint32_t> &overlay, Zoomed &zoomed) const
 }
 
 void Port::MenuOverlay(std::vector<uint32_t> &overlay, uint32_t &width, uint32_t &height, int wantWidth, int wantHeight) const {
+    MenuOverlay(overlay, width, height, wantWidth, wantHeight,
+                [this](uint32_t *pixels, int w, int h) { menu.Draw(pixels, w, h); });
+}
+
+void Port::MenuOverlay(std::vector<uint32_t> &overlay, uint32_t &width, uint32_t &height, int wantWidth, int wantHeight,
+                       const std::function<void(uint32_t *pixels, int width, int height)> &over) const {
     const int across = ShownWidth();
     const size_t n = static_cast<size_t>(across) * Video::kHeight;
     m_probeBlack.assign(n, 0);
@@ -1456,8 +1480,8 @@ void Port::MenuOverlay(std::vector<uint32_t> &overlay, uint32_t &width, uint32_t
     std::vector<uint32_t> black, white;
     MenuSized(m_probeBlack, across, black, width, height, wantWidth, wantHeight);
     MenuSized(m_probeWhite, across, white, width, height, wantWidth, wantHeight);
-    menu.Draw(black.data(), static_cast<int>(width), static_cast<int>(height));
-    menu.Draw(white.data(), static_cast<int>(width), static_cast<int>(height));
+    over(black.data(), static_cast<int>(width), static_cast<int>(height));
+    over(white.data(), static_cast<int>(width), static_cast<int>(height));
     Probe(black, white, overlay);
 }
 

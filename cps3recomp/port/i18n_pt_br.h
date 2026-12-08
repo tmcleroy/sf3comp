@@ -81,6 +81,16 @@ inline constexpr recomp::i18n::Entry kPortuguese[] = {
     {"Scene diorama", "Diorama de cenas"},
     {"Open diorama", "Abrir diorama"},
     {"Opens the scenes you save in the games (Game > Scene export) in your browser as 3D cut-outs, to turn, pull apart and photograph.", "Abre as cenas que você salva nos jogos (Jogo > Exportar cena) no seu navegador como recortes em 3D, para girar, separar e fotografar."},
+    {"A picture of an arcade stick's panel: press the button on your own stick or pad you want for each one as it lights up, so the buttons are set by where they are, whatever they are called or labelled. Then try them; Start keeps them. Kept as the launcher's Controllers page keeps them.", "Uma imagem do painel de um controle arcade: aperte o botão do seu próprio controle que você quer para cada um quando ele acender, assim os botões ficam pela posição, seja qual for o nome ou a etiqueta deles. Depois teste; Start guarda. Guardados como a página Controles do lançador guarda."},
+    {"Not during an online match.", "Não durante uma partida online."},
+    {"Your buttons are set.", "Seus botões estão configurados."},
+    {"Your buttons are as they were.", "Seus botões continuam como estavam."},
+    {"Light punch", "Soco fraco"},
+    {"Medium punch", "Soco médio"},
+    {"Hard punch", "Soco forte"},
+    {"Light kick", "Chute fraco"},
+    {"Medium kick", "Chute médio"},
+    {"Hard kick", "Chute forte"},
 };
 
 } // namespace port
