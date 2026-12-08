@@ -943,12 +943,14 @@ bool App::busy() const {
         return true;
     }
 #endif
-    return finding_ || beside_running_ || any_running();
+    // (not a game that is running: the launcher behind it draws only when something happens, as when idle, so it takes
+    // nothing from the game; the game's end wakes it, game_process.cpp)
+    return finding_ || beside_running_;
 }
 
 bool App::ready_for_keys() const {
     if (!collection_) {
-        return !busy();
+        return !busy() && !any_running();
     }
     return !finding_ && !beside_running_ &&
            std::none_of(slots_.begin(), slots_.end(), [](const auto& one) { return one->checking.load(); });
@@ -2571,7 +2573,9 @@ void App::pad_test_frame() {
             test_back_since_ = 0;
             nav_hold_ = nav_hold_ || held;
         }
-        ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        if (back) {
+            ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        }
     }
     test_shown_ = false;
     if (pad_setup_on_) {
@@ -7717,8 +7721,7 @@ void App::controllers_page(float width) {
             for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && !held; b++) {
                 held = SDL_GetGamepadButton(open, static_cast<SDL_GamepadButton>(b));
             }
-            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";
-            ui::request_frames(2);  // (kept live)
+            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";  // (kept live by the gamepad's own events)
         }
         ImGui::PushID(i);
         const float control = players > 0 ? 300.0f : 110.0f;
@@ -7830,8 +7833,7 @@ void App::controllers_page(float width) {
                           axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
             row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
             test.end();
-            ui::gap(24);
-            ui::request_frames(2);  // keep the readings live
+            ui::gap(24);  // (the readings kept live by the gamepad's own events, each of which draws frames: main.cpp)
         }
     }
     // (the face buttons below are named as the gamepad of the player shown prints them: theirs, or the first one
