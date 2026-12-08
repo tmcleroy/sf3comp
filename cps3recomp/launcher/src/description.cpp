@@ -389,7 +389,7 @@ const launcher::Collection& launcher::describe_collection() {
                   "While playing, Esc or F1 on the keyboard, or Guide (or Start and Select together) on a gamepad, "
                   "opens the in-game menu.";
         c.find_title = "Look in a folder";
-        c.find_detail = "Finds each game's ROM set in a folder of them, by the set's name (sfiii3nr1.zip or .7z, say).";
+        c.find_detail = "Finds each game's ROM set in a folder of them, and in the folders inside it, by the set's name (sfiii3nr1.zip or .7z, say).";
 #endif
         for (const GameInfo& game : kGames) {
             // (each game's folder is named by its name, as its own launcher's was: what a player had before the
