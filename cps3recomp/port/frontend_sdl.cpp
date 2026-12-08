@@ -1637,7 +1637,7 @@ int RunWindowed(Port &port) {
                 if (buttonSetup.IsOpen()) {
                     // (drawn each frame: what is held lights up, the button asked for blinks)
                     port.MenuOverlay(menuPicture, menuWidth, menuHeight, menuWantWidth, menuWantHeight,
-                                     [&](uint32_t *pixels, int w, int h) { buttonSetup.Draw(pixels, w, h, SDL_GetTicks(), port.menu.Compact(), port.menu.Font()); });
+                                     [&](uint32_t *pixels, int w, int h) { buttonSetup.Draw(pixels, w, h, SDL_GetTicks(), port.menu.Compact()); });
                     menuVersion++;
                     menuDirty = true; // (the menu again once it closes)
                 } else if (menuDirty) {
@@ -1655,7 +1655,7 @@ int RunWindowed(Port &port) {
                 }
                 if (buttonSetup.IsOpen()) {
                     menuPicture = menuBase;
-                    buttonSetup.Draw(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), SDL_GetTicks(), port.menu.Compact(), port.menu.Font());
+                    buttonSetup.Draw(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), SDL_GetTicks(), port.menu.Compact());
                     menuVersion++;
                     menuDirty = true;
                 } else if (menuDirty) {
