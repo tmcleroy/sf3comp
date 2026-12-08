@@ -1575,6 +1575,10 @@ void Port::ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panel
                 c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
             }
             status(result.c_str(), said++ * 14);
+            if (const int closing = net->SetClosingIn()) {
+                const std::string countdown = "CLOSING IN " + std::to_string(closing) + "...";
+                status(countdown.c_str(), said++ * 14);
+            }
         }
     }
     // (--net-arcade: the host playing while it waits; the wait, and the match's code to give, at the bottom)

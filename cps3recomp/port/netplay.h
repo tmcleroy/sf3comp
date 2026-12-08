@@ -185,7 +185,7 @@ public:
     void Frame(Port &port, uint16_t controls);
     // The set (port/first_to.h): the host's online_first_to (Casual, FT3, FT5, FT10), counted on confirmed frames from
     // the game's matchResult, once both sides have the host's features; a set won ends the match once both sides
-    // agree on its score (kSetDone), shown for two seconds
+    // agree on its score (kSetDone), shown for ten seconds (kSetShownMs)
     void BeginSet();
     const FirstTo &Set() const {
         return set;
@@ -193,6 +193,10 @@ public:
     bool SetFinished() const {
         return setFinished;
     }
+    // A set won and agreed on: the seconds left before the match closes (counted down on the screen, time for the
+    // players to say their good games in the chat); 0 until then
+    int SetClosingIn() const;
+    static constexpr uint64_t kSetShownMs = 10000; // (how long the game stands still on the set's result)
     // Why the match is over ("" while it goes on); and whether that is a failure (a desync, the other side lost)
     std::string ended;
     bool failed = false;
