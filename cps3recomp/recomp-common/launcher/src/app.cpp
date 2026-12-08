@@ -943,12 +943,14 @@ bool App::busy() const {
         return true;
     }
 #endif
-    return finding_ || beside_running_ || any_running();
+    // (not a game that is running: the launcher behind it draws only when something happens, as when idle, so it takes
+    // nothing from the game; the game's end wakes it, game_process.cpp)
+    return finding_ || beside_running_;
 }
 
 bool App::ready_for_keys() const {
     if (!collection_) {
-        return !busy();
+        return !busy() && !any_running();
     }
     return !finding_ && !beside_running_ &&
            std::none_of(slots_.begin(), slots_.end(), [](const auto& one) { return one->checking.load(); });
@@ -2571,7 +2573,9 @@ void App::pad_test_frame() {
             test_back_since_ = 0;
             nav_hold_ = nav_hold_ || held;
         }
-        ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        if (back) {
+            ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        }
     }
     test_shown_ = false;
     if (pad_setup_on_) {
@@ -7051,6 +7055,9 @@ void App::features_page(float width) {
                          {Tr(about_.original)});
     }
     layout::heading(about_.features_name, intro.c_str(), width);
+    // (the search first, at the top of the page: above the cards and the preset, not under them)
+    feature_search_box(width);
+    ui::gap(20);
     if (tabbed() && collection_) {
 #ifdef LAUNCHER_UPDATE_REPO
         update_card(width, true, true);  // (first, new version or not: below the features nobody saw it)
@@ -7103,7 +7110,8 @@ void App::features_page(float width) {
         feature_list(
             width, rows, "No optional features yet.", [&](const FeatureRow& feature, int value) { set_feature(one, feature.index, value); },
             [&](const FeatureRow& feature) { return recomp::MenuChoices(one.settings, one.features[feature.index]); },
-            [&](const FeatureRow& feature, const std::vector<bool>& offered) { set_menu_choices(one, feature.index, offered); });
+            [&](const FeatureRow& feature, const std::vector<bool>& offered) { set_menu_choices(one, feature.index, offered); }, true,
+            false);
         return;
     }
     // A collection's: each as the first game that has it has it (a note where the games differ, or not every
@@ -7172,7 +7180,8 @@ void App::features_page(float width) {
             for (const auto& [which, index] : shared_[feature.index].where) {
                 set_menu_choices(*slots_[which], index, offered);
             }
-        });
+        },
+        true, false);
 }
 
 // Under a kFeatureMenuChoices feature: how many of its choices the game's menu offers, and (opened) a switch for each
@@ -7334,15 +7343,8 @@ void App::own_shader_rows(float width, const FeatureRow& feature, const std::fun
     ImGui::PopID();
 }
 
-template <typename Set, typename Offered, typename SetOffered>
-void App::feature_list(float width, const std::vector<FeatureRow>& rows, const char* none, Set set, Offered offered, SetOffered set_offered,
-                       bool whole) {
-    const ui::Palette& p = ui::palette();
-    if (rows.empty()) {
-        ui::text(none, Font::Regular, ui::size::kBody, p.secondary, width);
-        return;
-    }
-    // (`whole`: a page of features, with the search box and a heading for each category; else a few, as one card)
+// The box the Features page is narrowed by (feature_list's words), Ctrl+F or Cmd+F going into it
+void App::feature_search_box(float width) {
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F) || ImGui::IsKeyChordPressed(ImGuiMod_Super | ImGuiKey_F)) {
         focus_search_ = true;
     }
@@ -7350,8 +7352,21 @@ void App::feature_list(float width, const std::vector<FeatureRow>& rows, const c
         ImGui::SetKeyboardFocusHere();
         focus_search_ = false;
     }
-    if (whole) {
-        ui::search_box("##search", feature_search_, sizeof(feature_search_), "Search features", width);
+    ui::search_box("##search", feature_search_, sizeof(feature_search_), "Search features", width);
+}
+
+template <typename Set, typename Offered, typename SetOffered>
+void App::feature_list(float width, const std::vector<FeatureRow>& rows, const char* none, Set set, Offered offered, SetOffered set_offered,
+                       bool whole, bool search_here) {
+    const ui::Palette& p = ui::palette();
+    if (rows.empty()) {
+        ui::text(none, Font::Regular, ui::size::kBody, p.secondary, width);
+        return;
+    }
+    // (`whole`: a page of features, with the search box and a heading for each category; else a few, as one card.
+    // `search_here`: the box over the list; else it is drawn higher up, at the top of the page: features_page)
+    if (whole && search_here) {
+        feature_search_box(width);
     }
     std::vector<std::string> words;
     if (whole) {
@@ -7717,8 +7732,7 @@ void App::controllers_page(float width) {
             for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && !held; b++) {
                 held = SDL_GetGamepadButton(open, static_cast<SDL_GamepadButton>(b));
             }
-            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";
-            ui::request_frames(2);  // (kept live)
+            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";  // (kept live by the gamepad's own events)
         }
         ImGui::PushID(i);
         const float control = players > 0 ? 300.0f : 110.0f;
@@ -7790,87 +7804,12 @@ void App::controllers_page(float width) {
     }
     ui::gap(24);
 
-    if (count > 0) {
-        int index = std::min(selected_pad_, count - 1);
-        SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
-        if (pad) {
-            ui::text("TEST", Font::Semibold, ui::size::kDetail, p.secondary);
-            ui::gap(10);
-            Card test(width);
-            const bool testing = testing_pad_ == pads[index];
-            test_shown_ = test_shown_ || testing;
-            row(width, SDL_GetGamepadNameForID(pads[index]) ? SDL_GetGamepadNameForID(pads[index]) : "?",
-                testing ? "Being tested: its buttons only show here, and move nothing else. Hold B (Circle) for a second to stop."
-                        : "Press Test (above) to try every button without moving around the launcher.",
-                0.0f, 0.0f, [] {});
-            inset_separator(width);
-            std::string pressed;
-            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
-                if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
-                    pressed += pressed.empty() ? "" : "  ";
-                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
-                }
-            }
-            // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
-            for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
-                if (SDL_GetGamepadAxis(pad, trigger) > recomp::kTriggerPressed) {
-                    pressed += pressed.empty() ? "" : "  ";
-                    pressed += SDL_GetGamepadStringForAxis(trigger);
-                }
-            }
-            row(width, "Buttons", pressed.empty() ? "(press any button)" : pressed.c_str(), 0.0f, 0.0f, [] {});
-            inset_separator(width);
-            auto axis = [&](SDL_GamepadAxis a) { return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f; };
-            char triggers[64];
-            std::snprintf(triggers, sizeof triggers, "left %.2f   right %.2f", axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-            row(width, "Triggers", triggers, 0.0f, 0.0f, [] {});
-            inset_separator(width);
-            char sticks[128];
-            std::snprintf(sticks, sizeof sticks, "left %+.2f %+.2f   right %+.2f %+.2f", axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY),
-                          axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
-            row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
-            test.end();
-            ui::gap(24);
-            ui::request_frames(2);  // keep the readings live
-        }
-    }
-    // (the face buttons below are named as the gamepad of the player shown prints them: theirs, or the first one
+    // (the face buttons in Buttons are named as the gamepad of the player shown prints them: theirs, or the first one
     // connected when they have none)
     const int bind_pad = bind_player_ >= 0 && bind_player_ < players && whose[bind_player_] >= 0 ? whose[bind_player_] : 0;
     const SDL_GamepadType bind_type = bind_pad < count ? SDL_GetGamepadTypeForID(pads[bind_pad]) : SDL_GAMEPAD_TYPE_UNKNOWN;
-    SDL_free(pads);
 
-    // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
-    // always do (Steam often takes Guide), and the keyboard's Esc and F1 are not this choice's
-    ui::text("IN-GAME MENU", Font::Semibold, ui::size::kDetail, p.secondary);
-    ui::gap(10);
-    {
-        Card menu(width);
-        std::vector<std::string> names;
-        int index = 0;
-        const recomp::MenuButtons chosen = chosen_menu_buttons(prefs_);
-        for (const recomp::MenuButtonsChoice& choice : recomp::kMenuButtonsChoices) {
-            index = choice.value == chosen ? static_cast<int>(names.size()) : index;
-            names.push_back(choice.name);
-        }
-        row(width, "Menu button",
-#ifdef __ANDROID__
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
-#else
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too.",
-#endif
-            300.0f, 36.0f, [&] {
-                if (ui::dropdown("##menu-button", names, index, 300.0f)) {
-                    prefs_.set("launcher", "menu_button", recomp::kMenuButtonsChoices[static_cast<size_t>(index)].key);
-                    prefs_.save();
-                    use_menu_buttons(prefs_);
-                }
-            });
-        menu.end();
-    }
-    ui::gap(24);
-    controller_features_card(width);
-
+    // (each key and button: right after Connected, where a gamepad is set up, before its test)
     if (bind_slot_ >= static_cast<int>(slots_.size()) || (bind_slot_ >= 0 && !slots_[static_cast<size_t>(bind_slot_)]->has_program())) {
         bind_slot_ = -1;
     }
@@ -8048,6 +7987,82 @@ void App::controllers_page(float width) {
             ui::gap(14);
         }
     }
+
+    if (count > 0) {
+        int index = std::min(selected_pad_, count - 1);
+        SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
+        if (pad) {
+            ui::text("TEST", Font::Semibold, ui::size::kDetail, p.secondary);
+            ui::gap(10);
+            Card test(width);
+            const bool testing = testing_pad_ == pads[index];
+            test_shown_ = test_shown_ || testing;
+            row(width, SDL_GetGamepadNameForID(pads[index]) ? SDL_GetGamepadNameForID(pads[index]) : "?",
+                testing ? "Being tested: its buttons only show here, and move nothing else. Hold B (Circle) for a second to stop."
+                        : "Press Test (above) to try every button without moving around the launcher.",
+                0.0f, 0.0f, [] {});
+            inset_separator(width);
+            std::string pressed;
+            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
+                if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
+                    pressed += pressed.empty() ? "" : "  ";
+                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
+                }
+            }
+            // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
+            for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
+                if (SDL_GetGamepadAxis(pad, trigger) > recomp::kTriggerPressed) {
+                    pressed += pressed.empty() ? "" : "  ";
+                    pressed += SDL_GetGamepadStringForAxis(trigger);
+                }
+            }
+            row(width, "Buttons", pressed.empty() ? "(press any button)" : pressed.c_str(), 0.0f, 0.0f, [] {});
+            inset_separator(width);
+            auto axis = [&](SDL_GamepadAxis a) { return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f; };
+            char triggers[64];
+            std::snprintf(triggers, sizeof triggers, "left %.2f   right %.2f", axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+            row(width, "Triggers", triggers, 0.0f, 0.0f, [] {});
+            inset_separator(width);
+            char sticks[128];
+            std::snprintf(sticks, sizeof sticks, "left %+.2f %+.2f   right %+.2f %+.2f", axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY),
+                          axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
+            row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
+            test.end();
+            ui::gap(24);  // (the readings kept live by the gamepad's own events, each of which draws frames: main.cpp)
+        }
+    }
+    SDL_free(pads);
+
+    // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
+    // always do (Steam often takes Guide), and the keyboard's Esc and F1 are not this choice's
+    ui::text("IN-GAME MENU", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    {
+        Card menu(width);
+        std::vector<std::string> names;
+        int index = 0;
+        const recomp::MenuButtons chosen = chosen_menu_buttons(prefs_);
+        for (const recomp::MenuButtonsChoice& choice : recomp::kMenuButtonsChoices) {
+            index = choice.value == chosen ? static_cast<int>(names.size()) : index;
+            names.push_back(choice.name);
+        }
+        row(width, "Menu button",
+#ifdef __ANDROID__
+            "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
+#else
+            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too.",
+#endif
+            300.0f, 36.0f, [&] {
+                if (ui::dropdown("##menu-button", names, index, 300.0f)) {
+                    prefs_.set("launcher", "menu_button", recomp::kMenuButtonsChoices[static_cast<size_t>(index)].key);
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+        menu.end();
+    }
+    ui::gap(24);
+    controller_features_card(width);
 
     if (!about_.controls.empty()) {
         ui::text(about_.controls_heading, Font::Semibold, ui::size::kDetail, p.secondary);
