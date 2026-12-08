@@ -1861,8 +1861,10 @@ void App::adopt_file(size_t which, const std::string& path, const launcher::File
 }
 
 // A collection's: the file or folder dropped or chosen, for whichever of the games it is. A folder is looked in
-// for each game's file (its description's candidates); the folder itself may be one game's. On a thread (a
-// check may read a large file); frame() takes what was found.
+// for each game's file (its description's candidates), and so are the folders in it (folders.h, FoldersWithin: a
+// player's sets sorted into CPS1, CPS2, CPS2 HACKS...); the folder itself may be one game's. A game's first
+// candidate in any of those folders comes before its second in any (its own set, wherever it is, before its
+// parent's), the nearer folder first. On a thread (a check may read a large file); frame() takes what was found.
 void App::find_in(const std::string& path) {
     if (finding_) {
         return;
@@ -1882,11 +1884,23 @@ void App::find_in(const std::string& path) {
         std::vector<FoundBeside> found;
         std::error_code error;
         std::filesystem::path given = std::filesystem::u8path(path);
+        const std::vector<std::filesystem::path> folders = recomp::FoldersWithin(given);
         for (const auto& [which, about] : games) {
             std::vector<std::filesystem::path> tries = {given};
-            if (about->candidates && std::filesystem::is_directory(given, error)) {
-                std::vector<std::filesystem::path> more = about->candidates(given);
-                tries.insert(tries.end(), more.begin(), more.end());
+            if (about->candidates && !folders.empty()) {
+                std::vector<std::vector<std::filesystem::path>> each;
+                size_t longest = 0;
+                for (const std::filesystem::path& folder : folders) {
+                    each.push_back(about->candidates(folder));
+                    longest = std::max(longest, each.back().size());
+                }
+                for (size_t n = 0; n < longest; n++) {
+                    for (const std::vector<std::filesystem::path>& in : each) {
+                        if (n < in.size()) {
+                            tries.push_back(in[n]);
+                        }
+                    }
+                }
             }
             for (const std::filesystem::path& one : tries) {
                 if (!std::filesystem::exists(one, error)) {

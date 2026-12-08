@@ -274,7 +274,8 @@ struct Description {
     // whole folder should keep what it found.
     std::function<std::vector<std::filesystem::path>(const std::filesystem::path &install_folder)> find_beside;
     // Optional, for a collection: where in a folder the player chose this game's file may be (the names a
-    // collection of such files gives it), tried in turn with `check`
+    // collection of such files gives it), tried in turn with `check`. Asked for that folder and for each folder in it
+    // (folders.h, FoldersWithin), so the sets may be sorted into folders of their own.
     std::function<std::vector<std::filesystem::path>(const std::filesystem::path &folder)> candidates;
 
     // The game's arguments
