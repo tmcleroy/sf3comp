@@ -869,7 +869,7 @@ int RunWindowed(Port &port) {
         default:
             return false; // (a window's, a gamepad coming or going, quitting: as always)
         }
-        const recomp::sdl::ButtonSetup::Result result = buttonSetup.Event(ev);
+        const recomp::sdl::ButtonSetup::Result result = buttonSetup.Event(ev, window, &menuPlace);
         menuDirty = true;
         if (result == recomp::sdl::ButtonSetup::Result::Done) {
             const bool gamepad = buttonSetup.Gamepad();

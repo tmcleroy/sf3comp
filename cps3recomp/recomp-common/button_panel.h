@@ -15,10 +15,13 @@
 //            (the port's playerOf); a keyboard's 1 to 4 sets up that player's keys
 //   Buttons  each of the port's steps in turn, its button lit on the panel; any button or trigger (a key) is taken for
 //            it. One already taken in this setup skips the step (it stays as it was, unless that was the button now
-//            taken). A keyboard is asked for the directions too; a gamepad's are its d-pad and stick, the lever.
+//            taken). The directions first (a gamepad's d-pad or buttons; its left stick always moves, and pushed the way
+//            asked for keeps that direction as it was).
 //   Test     the panel lights what is pressed, the lever too: Start keeps it all, Coin sets them up again
 //
-// Esc, a gamepad's Guide button, or its Start and Select together leave at any time with nothing changed. The port opens it from a menu command,
+// Esc, a gamepad's Guide button, or its Start and Select together leave at any time with nothing changed, as does the
+// mouse's right button, a click off the card or on Back; Keep and Again are Start's and Coin's; a key clicked sets
+// that one alone. The port opens it from a menu command,
 // gives it every event while it is open (none go to the game, which doesn't run), draws it over the game's picture
 // each frame and, on Done, puts Given() into its bindings (ApplyButtonSetup) and settings.ini. Header only, SDL 3.
 #pragma once
@@ -27,6 +30,7 @@
 
 #include "i18n.h"
 #include "menu_look.h"
+#include "menu_sdl.h"
 #include "text.h"
 
 #include <algorithm>
@@ -121,9 +125,14 @@ public:
     }
 
     // An event while it is open (every one is its own; the port gives the game none). Done: Given() is to be kept.
-    Result Event(const SDL_Event &ev) {
+    // `window` and `place`: where the picture it is drawn on is shown (menu_sdl.h's MenuPlace, as the menu's mouse
+    // has it), for the mouse; without them the mouse does nothing.
+    Result Event(const SDL_Event &ev, SDL_Window *window = nullptr, const MenuPlace *place = nullptr) {
         if (!m_open) {
             return Result::Open;
+        }
+        if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            return Mouse(ev, window, place);
         }
         PanelInput input;
         bool down = false, up = false;
@@ -165,8 +174,11 @@ public:
             up = true;
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            if (ev.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || ev.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
+                return Stick(ev.gaxis.which, ev.gaxis.axis, ev.gaxis.value);
+            }
             if (ev.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && ev.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
-                return Result::Open; // (the sticks are the lever's)
+                return Result::Open; // (the right stick: nothing of the game's)
             }
             input.axis = ev.gaxis.axis;
             from = ev.gaxis.which;
@@ -205,14 +217,85 @@ public:
     void Draw(uint32_t *pixels, int width, int height, uint64_t ticks, bool crt = false, const MenuFont *font = nullptr) const;
 
 private:
-    // (a step this setup asks for: a gamepad isn't asked for the directions)
+    // (a step this setup asks for: every one, a gamepad's directions too)
     bool Asked(int step) const {
-        if (step < 0 || step >= static_cast<int>(m_steps.size())) {
-            return false;
+        return step >= 0 && step < static_cast<int>(m_steps.size());
+    }
+    static bool Way(PanelPlace place) {
+        return place == PanelPlace::Up || place == PanelPlace::Down || place == PanelPlace::Left || place == PanelPlace::Right;
+    }
+    // The left stick: it always moves the character (bindings can't hold one of its ways), so pushed the way asked for
+    // it leaves that direction as it was and goes on
+    Result Stick(SDL_JoystickID from, int axis, int value) {
+        if (std::abs(value) < kPanelTriggerPressed / 2) {
+            m_stickHeld = false;
+            return Result::Open;
         }
-        const PanelPlace place = m_steps[static_cast<size_t>(step)].place;
-        const bool direction = place == PanelPlace::Up || place == PanelPlace::Down || place == PanelPlace::Left || place == PanelPlace::Right;
-        return !(direction && m_gamepad);
+        if (m_stage != Stage::Buttons || !m_gamepad || from != m_pad || m_stickHeld || std::abs(value) < kPanelTriggerPressed ||
+            !Asked(m_step)) {
+            return Result::Open;
+        }
+        const PanelPlace way = axis == SDL_GAMEPAD_AXIS_LEFTX ? (value < 0 ? PanelPlace::Left : PanelPlace::Right)
+                                                             : (value < 0 ? PanelPlace::Up : PanelPlace::Down);
+        const ButtonStep &step = m_steps[static_cast<size_t>(m_step)];
+        if (step.place != way) {
+            return Result::Open;
+        }
+        m_stickHeld = true;
+        m_note = i18n::TrFormat("{}: the stick always moves it, so it is kept as it was.", {i18n::Tr(step.title)});
+        Next();
+        return Result::Open;
+    }
+    // The mouse: a left click on Back (or off the card) leaves, on Keep or Again does what Start or Coin does, on a key
+    // sets that one alone; a right click leaves
+    Result Mouse(const SDL_Event &ev, SDL_Window *window, const MenuPlace *place) {
+        if (!place || place->w <= 0 || place->h <= 0) {
+            return Result::Open;
+        }
+        const bool motion = ev.type == SDL_EVENT_MOUSE_MOTION;
+        if ((motion ? ev.motion.which : ev.button.which) == SDL_TOUCH_MOUSEID) {
+            return Result::Open;
+        }
+        const float density = window ? SDL_GetWindowPixelDensity(window) : 1.0f;
+        const float d = density > 0 ? density : 1.0f;
+        float x = 0, y = 0;
+        place->ToMenu((motion ? ev.motion.x : ev.button.x) * d, (motion ? ev.motion.y : ev.button.y) * d, x, y);
+        m_mouseX = x;
+        m_mouseY = y;
+        if (motion) {
+            return Result::Open;
+        }
+        if (ev.button.button == SDL_BUTTON_RIGHT) {
+            return Close(Result::Cancelled);
+        }
+        if (ev.button.button != SDL_BUTTON_LEFT) {
+            return Result::Open;
+        }
+        const Hit *hit = HitAt(x, y);
+        if (!hit) {
+            const bool onCard = x >= m_card[0] && y >= m_card[1] && x < m_card[0] + m_card[2] && y < m_card[1] + m_card[3];
+            return onCard ? Result::Open : Close(Result::Cancelled);
+        }
+        switch (hit->kind) {
+        case HitKind::Back: return Close(Result::Cancelled);
+        case HitKind::Keep: return Close(Result::Done);
+        case HitKind::Again: Again(); return Result::Open;
+        case HitKind::Key:
+            if (m_stage != Stage::Pick && Asked(hit->step)) {
+                m_stage = Stage::Buttons;
+                m_step = hit->step;
+                m_single = true;
+                m_held = PanelInput();
+                m_note.clear();
+            }
+            return Result::Open;
+        }
+        return Result::Open;
+    }
+    void Again() {
+        const std::vector<PanelInput> was = m_was;
+        Begin();
+        m_was = was; // (Changed() is against what the game had)
     }
     Result Close(Result result) {
         m_open = false;
@@ -230,9 +313,15 @@ private:
         m_taken.assign(m_steps.size(), false);
         m_stage = Stage::Buttons;
         m_step = -1;
+        m_single = false;
         Next();
     }
     void Next() {
+        if (m_single) { // (a key clicked: that one alone, then trying them again)
+            m_single = false;
+            m_stage = Stage::Test;
+            return;
+        }
         do {
             m_step++;
         } while (m_step < static_cast<int>(m_steps.size()) && !Asked(m_step));
@@ -266,9 +355,6 @@ private:
     Result Press(const PanelInput &input, SDL_JoystickID from) {
         if (!Ours(input, from) || m_held == input) {
             return Result::Open;
-        }
-        if (input.button >= SDL_GAMEPAD_BUTTON_DPAD_UP && input.button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
-            return Result::Open; // (the lever)
         }
         m_held = input;
         for (size_t i = 0; i < m_steps.size(); i++) {
@@ -308,9 +394,7 @@ private:
         }
         if (coin >= 0 && m_now[static_cast<size_t>(coin)] == input) {
             m_held = input;
-            const std::vector<PanelInput> was = m_was;
-            Begin();
-            m_was = was; // (Changed() is against what the game had)
+            Again();
             return Result::Open;
         }
         return Result::Open;
@@ -333,6 +417,26 @@ private:
     std::vector<bool> m_taken;
     PanelInput m_held; // (pressed last, until let go: a press, not a hold, is taken)
     std::string m_note; // (translated)
+    bool m_single = false;    // (a key clicked: only it is asked for)
+    bool m_stickHeld = false; // (the stick pushed, until it is back)
+    // What the mouse can click, as last drawn (in the picture's pixels), and where it is
+    enum class HitKind { Back, Keep, Again, Key };
+    struct Hit {
+        float x, y, w, h;
+        HitKind kind;
+        int step;
+    };
+    mutable std::vector<Hit> m_hits;
+    mutable float m_card[4] = {0, 0, 0, 0};
+    float m_mouseX = -1, m_mouseY = -1;
+    const Hit *HitAt(float x, float y) const {
+        for (const Hit &hit : m_hits) {
+            if (x >= hit.x && y >= hit.y && x < hit.x + hit.w && y < hit.y + hit.h) {
+                return &hit;
+            }
+        }
+        return nullptr;
+    }
 };
 
 // The setup's inputs into the port's bindings (recomp-common/launcher/src/bindings.h's Bindings and BindTable, as
@@ -462,12 +566,12 @@ inline bool ButtonSetup::Held(size_t step) const {
 }
 
 inline bool ButtonSetup::LeverHeld(PanelPlace way) const {
-    if (!m_gamepad) {
-        for (size_t i = 0; i < m_steps.size(); i++) {
-            if (m_steps[i].place == way && Held(i)) {
-                return true;
-            }
+    for (size_t i = 0; i < m_steps.size(); i++) {
+        if (m_steps[i].place == way && Held(i)) {
+            return true;
         }
+    }
+    if (!m_gamepad) {
         return false;
     }
     SDL_Gamepad *pad = SDL_GetGamepadFromID(m_pad);
@@ -477,10 +581,10 @@ inline bool ButtonSetup::LeverHeld(PanelPlace way) const {
     const int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
     constexpr int kStick = 16000;
     switch (way) {
-    case PanelPlace::Up: return SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -kStick;
-    case PanelPlace::Down: return SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > kStick;
-    case PanelPlace::Left: return SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -kStick;
-    case PanelPlace::Right: return SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > kStick;
+    case PanelPlace::Up: return y < -kStick;
+    case PanelPlace::Down: return y > kStick;
+    case PanelPlace::Left: return x < -kStick;
+    case PanelPlace::Right: return x > kStick;
     default: return false;
     }
 }
@@ -520,17 +624,56 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     }
     const float edge = crt ? 6 * u : 28 * u;
 
-    // The heading row: what this is, and whose
+    // The heading row, as the menu's command row: Back at the left, what this is and whose in the middle, and, trying
+    // them, Again and Keep at the right (Keep filled, as the menu's Resume)
+    m_hits.clear();
+    m_card[0] = px, m_card[1] = py, m_card[2] = pw, m_card[3] = ph;
     const float barH = look.barHeight;
     if (crt) {
         canvas.Fill(px, py, pw, barH, look.strip);
     }
-    const float headY = std::round(py + (barH - 7 * dot) / 2);
-    type.Draw(px + edge, headY, dot, look.textColor, words(i18n::Tr("Set up buttons")));
-    if (m_stage != Stage::Pick) {
-        const std::string who = words(i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")}));
-        type.Draw(px + pw - edge - type.Width(who, dot), headY, dot, look.dim, who);
+    const float itemH = crt ? barH - 2 * u : 42 * u, itemPad = crt ? 3 * u : 14 * u, itemY = std::round(py + (barH - itemH) / 2);
+    const float ring = std::max(1.0f, std::round(crt ? u : 2 * u)), corner = crt ? 0 : 8 * u;
+    const auto hovered = [&](float x, float y, float w, float h) {
+        return m_mouseX >= x && m_mouseY >= y && m_mouseX < x + w && m_mouseY < y + h;
+    };
+    const auto item = [&](float x, const std::string &label, bool filled, HitKind kind) {
+        const float w = std::round(type.Width(label, dot) + 2 * itemPad);
+        const bool over = hovered(x, itemY, w, itemH);
+        text::Color fill = filled ? look.accent : text::Color{0, 0, 0, 0}, ink = filled ? look.onAccent : look.textColor;
+        if (over && !filled) {
+            fill = look.focusFill;
+            ink = crt ? look.onAccent : look.textColor;
+        }
+        if (fill.a) {
+            if (crt) {
+                canvas.Fill(x, itemY, w, itemH, fill);
+            } else {
+                FillRound(canvas, x, itemY, w, itemH, corner, fill);
+            }
+        }
+        if (over && !crt) {
+            Ring(canvas, x, itemY, w, itemH, ring, filled ? text::Color{255, 255, 255, 255} : look.accent);
+        }
+        type.Draw(std::round(x + itemPad), std::round(itemY + (itemH - 7 * dot) / 2), dot, ink, label);
+        m_hits.push_back({x, itemY, w, itemH, kind, -1});
+        return w;
+    };
+    const float backW = item(px + (crt ? 2 * u : 10 * u), words("< " + std::string(i18n::Tr("Back"))), false, HitKind::Back);
+    float rightEdge = px + pw - (crt ? 2 * u : 10 * u);
+    if (m_stage == Stage::Test) {
+        const std::string keep = words(i18n::Tr("Keep")), again = words(i18n::Tr("Again"));
+        const float keepW = std::round(type.Width(keep, dot) + 2 * itemPad), againW = std::round(type.Width(again, dot) + 2 * itemPad);
+        const float gapItems = crt ? 4 * u : 6 * u;
+        item(rightEdge - keepW, keep, true, HitKind::Keep);
+        item(rightEdge - keepW - gapItems - againW, again, false, HitKind::Again);
+        rightEdge -= keepW + gapItems + againW;
     }
+    const std::string who = m_stage == Stage::Pick ? words(i18n::Tr("Set up buttons"))
+                                                   : words(i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")}));
+    const float whoLeft = px + (crt ? 2 * u : 10 * u) + backW, whoRoom = rightEdge - whoLeft;
+    const std::string whoShown = type.Fit(who, dot, std::max(0.0f, whoRoom - 2 * itemPad));
+    centred(whoLeft + whoRoom / 2, std::round(py + (barH - 7 * dot) / 2), dot, m_stage == Stage::Pick ? look.textColor : look.dim, whoShown);
     canvas.Fill(px + (crt ? 0 : edge), py + barH, pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
 
     // What to press: the action asked for large, in the accent colour
@@ -571,7 +714,6 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     const float rowsTop = gy + (crossW - (2 * key + gap)) / 2; // (the buttons' rows level with the cross's middle)
     const float pillH = crt ? 11 * u : 34 * u, pillW = crt ? 34 * u : 110 * u;
     const float pillY = gy + crossW + (crt ? 5 * u : 18 * u);
-    const float ring = std::max(1.0f, std::round(crt ? u : 2 * u)), corner = crt ? 0 : 8 * u;
 
     struct Spot {
         float x, y, w, h;
@@ -589,8 +731,17 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         return false;
     };
     enum class Lit { Plain, Waiting, Set, Asked, Held };
-    const auto drawKey = [&](const Spot &k, Lit lit, PanelPlace place, const std::string &label, const std::string &under) {
+    const auto drawKey = [&](const Spot &k, Lit lit, PanelPlace place, const std::string &label, const std::string &under, int step) {
         text::Color fill = look.strip, edgeC = look.line, ink = look.textColor;
+        if (step >= 0 && m_stage != Stage::Pick) {
+            m_hits.push_back({k.x, k.y, k.w, k.h, HitKind::Key, step});
+            if (hovered(k.x, k.y, k.w, k.h) && lit != Lit::Asked && lit != Lit::Held) {
+                fill = look.focusFill;
+                edgeC = look.accent;
+                ink = crt ? look.onAccent : look.textColor;
+                lit = Lit::Plain;
+            }
+        }
         switch (lit) {
         case Lit::Plain: break;
         case Lit::Waiting: ink = look.dim; break;
@@ -634,7 +785,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         }
         shown[static_cast<int>(step.place)][step.place == PanelPlace::Button ? std::clamp(step.slot, 0, 5) : 0] = true;
         const bool now = m_stage == Stage::Buttons && static_cast<int>(i) == m_step;
-        const bool held = m_stage == Stage::Test && Held(i);
+        const bool held = m_stage == Stage::Test && (Way(step.place) ? LeverHeld(step.place) : Held(i));
         const bool set = m_stage != Stage::Pick && i < m_taken.size() && m_taken[i];
         Lit lit = Lit::Plain;
         if (now) {
@@ -652,17 +803,18 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
             const char *name = SDL_GetScancodeName(m_now[i].key);
             under = name ? words(name) : "";
         }
-        drawKey(k, lit, step.place, step.place == PanelPlace::Start || step.place == PanelPlace::Coin ? words(i18n::Tr(step.title)) : step.label, under);
+        drawKey(k, lit, step.place, step.place == PanelPlace::Start || step.place == PanelPlace::Coin ? words(i18n::Tr(step.title)) : step.label, under,
+                static_cast<int>(i));
     }
-    // (a gamepad isn't asked for its directions: its d-pad and stick are the lever, lit while held when trying them)
+    // (a game without a way among its steps: the arrow there all the same, lit while held when trying them)
     const PanelPlace ways[4] = {PanelPlace::Up, PanelPlace::Down, PanelPlace::Left, PanelPlace::Right};
     for (PanelPlace way : ways) {
-        if (shown[static_cast<int>(way)][0] && !m_gamepad) {
+        if (shown[static_cast<int>(way)][0]) {
             continue;
         }
         Spot k{};
         spotOf(way, 0, k);
-        drawKey(k, m_stage == Stage::Test && LeverHeld(way) ? Lit::Held : Lit::Plain, way, "", "");
+        drawKey(k, m_stage == Stage::Test && LeverHeld(way) ? Lit::Held : Lit::Plain, way, "", "", -1);
     }
     for (int slot = 0; slot < 6; slot++) {
         if (!shown[static_cast<int>(PanelPlace::Button)][slot]) {
@@ -678,7 +830,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     }
 
     // The foot: a note (what just happened), then what else can be pressed
-    std::string help[2];
+    std::string help[3];
     switch (m_stage) {
     case Stage::Pick:
         help[0] = m_players > 2    ? i18n::TrFormat("Keyboard: 1 to {} for that player's keys", {std::to_string(m_players)})
@@ -692,10 +844,11 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         break;
     case Stage::Test:
         help[0] = i18n::Tr("Start: keep them   Coin: set them up again");
+        help[2] = i18n::Tr("Click a key to set just that one");
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     }
-    const float footLines = 2 + (m_note.empty() ? 0 : 1);
+    const float footLines = 2 + (help[2].empty() ? 0 : 1) + (m_note.empty() ? 0 : 1);
     float fy = py + ph - (crt ? 4 * u : 22 * u) - footLines * line * small - (footLines - 1) * (crt ? u : 4 * u);
     canvas.Fill(px + (crt ? 0 : edge), std::round(fy - (crt ? 4 * u : 14 * u)), pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
     if (!m_note.empty()) {
@@ -703,6 +856,9 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         fy += line * small + (crt ? u : 4 * u);
     }
     for (const std::string &h : help) {
+        if (h.empty()) {
+            continue;
+        }
         centred(px + pw / 2, fy, small, look.dim, type.Fit(words(h), small, pw - 2 * edge));
         fy += line * small + (crt ? u : 4 * u);
     }
