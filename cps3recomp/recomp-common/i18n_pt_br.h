@@ -661,7 +661,7 @@ inline constexpr Entry kPortuguese[] = {
     {"Keyboard: 1 or 2 for that player's keys", "Teclado: 1 ou 2 para as teclas desse jogador"},
     {"Keyboard: 1 for its keys", "Teclado: 1 para as suas teclas"},
     {"Esc, Guide or Start+Select: leave", "Esc, Guide ou Start+Select: sair"},
-    {"Press {}", "Aperte {}"},
+    {"Press the button for", "Aperte o botão para"},
     {"A button already set skips this one", "Um botão já configurado pula este"},
     {"Esc, Guide or Start+Select: leave, nothing changed", "Esc, Guide ou Start+Select: sair sem mudar nada"},
     {"Try them: what you press lights up", "Teste: o que você apertar acende"},

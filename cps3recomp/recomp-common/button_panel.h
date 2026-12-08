@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 //
-// "Set up buttons" in the game, at any time from its menu: a picture of an arcade panel (the lever, two rows of three
-// buttons, Start and Coin) over the stopped game, one button lit at a time, and the player presses whatever button on
+// "Set up buttons" in the game, at any time from its menu: an arcade panel drawn as the menu draws (arrow keys for the
+// lever, two rows of three buttons LP MP HP over LK MK HK, Coin and Start) over the stopped game, one lit at a time, and the player presses whatever button on
 // their own stick or pad they want for it. What matters is where the button is on their panel, not what the stick's
 // maker printed on it (or didn't): a player sets "Light punch" by pressing the top left button, not by finding out
 // which of a pad's names that button is.
@@ -26,6 +26,7 @@
 #include <SDL3/SDL.h>
 
 #include "i18n.h"
+#include "menu_look.h"
 #include "text.h"
 
 #include <algorithm>
@@ -198,9 +199,10 @@ public:
         return Result::Open;
     }
 
-    // Over a picture of 32-bit pixels (red in the low byte), the game's as it was: the panel and what to do. Drawn each
-    // frame while open (the Test stage lights what is held, and the button asked for blinks); `ticks` SDL_GetTicks().
-    void Draw(uint32_t *pixels, int width, int height, uint64_t ticks) const;
+    // Over a picture of 32-bit pixels (red in the low byte), the game's as it was: the panel and what to do, in the
+    // in-game menu's look (`crt`: its CRT look, the menu's Compact(); `font`: the menu's, nullptr the dot font). Drawn
+    // each frame while open (trying them, what is held lights up); `ticks` SDL_GetTicks().
+    void Draw(uint32_t *pixels, int width, int height, uint64_t ticks, bool crt = false, const MenuFont *font = nullptr) const;
 
 private:
     // (a step this setup asks for: a gamepad isn't asked for the directions)
@@ -420,41 +422,22 @@ inline std::vector<ButtonStep> SixButtonSteps(const std::vector<std::string> &na
 
 namespace panel_draw {
 
-// A filled circle, its edge smoothed
-inline void Disc(const text::Canvas &canvas, float cx, float cy, float r, text::Color c) {
-    const int x0 = std::max(0, static_cast<int>(std::floor(cx - r - 1))), x1 = std::min(canvas.width - 1, static_cast<int>(std::ceil(cx + r + 1)));
-    const int y0 = std::max(0, static_cast<int>(std::floor(cy - r - 1))), y1 = std::min(canvas.height - 1, static_cast<int>(std::ceil(cy + r + 1)));
-    for (int y = y0; y <= y1; y++) {
-        for (int x = x0; x <= x1; x++) {
-            const float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
-            const float cover = std::clamp(r - std::sqrt(dx * dx + dy * dy) + 0.5f, 0.0f, 1.0f);
-            if (cover > 0) {
-                canvas.Fill(static_cast<float>(x), static_cast<float>(y), 1, 1, {c.r, c.g, c.b, static_cast<uint8_t>(c.a * cover)});
-            }
+// A filled triangle pointing up, down, left or right, inside the square of side `size` centred on (cx, cy)
+inline void Arrow(const text::Canvas &canvas, float cx, float cy, float size, PanelPlace way, text::Color c) {
+    const float h = std::round(size * 0.5f), half = std::round(size * 0.5f);
+    const bool across = way == PanelPlace::Left || way == PanelPlace::Right;
+    for (int i = 0; i < static_cast<int>(h); i++) {
+        // (row i from the point: its half-width grows to `half` at the base)
+        const float reach = std::round(half * (i + 1) / h);
+        const bool back = way == PanelPlace::Down || way == PanelPlace::Right;
+        const float at = std::round((back ? cy + h / 2 - 1 - i : cy - h / 2 + i));
+        const float atX = std::round((back ? cx + h / 2 - 1 - i : cx - h / 2 + i));
+        if (across) {
+            canvas.Fill(atX, std::round(cy - reach), 1, 2 * reach, c);
+        } else {
+            canvas.Fill(std::round(cx - reach), at, 2 * reach, 1, c);
         }
     }
-}
-
-// A thick line from one point to another, round at its ends
-inline void Stroke(const text::Canvas &canvas, float x0, float y0, float x1, float y1, float r, text::Color c) {
-    const float length = std::hypot(x1 - x0, y1 - y0);
-    const int steps = std::max(1, static_cast<int>(length / std::max(1.0f, r * 0.5f)));
-    for (int i = 0; i <= steps; i++) {
-        const float t = static_cast<float>(i) / steps;
-        Disc(canvas, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, c);
-    }
-}
-
-// Text centred on x, its capitals' tops at y
-inline void Centred(const text::Canvas &canvas, float x, float y, float dot, text::Color c, const std::string &s) {
-    canvas.Chars(std::floor(x - text::TextWidth(s.c_str(), dot) / 2), std::floor(y), dot, s.c_str(), s.size(), c);
-}
-
-inline std::string Upper(std::string s) {
-    for (char &c : s) {
-        c = static_cast<char>(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
-    }
-    return s;
 }
 
 } // namespace panel_draw
@@ -502,151 +485,226 @@ inline bool ButtonSetup::LeverHeld(PanelPlace way) const {
     }
 }
 
-inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t ticks) const {
-    using namespace panel_draw;
+inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t ticks, bool crt, const MenuFont *font) const {
+    using namespace menu_look;
+    (void)ticks;
     const text::Canvas canvas{pixels, width, height};
-    canvas.Fill(0, 0, static_cast<float>(width), static_cast<float>(height), {0, 0, 0, 190});
-    // (sized by the picture: the board's 224 lines a dot each, the menu's three times that three)
-    const float s = std::max(1.0f, std::min(width / 384.0f, height / 224.0f));
-    const float dot = std::max(1.0f, std::floor(s)), big = std::max(1.0f, std::floor(s * 1.5f));
-    const text::Color white{255, 255, 255, 255}, dim{170, 170, 170, 255}, gold{255, 205, 60, 255};
-    const bool blink = (ticks / 400) % 2 == 0;
-
-    // The panel: a dark plate across the middle
-    const float pw = std::min(width - 16 * s, 340 * s), ph = 132 * s;
-    const float px = std::floor((width - pw) / 2), py = std::floor((height - ph) / 2 + 8 * s);
-    canvas.Fill(px, py, pw, ph, {28, 28, 34, 255});
-    canvas.Fill(px, py, pw, 2 * s, {70, 70, 82, 255});
-    canvas.Fill(px, py + ph - 2 * s, pw, 2 * s, {12, 12, 16, 255});
-
-    // The lever, a third of the way in: its gate, the shaft leaning the way it is held, the ball
-    const float lx = px + pw * 0.2f, ly = py + ph * 0.55f, gate = 26 * s;
-    Disc(canvas, lx, ly, gate, {14, 14, 18, 255});
-    Disc(canvas, lx, ly, gate * 0.45f, {50, 50, 58, 255});
-    float tx = 0, ty = 0;
-    bool asked[4] = {};
-    const PanelPlace ways[4] = {PanelPlace::Up, PanelPlace::Down, PanelPlace::Left, PanelPlace::Right};
-    for (int w = 0; w < 4; w++) {
-        const bool now = m_stage == Stage::Buttons && m_step >= 0 && m_step < static_cast<int>(m_steps.size()) &&
-                         m_steps[static_cast<size_t>(m_step)].place == ways[w];
-        asked[w] = now;
-        const bool held = m_stage == Stage::Test && LeverHeld(ways[w]);
-        if (held || (now && blink)) {
-            tx += w == 2 ? -1.0f : w == 3 ? 1.0f : 0.0f;
-            ty += w == 0 ? -1.0f : w == 1 ? 1.0f : 0.0f;
-        }
-    }
-    const float reach = gate * 0.62f;
-    const float bx = lx + tx * reach, by = ly + ty * reach - 10 * s;
-    // (the arrows round the gate: the one asked for gold)
-    for (int w = 0; w < 4; w++) {
-        const float ax = lx + (w == 2 ? -1.0f : w == 3 ? 1.0f : 0.0f) * (gate + 8 * s);
-        const float ay = ly + (w == 0 ? -1.0f : w == 1 ? 1.0f : 0.0f) * (gate + 8 * s);
-        const bool lit = asked[w] || (m_stage == Stage::Test && LeverHeld(ways[w]));
-        Disc(canvas, ax, ay, 3 * s, lit ? gold : text::Color{80, 80, 90, 255});
-    }
-    Stroke(canvas, lx, ly, bx, by, 3.5f * s, {150, 150, 160, 255});
-    Disc(canvas, bx, by, 14 * s, {150, 20, 28, 255});
-    Disc(canvas, bx - 3 * s, by - 3 * s, 8 * s, {215, 45, 55, 255});
-    Disc(canvas, bx - 5 * s, by - 5 * s, 3 * s, {255, 150, 150, 200});
-
-    // The six buttons, two rows of three bending as a hand lies on them (the left column a little lower), and Start and
-    // Coin small along the top
-    const float r = 14 * s, gap = 37 * s;
-    const float cx0 = px + pw * 0.53f, rowTop = py + ph * 0.38f;
-    const float bend[3] = {7 * s, 0, 2 * s};
-    auto placeOf = [&](const ButtonStep &step, float &x, float &y, float &radius) {
-        switch (step.place) {
-        case PanelPlace::Button:
-            x = cx0 + (step.slot % 3) * gap;
-            y = rowTop + (step.slot / 3) * gap + bend[step.slot % 3];
-            radius = r;
-            return true;
-        case PanelPlace::Start:
-        case PanelPlace::Coin:
-            x = px + pw - (step.place == PanelPlace::Start ? 28 : 72) * s;
-            y = py + 14 * s;
-            radius = 6 * s;
-            return true;
-        default:
-            return false;
-        }
+    const Look look = crt ? CrtLook(width, height) : WindowLook(width, height);
+    const Type type{canvas, crt ? nullptr : font};
+    const float u = look.u;
+    const auto words = [crt](std::string s) { return crt ? Capitals(std::move(s)) : s; };
+    const float dot = look.dot, small = look.small, big = crt ? 2 * u : std::max(2.0f, std::round(3 * u));
+    const auto centred = [&](float x, float y, float d, text::Color c, const std::string &s) {
+        type.Draw(std::round(x - type.Width(s, d) / 2), std::round(y), d, c, s);
     };
-    // (the plain buttons of a panel first, so each of the six is there even if the game has fewer)
-    for (int slot = 0; slot < 6; slot++) {
-        const float x = cx0 + (slot % 3) * gap, y = rowTop + (slot / 3) * gap + bend[slot % 3];
-        Disc(canvas, x, y + 2 * s, r + 2 * s, {8, 8, 10, 255});
-        Disc(canvas, x, y, r + 1 * s, {40, 40, 46, 255});
-        Disc(canvas, x, y, r - 2 * s, {62, 62, 70, 255});
-    }
-    for (size_t i = 0; i < m_steps.size(); i++) {
-        const ButtonStep &step = m_steps[i];
-        float x = 0, y = 0, radius = 0;
-        if (!placeOf(step, x, y, radius)) {
-            continue;
-        }
-        const bool asking = m_stage == Stage::Buttons && static_cast<int>(i) == m_step;
-        const bool set = m_stage != Stage::Pick && i < m_taken.size() && m_taken[i];
-        const bool held = m_stage == Stage::Test && Held(i);
-        const bool kick = step.place == PanelPlace::Button && step.slot >= 3;
-        text::Color cap = kick ? text::Color{40, 90, 170, 255} : text::Color{170, 40, 50, 255};
-        if (step.place != PanelPlace::Button) {
-            cap = {200, 200, 205, 255};
-        }
-        if (asking) {
-            cap = blink ? gold : text::Color{120, 95, 30, 255};
-            Disc(canvas, x, y, radius + 5 * s, {255, 205, 60, 90});
-        } else if (held) {
-            cap = {255, 255, 255, 255};
-        } else if (m_stage == Stage::Buttons && !set) {
-            cap = {static_cast<uint8_t>(cap.r / 3), static_cast<uint8_t>(cap.g / 3), static_cast<uint8_t>(cap.b / 3), 255}; // (still to come, or kept as it was)
-        }
-        Disc(canvas, x, y + 2 * s, radius + 1 * s, {8, 8, 10, 255});
-        Disc(canvas, x, y, radius, cap);
-        Disc(canvas, x - radius * 0.3f, y - radius * 0.3f, radius * 0.35f, {255, 255, 255, 50});
-        const text::Color ink = asking || held ? text::Color{20, 20, 20, 255} : white;
-        if (step.place == PanelPlace::Button) {
-            Centred(canvas, x, y - 4 * dot, dot, ink, step.label);
-        } else {
-            Centred(canvas, x, y + radius + 3 * s, dot, dim, step.label);
-        }
-    }
+    const float line = text::kLineHeight;
 
-    // The words: who, what to press, what else can be pressed
-    const std::string who = m_stage == Stage::Pick ? i18n::Tr("Set up buttons")
-                                                   : i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")});
-    Centred(canvas, width / 2.0f, py - 40 * s, dot, dim, Upper(who));
-    std::string ask, help[2];
+    // The card, as the menu's: the window look's a rounded card over the darkened game, the CRT look's the screen
+    float px, py, pw, ph;
+    if (crt) {
+        px = std::round(width * 0.03f);
+        py = std::round(height * 0.035f);
+        pw = width - 2 * px;
+        ph = height - 2 * py;
+    } else {
+        pw = std::min(width - 32 * u, 900 * u);
+        ph = std::min(height - 48 * u, 560 * u);
+        px = std::round((width - pw) / 2);
+        py = std::round((height - ph) / 2);
+    }
+    canvas.Fill(0, 0, static_cast<float>(width), static_cast<float>(height), look.shade);
+    if (crt) {
+        canvas.Fill(px, py, pw, ph, look.panel);
+    } else {
+        FillRound(canvas, px, py, pw, ph, 14 * u, look.panel);
+    }
+    const float edge = crt ? 6 * u : 28 * u;
+
+    // The heading row: what this is, and whose
+    const float barH = look.barHeight;
+    if (crt) {
+        canvas.Fill(px, py, pw, barH, look.strip);
+    }
+    const float headY = std::round(py + (barH - 7 * dot) / 2);
+    type.Draw(px + edge, headY, dot, look.textColor, words(i18n::Tr("Set up buttons")));
+    if (m_stage != Stage::Pick) {
+        const std::string who = words(i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")}));
+        type.Draw(px + pw - edge - type.Width(who, dot), headY, dot, look.dim, who);
+    }
+    canvas.Fill(px + (crt ? 0 : edge), py + barH, pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
+
+    // What to press: the action asked for large, in the accent colour
+    std::string lead, ask;
     switch (m_stage) {
     case Stage::Pick:
         ask = i18n::Tr("Press any button on the controller to set up");
-        help[0] = m_players > 2 ? i18n::TrFormat("Keyboard: 1 to {} for that player's keys", {std::to_string(m_players)}) : m_players == 2 ? i18n::Tr("Keyboard: 1 or 2 for that player's keys")
-                                : i18n::Tr("Keyboard: 1 for its keys");
-        help[1] = i18n::Tr("Esc, Guide or Start+Select: leave");
         break;
     case Stage::Buttons:
         if (m_step >= 0 && m_step < static_cast<int>(m_steps.size())) {
-            ask = i18n::TrFormat("Press {}", {Upper(i18n::Tr(m_steps[static_cast<size_t>(m_step)].title))});
+            lead = i18n::Tr("Press the button for");
+            ask = i18n::Tr(m_steps[static_cast<size_t>(m_step)].title);
         }
+        break;
+    case Stage::Test:
+        ask = i18n::Tr("Try them: what you press lights up");
+        break;
+    }
+    float y = py + barH + (crt ? 6 * u : 26 * u);
+    if (!lead.empty()) {
+        centred(px + pw / 2, y, small, look.dim, words(lead));
+        y += line * small + (crt ? 2 * u : 6 * u);
+    }
+    const bool asking = m_stage == Stage::Buttons;
+    const float askDot = type.Width(words(ask), big) <= pw - 2 * edge ? big : dot;
+    centred(px + pw / 2, y, askDot, asking ? look.accent : look.textColor, words(ask));
+    y += 7 * askDot + (crt ? 8 * u : 30 * u);
+
+    // The panel: the four directions as a cross of arrow keys, the six buttons in two rows of three (punches over
+    // kicks, as a stick's are), Coin and Start small under them. Each key lights in the accent colour while asked for
+    // (and, trying them, while held); one set in this setup shows its letters in the accent colour; one still to come is
+    // dim.
+    const float key = crt ? 20 * u : 64 * u, gap = crt ? 3 * u : 10 * u, wide = crt ? 26 * u : 84 * u;
+    const float crossW = 3 * key + 2 * gap, buttonsW = 3 * wide + 2 * gap, between = crt ? 18 * u : 70 * u;
+    const float groupW = crossW + between + buttonsW;
+    const float gx = std::round(px + (pw - groupW) / 2), gy = std::round(y);
+    const float bx0 = gx + crossW + between;
+    const float rowsTop = gy + (crossW - (2 * key + gap)) / 2; // (the buttons' rows level with the cross's middle)
+    const float pillH = crt ? 11 * u : 34 * u, pillW = crt ? 34 * u : 110 * u;
+    const float pillY = gy + crossW + (crt ? 5 * u : 18 * u);
+    const float ring = std::max(1.0f, std::round(crt ? u : 2 * u)), corner = crt ? 0 : 8 * u;
+
+    struct Spot {
+        float x, y, w, h;
+    };
+    const auto spotOf = [&](PanelPlace place, int slot, Spot &spot) {
+        switch (place) {
+        case PanelPlace::Up: spot = {gx + key + gap, gy, key, key}; return true;
+        case PanelPlace::Down: spot = {gx + key + gap, gy + 2 * (key + gap), key, key}; return true;
+        case PanelPlace::Left: spot = {gx, gy + key + gap, key, key}; return true;
+        case PanelPlace::Right: spot = {gx + 2 * (key + gap), gy + key + gap, key, key}; return true;
+        case PanelPlace::Button: spot = {bx0 + (slot % 3) * (wide + gap), rowsTop + (slot / 3) * (key + gap), wide, key}; return true;
+        case PanelPlace::Coin: spot = {std::round(px + pw / 2 - gap / 2 - pillW), pillY, pillW, pillH}; return true;
+        case PanelPlace::Start: spot = {std::round(px + pw / 2 + gap / 2), pillY, pillW, pillH}; return true;
+        }
+        return false;
+    };
+    enum class Lit { Plain, Waiting, Set, Asked, Held };
+    const auto drawKey = [&](const Spot &k, Lit lit, PanelPlace place, const std::string &label, const std::string &under) {
+        text::Color fill = look.strip, edgeC = look.line, ink = look.textColor;
+        switch (lit) {
+        case Lit::Plain: break;
+        case Lit::Waiting: ink = look.dim; break;
+        case Lit::Set: ink = look.accent; edgeC = look.accent; break;
+        case Lit::Asked:
+        case Lit::Held: fill = look.accent; edgeC = look.accent; ink = look.onAccent; break;
+        }
+        if (crt) {
+            canvas.Fill(k.x, k.y, k.w, k.h, fill);
+            if (lit != Lit::Asked && lit != Lit::Held) {
+                Ring(canvas, k.x, k.y, k.w, k.h, ring, edgeC);
+            }
+        } else {
+            FillRound(canvas, k.x, k.y, k.w, k.h, corner, edgeC);
+            FillRound(canvas, k.x + ring, k.y + ring, k.w - 2 * ring, k.h - 2 * ring, std::max(0.0f, corner - ring), fill);
+        }
+        const float cx = k.x + k.w / 2, cy = k.y + k.h / 2;
+        if (place == PanelPlace::Up || place == PanelPlace::Down || place == PanelPlace::Left || place == PanelPlace::Right) {
+            panel_draw::Arrow(canvas, cx, cy, k.h * 0.42f, place, ink);
+        } else {
+            const float d = place == PanelPlace::Button && under.empty() ? (crt ? u : big) : small;
+            const float room = k.w - 4 * ring;
+            const std::string shown = type.Width(label, d) <= room ? label : type.Fit(label, small, room);
+            const float dd = type.Width(label, d) <= room ? d : small;
+            // (a keyboard's key under the letters, in the key: "LP" over "Z")
+            const float space = crt ? u : 4 * u, tall = 7 * dd + (under.empty() ? 0 : space + 7 * small);
+            centred(cx, std::round(cy - tall / 2), dd, ink, shown);
+            if (!under.empty()) {
+                centred(cx, std::round(cy - tall / 2 + 7 * dd + space), small, lit == Lit::Asked || lit == Lit::Held ? ink : look.dim,
+                        type.Fit(under, small, room));
+            }
+        }
+    };
+    // (every place first, plain: a game with fewer buttons still shows the panel whole, the ones it lacks blank)
+    bool shown[7][6] = {};
+    for (size_t i = 0; i < m_steps.size(); i++) {
+        const ButtonStep &step = m_steps[i];
+        Spot k{};
+        if (!spotOf(step.place, step.slot, k)) {
+            continue;
+        }
+        shown[static_cast<int>(step.place)][step.place == PanelPlace::Button ? std::clamp(step.slot, 0, 5) : 0] = true;
+        const bool now = m_stage == Stage::Buttons && static_cast<int>(i) == m_step;
+        const bool held = m_stage == Stage::Test && Held(i);
+        const bool set = m_stage != Stage::Pick && i < m_taken.size() && m_taken[i];
+        Lit lit = Lit::Plain;
+        if (now) {
+            lit = Lit::Asked;
+        } else if (held) {
+            lit = Lit::Held;
+        } else if (set) {
+            lit = Lit::Set;
+        } else if (m_stage == Stage::Buttons && static_cast<int>(i) > m_step) {
+            lit = Lit::Waiting;
+        }
+        std::string under;
+        if (!m_gamepad && m_stage != Stage::Pick && i < m_now.size() && m_now[i].key != SDL_SCANCODE_UNKNOWN &&
+            step.place == PanelPlace::Button) {
+            const char *name = SDL_GetScancodeName(m_now[i].key);
+            under = name ? words(name) : "";
+        }
+        drawKey(k, lit, step.place, step.place == PanelPlace::Start || step.place == PanelPlace::Coin ? words(i18n::Tr(step.title)) : step.label, under);
+    }
+    // (a gamepad isn't asked for its directions: its d-pad and stick are the lever, lit while held when trying them)
+    const PanelPlace ways[4] = {PanelPlace::Up, PanelPlace::Down, PanelPlace::Left, PanelPlace::Right};
+    for (PanelPlace way : ways) {
+        if (shown[static_cast<int>(way)][0] && !m_gamepad) {
+            continue;
+        }
+        Spot k{};
+        spotOf(way, 0, k);
+        drawKey(k, m_stage == Stage::Test && LeverHeld(way) ? Lit::Held : Lit::Plain, way, "", "");
+    }
+    for (int slot = 0; slot < 6; slot++) {
+        if (!shown[static_cast<int>(PanelPlace::Button)][slot]) {
+            Spot k{};
+            spotOf(PanelPlace::Button, slot, k);
+            if (crt) {
+                Ring(canvas, k.x, k.y, k.w, k.h, ring, look.line);
+            } else {
+                FillRound(canvas, k.x, k.y, k.w, k.h, corner, look.line);
+                FillRound(canvas, k.x + ring, k.y + ring, k.w - 2 * ring, k.h - 2 * ring, std::max(0.0f, corner - ring), look.panel);
+            }
+        }
+    }
+
+    // The foot: a note (what just happened), then what else can be pressed
+    std::string help[2];
+    switch (m_stage) {
+    case Stage::Pick:
+        help[0] = m_players > 2    ? i18n::TrFormat("Keyboard: 1 to {} for that player's keys", {std::to_string(m_players)})
+                  : m_players == 2 ? i18n::Tr("Keyboard: 1 or 2 for that player's keys")
+                                   : i18n::Tr("Keyboard: 1 for its keys");
+        help[1] = i18n::Tr("Esc, Guide or Start+Select: leave");
+        break;
+    case Stage::Buttons:
         help[0] = i18n::Tr("A button already set skips this one");
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     case Stage::Test:
-        ask = i18n::Tr("Try them: what you press lights up");
         help[0] = i18n::Tr("Start: keep them   Coin: set them up again");
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     }
-    const float askDot = text::TextWidth(ask.c_str(), big) <= width - 8 * s ? big : dot;
-    Centred(canvas, width / 2.0f, py - 26 * s, askDot, m_stage == Stage::Buttons ? gold : white, ask);
-    float y = py + ph + 7 * s;
+    const float footLines = 2 + (m_note.empty() ? 0 : 1);
+    float fy = py + ph - (crt ? 4 * u : 22 * u) - footLines * line * small - (footLines - 1) * (crt ? u : 4 * u);
+    canvas.Fill(px + (crt ? 0 : edge), std::round(fy - (crt ? 4 * u : 14 * u)), pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
     if (!m_note.empty()) {
-        const int lines = canvas.Text(px + 6 * s, y, dot, pw - 12 * s, gold, m_note.c_str());
-        y += lines * text::kLineHeight * dot + 2 * s;
+        centred(px + pw / 2, fy, small, look.accent, type.Fit(words(m_note), small, pw - 2 * edge));
+        fy += line * small + (crt ? u : 4 * u);
     }
-    for (const std::string &line : help) {
-        Centred(canvas, width / 2.0f, y, dot, dim, line);
-        y += text::kLineHeight * dot + 2 * s;
+    for (const std::string &h : help) {
+        centred(px + pw / 2, fy, small, look.dim, type.Fit(words(h), small, pw - 2 * edge));
+        fy += line * small + (crt ? u : 4 * u);
     }
 }
 

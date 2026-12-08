@@ -86,9 +86,10 @@ namespace {
             from = bar + 1;
         }
         std::vector<int> buttons;
-        for (int b = 0; b < kButtons && (names.empty() || b < static_cast<int>(names.size())); b++) {
+        const bool ownNames = !names.empty(); // (a game without its own: the six of the table, named here as they are taken)
+        for (int b = 0; b < kButtons && (!ownNames || b < static_cast<int>(names.size())); b++) {
             buttons.push_back(at(kBoundActions[kFirstButton + b].name));
-            if (names.empty()) {
+            if (!ownNames) {
                 names.push_back(kBoundActions[kFirstButton + b].title);
                 labels.push_back(std::string(1, static_cast<char>(toupper(kBoundActions[kFirstButton + b].name[0]))) +
                                  static_cast<char>(toupper(kBoundActions[kFirstButton + b].name[1])));
@@ -1636,7 +1637,7 @@ int RunWindowed(Port &port) {
                 if (buttonSetup.IsOpen()) {
                     // (drawn each frame: what is held lights up, the button asked for blinks)
                     port.MenuOverlay(menuPicture, menuWidth, menuHeight, menuWantWidth, menuWantHeight,
-                                     [&](uint32_t *pixels, int w, int h) { buttonSetup.Draw(pixels, w, h, SDL_GetTicks()); });
+                                     [&](uint32_t *pixels, int w, int h) { buttonSetup.Draw(pixels, w, h, SDL_GetTicks(), port.menu.Compact(), port.menu.Font()); });
                     menuVersion++;
                     menuDirty = true; // (the menu again once it closes)
                 } else if (menuDirty) {
@@ -1654,7 +1655,7 @@ int RunWindowed(Port &port) {
                 }
                 if (buttonSetup.IsOpen()) {
                     menuPicture = menuBase;
-                    buttonSetup.Draw(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), SDL_GetTicks());
+                    buttonSetup.Draw(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), SDL_GetTicks(), port.menu.Compact(), port.menu.Font());
                     menuVersion++;
                     menuDirty = true;
                 } else if (menuDirty) {
