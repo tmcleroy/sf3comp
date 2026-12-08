@@ -1219,6 +1219,14 @@ bool Netplay::SetAgrees() const {
            peerScore[1] == set.Score(1) && (settings.hosting || peerReady);
 }
 
+int Netplay::SetClosingIn() const {
+    if (!setAgreed || !ended.empty()) {
+        return 0;
+    }
+    const uint64_t gone = NowMs() - setAgreed;
+    return gone >= kSetShownMs ? 0 : static_cast<int>((kSetShownMs - gone + 999) / 1000);
+}
+
 void Netplay::FinishSet() {
     setFinished = true;
     left = lost = false;
@@ -1406,7 +1414,7 @@ bool Netplay::Ready(uint64_t frame) {
     SendChat(NowMs());
     if (ended.empty() && set.Winner() >= 0) {
         // (the set won on this side: its score said to the other side until the match ends; once both have the same,
-        // the result is shown for two seconds, the game standing still, and the match ends)
+        // the result is shown for ten seconds, counted down, the game standing still, and the match ends)
         const uint64_t now = NowMs();
         if (!setSent || now - setSent >= 100) {
             Writer done(kSetDone);
@@ -1425,7 +1433,7 @@ bool Netplay::Ready(uint64_t frame) {
                 setAgreed = now;
             }
             SendInputs(); // (the last controls kept coming to the other side while the result is shown)
-            if (now - setAgreed >= 2000) {
+            if (now - setAgreed >= kSetShownMs) {
                 FinishSet();
             }
             return false;
