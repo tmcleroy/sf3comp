@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Online: a won FT3/FT5/FT10 set stays on the screen for ten seconds** before the game closes, with CLOSING IN 10...
+  counted down under the winner, so the players have time to say good games in the chat. It was two seconds.
 - **A ROM manager's list of every set** ([`dat/sf3comp.dat`](dat/sf3comp.dat)): clrmamepro or ROMVault can check your
   sets against what the games read (each file's size, CRC32 and SHA-1) or rebuild them.
 - **Online tag team battle: the next one starts with the same teams.** When a team wins, the next tag team battle starts
