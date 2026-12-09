@@ -254,7 +254,7 @@ launcher::Description describe_game(const GameInfo& game) {
             copied += ending == ".adx";
         }
         const bool there = copied >= kDreamcastFiles ||
-                           (!file.empty() && port::DiscImageIn(port::DiscPathText(port::DiscTextPath(file).parent_path()))) ||
+                           (!file.empty() && port::DiscImageIn(port::FolderOfRomPath(file))) ||
                            port::DiscImageIn(port::DiscPathText(folder));
         seen[key] = {now, there};
         return there;

@@ -317,6 +317,15 @@ std::filesystem::path DiscTextPath(const std::string &text) {
     return TextPath(text);
 }
 
+std::string FolderOfRomPath(const std::string &romPath) {
+    if (romPath.empty()) {
+        return "";
+    }
+    const std::filesystem::path path = TextPath(romPath);
+    std::error_code error;
+    return PathText(std::filesystem::is_directory(path, error) ? path : path.parent_path());
+}
+
 bool DiscImageIn(const std::string &folder) {
     for (const std::string &image : DiscImagesIn(folder)) {
         if (LooksLikeDisc(image)) {

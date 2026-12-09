@@ -763,7 +763,7 @@ std::string Port::DreamcastFolder(std::string &note) {
     }
     if (!all) {
         std::vector<std::string> places = {SoundtrackFolder()};
-        places.push_back(PathText(TextPath(RomPath()).parent_path()));
+        places.push_back(FolderOfRomPath(RomPath()));
         places.push_back(PathText(TextPath(opt.settingsPath).parent_path()));
         // (the first disc image's trouble is the one told: a ROM set's zip, which holds no disc, is passed over)
         std::string why, which;
@@ -787,7 +787,7 @@ std::string Port::DreamcastFolder(std::string &note) {
             }
         }
         if (!all) {
-            const std::string folder = PathText(TextPath(RomPath()).parent_path());
+            const std::string folder = FolderOfRomPath(RomPath());
             note = which.empty() ? "Dreamcast music: no disc image (.cue, .gdi, .zip or .7z) found beside the ROM set, in " + folder +
                                        ". Playing the board's music."
                                  : "Dreamcast music: " + which + ": " + why + ". Playing the board's music.";
@@ -816,7 +816,7 @@ bool Port::DreamcastThere() {
     for (const cps3recomp::Game::DiscSong &one : TheGame().dreamcastMusic) {
         all = all && std::filesystem::exists(dir / std::filesystem::path(one.file).filename(), error);
     }
-    return all || DiscImageIn(SoundtrackFolder()) || DiscImageIn(PathText(TextPath(RomPath()).parent_path())) ||
+    return all || DiscImageIn(SoundtrackFolder()) || DiscImageIn(FolderOfRomPath(RomPath())) ||
            DiscImageIn(PathText(TextPath(opt.settingsPath).parent_path()));
 }
 

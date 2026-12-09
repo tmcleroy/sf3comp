@@ -30,5 +30,8 @@ bool DiscImageIn(const std::string &folder);
 // (a path as UTF-8 text, as the port keeps paths and as the launcher gives a game's file: for the launcher's use)
 std::string DiscPathText(const std::filesystem::path &path);
 std::filesystem::path DiscTextPath(const std::string &text);
+// The folder "beside the ROM set" is, for a ROM path: the folder itself when the path names one (the launcher keeps a
+// folder of sets, as Android's roms/ is, as the game's file), else the folder the set's file is in
+std::string FolderOfRomPath(const std::string &romPath);
 
 } // namespace port
