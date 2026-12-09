@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: choosing a Custom soundtrack folder in the launcher no longer closes the app.** The launcher's Choose…
+  now opens the system's folder picker, and the games play the music in the folder you pick.
 - **Dreamcast arranged is offered again with the disc beside the ROM sets** when the launcher keeps a folder of sets
   (as Android's app does, in its roms folder): the game and the launcher looked for the disc in the folder above it.
 - **The launcher says whose a setting is**: a game's pane in the Library has a THIS GAME ONLY box (Favorite, Cover,

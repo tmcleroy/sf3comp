@@ -3,6 +3,7 @@
 //
 // (the decoders themselves are third_party/'s, public domain or MIT-0, compiled here unchanged)
 #include "decoders.h"
+#include "content.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -10,7 +11,11 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <string>
 #include <vector>
+#ifdef __ANDROID__
+#include <unistd.h>
+#endif
 
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "../third_party/stb_vorbis.c"
@@ -298,6 +303,19 @@ namespace {
 } // namespace
 
 std::unique_ptr<Decoder> OpenDecoder(const std::string &path) {
+    // (a document of the system's, a file of a folder the player chose on Android: content.h, opened again as the path
+    // of a descriptor of it, which every decoder reads as a file)
+#ifdef __ANDROID__
+    if (content::IsUri(path)) {
+        const int fd = content::OpenDescriptor(path);
+        if (fd < 0) {
+            return nullptr;
+        }
+        std::unique_ptr<Decoder> d = OpenDecoder("/proc/self/fd/" + std::to_string(fd));
+        close(fd);
+        return d;
+    }
+#endif
     unsigned char head[12] = {};
     if (FILE *file = OpenRead(path)) {
         const size_t got = fread(head, 1, sizeof(head), file);

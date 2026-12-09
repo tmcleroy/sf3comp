@@ -128,7 +128,7 @@ endif ()
 set(PORT_SOURCES
     ${CR}/port/main.cpp ${CR}/port/crash_log.cpp ${CR}/port/scene.cpp ${CR}/port/video_record.cpp ${CR}/port/frontend_sdl.cpp ${CR}/port/present.cpp ${CR}/port/bezel.cpp ${CR}/port/shading.cpp ${CR}/port/zoom.cpp
     ${CR}/port/replay.cpp ${CR}/port/menu.cpp ${CR}/port/hud.cpp ${CR}/port/touch.cpp ${CR}/port/netplay.cpp
-    ${CR}/port/soundtrack.cpp ${CR}/port/decoders.cpp ${CR}/port/dreamcast.cpp ${CR}/port/native_gpu.cpp
+    ${CR}/port/soundtrack.cpp ${CR}/port/decoders.cpp ${CR}/port/content.cpp ${CR}/port/dreamcast.cpp ${CR}/port/native_gpu.cpp
     ${CR}/recomp-common/launcher/src/online.cpp ${CR}/recomp-common/launcher/src/run_program.cpp
     ${CR}/recomp-common/menu.cpp ${CR}/recomp-common/settings.cpp ${CR}/recomp-common/arcade_screen.cpp
     ${CR}/runtime/game.cpp ${CR}/runtime/system.cpp ${CR}/runtime/soundtrack.cpp ${CR}/runtime/spare.cpp ${CR}/fight/frames.cpp ${CR}/fight/training.cpp ${CR}/fight/session.cpp ${GAME_SOURCES})
