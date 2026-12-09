@@ -679,6 +679,14 @@ inline constexpr Entry kSpanish[] = {
     {"Skipped {1}: that button is {2}.", "{1} saltado: ese botón es {2}."},
     {"That controller plays for nobody: choose its player on the launcher's Controllers page.", "Ese mando no es de ningún jugador: elige su jugador en la página Mandos del lanzador."},
     {"Coin", "Moneda"},
+    // (the launcher: whose a setting is)
+    {"THIS GAME ONLY", "SOLO ESTE JUEGO"},
+    {"EVERY GAME", "TODOS LOS JUEGOS"},
+    {"Changes all {} games.", "Cambia los {} juegos."},
+    {"More in Settings", "Más en Ajustes"},
+    {"For every game", "Para todos los juegos"},
+    {"Everything on this page is shared by all {} games. A game's own settings are in the THIS GAME ONLY box beside it in the Library, and in its in-game menu.", "Todo lo de esta página es común a los {} juegos. Los ajustes propios de un juego están en el recuadro SOLO ESTE JUEGO a su lado en la Biblioteca, y en su menú del juego."},
+    {"Training, cheats, stages, the modes and every other option are in the game's own menu while playing (Esc, or the menu button on a gamepad), and what you change there is kept for this game.", "Entrenamiento, trucos, escenarios, los modos y todas las demás opciones están en el menú del propio juego mientras juegas (Esc, o el botón de menú del mando), y lo que cambies allí se guarda para este juego."},
 };
 
 } // namespace recomp::i18n

@@ -7035,6 +7035,30 @@ void App::browser() {
     ImGui::PopStyleVar(2);
 }
 
+// Whose a setting is, the same in every place that says it: a game's own (amber, a cartridge) or every game's (the
+// accent, a globe)
+static ImU32 scope_own_color() {
+    return IM_COL32(242, 177, 82, 255);
+}
+
+static ImU32 with_alpha(ImU32 colour, int alpha) {
+    return (colour & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT);
+}
+
+static void draw_scope_icon(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour, bool every) {
+    const float line = std::max(1.0f, ui::px(1.3f));
+    if (every) {
+        list->AddCircle(centre, radius, colour, 20, line);
+        list->AddLine(centre - ImVec2(radius, 0), centre + ImVec2(radius, 0), colour, line);
+        list->AddEllipse(centre, ImVec2(radius * 0.45f, radius), colour, 0.0f, 16, line);
+    } else {
+        const ImVec2 half(radius * 0.8f, radius);
+        list->AddRect(centre - half, centre + half, colour, ui::px(1.5f), line);
+        list->AddLine(centre + ImVec2(-half.x * 0.5f, -radius * 0.35f), centre + ImVec2(half.x * 0.5f, -radius * 0.35f), colour, line);
+        list->AddLine(centre + ImVec2(-half.x * 0.5f, radius * 0.2f), centre + ImVec2(half.x * 0.5f, radius * 0.2f), colour, line);
+    }
+}
+
 // ---- Features ----------------------------------------------------------------------------
 
 void App::features_page(float width) {
@@ -7055,6 +7079,34 @@ void App::features_page(float width) {
                          {Tr(about_.original)});
     }
     layout::heading(about_.features_name, intro.c_str(), width);
+    if (tabbed() && collection_) {
+        // (whose these are: every game's, as the Library pane's EVERY GAME box says; a game's own are in its pane)
+        int game_count = 0;
+        for (size_t i = 0; i < slots_.size(); i++) {
+            game_count += slots_[i]->has_program() && shown(i) ? 1 : 0;
+        }
+        ui::gap(14);
+        ImDrawList* list = ImGui::GetWindowDrawList();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float text_w = width - px(56);
+        list->ChannelsSplit(2);
+        list->ChannelsSetCurrent(1);
+        draw_scope_icon(list, at + ImVec2(px(22), px(21)), px(6.5f), p.accent, true);
+        ImGui::SetCursorScreenPos(at + ImVec2(px(40), px(13)));
+        ui::text(Tr("For every game"), Font::Semibold, ui::size::kBody, p.text, text_w);
+        ImGui::SetCursorScreenPos(ImVec2(at.x + px(40), ImGui::GetCursorScreenPos().y + px(2)));
+        const std::string line = TrFormat("Everything on this page is shared by all {} games. A game's own settings are in the THIS GAME "
+                                          "ONLY box beside it in the Library, and in its in-game menu.",
+                                          {std::to_string(game_count)});
+        ui::text(line.c_str(), Font::Regular, ui::size::kDetail, p.secondary, text_w);
+        const ImVec2 end(at.x + width, ImGui::GetCursorScreenPos().y + px(13));
+        list->ChannelsSetCurrent(0);
+        list->AddRectFilled(at, end, with_alpha(p.accent, 20), px(12));
+        list->AddRect(at, end, with_alpha(p.accent, 80), px(12), std::max(1.0f, px(1)));
+        list->ChannelsMerge();
+        ImGui::SetCursorScreenPos(ImVec2(at.x, end.y));
+        ui::gap(12);
+    }
     // (the search first, at the top of the page: above the cards and the preset, not under them)
     feature_search_box(width);
     ui::gap(20);
@@ -9421,15 +9473,65 @@ void App::library_pane(size_t which, float width, float height) {
             }
         }
     }
+    // (a collection's pane in two boxes, so it is plain whose a setting is: THIS GAME ONLY (its star, its cover, its
+    // own switches, its page) and EVERY GAME (the global switches, Toggle::global, which change every game at once))
+    const bool split = collection_ != nullptr;
+    const float pad = split ? px(12) : 0.0f;
+    const float row_w = inner - 2 * pad;
+    int game_count = 0;
+    for (size_t i = 0; i < slots_.size(); i++) {
+        game_count += collection_ && slots_[i]->has_program() && shown(i) ? 1 : 0;
+    }
+    ImVec2 box_at;
+    auto box_begin = [&](const char* label, ImU32 color, bool every) {
+        ui::gap(16);
+        const ImVec2 head = ImGui::GetCursorScreenPos();
+        draw_scope_icon(list, head + ImVec2(px(6), px(7)), px(5.5f), color, every);
+        ImGui::SetCursorScreenPos(head + ImVec2(px(17), 0));
+        ui::text(label, Font::Semibold, ui::size::kSmall, color);
+        ImGui::SetCursorScreenPos(ImVec2(head.x, ImGui::GetCursorScreenPos().y));
+        ui::gap(6);
+        box_at = ImGui::GetCursorScreenPos();
+        list->ChannelsSplit(2);
+        list->ChannelsSetCurrent(1);
+        ImGui::SetCursorScreenPos(box_at + ImVec2(pad, px(8)));
+    };
+    auto box_end = [&](ImU32 color) {
+        const ImVec2 end(box_at.x + inner, ImGui::GetCursorScreenPos().y + px(6));
+        list->ChannelsSetCurrent(0);
+        list->AddRectFilled(box_at, end, with_alpha(color, 16), px(10));
+        list->AddRect(box_at, end, with_alpha(color, 70), px(10), std::max(1.0f, px(1)));
+        list->ChannelsMerge();
+        ImGui::SetCursorScreenPos(ImVec2(box_at.x, end.y));
+    };
+    const ImU32 own_color = scope_own_color();
+    const ImU32 every_color = p.accent;
+    auto switch_row = [&](const launcher::Toggle& toggle) {
+        const bool on = toggle_on(one, toggle);
+        const ImVec2 row_at = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos(row_at + ImVec2(0, px(8)));
+        ui::text(Tr(toggle.title), Font::Regular, ui::size::kBody, p.text);
+        ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(44), 0));
+        ImGui::PushID(toggle.key);
+        if (noted(ui::toggle("##pane-toggle", on))) {
+            set_toggle(one, toggle, !on);
+        }
+        ImGui::PopID();
+        ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
+    };
+    if (split) {
+        box_begin(Tr("THIS GAME ONLY"), own_color, false);
+    } else {
+        ui::gap(18);
+    }
     // (Favorite: its star, for the Favorites pill and Start up's Random favorite)
-    ui::gap(18);
     {
         const bool on = favorite(which);
         const ImVec2 row_at = ImGui::GetCursorScreenPos();
         draw_star(list, row_at + ImVec2(px(9), px(19)), px(8), on ? IM_COL32(255, 200, 60, 255) : p.secondary, on);
         ImGui::SetCursorScreenPos(row_at + ImVec2(px(26), px(8)));
         ui::text("Favorite", Font::Regular, ui::size::kBody, p.text);
-        ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(44), 0));
+        ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(44), 0));
         if (noted(ui::toggle("##pane-favorite", on))) {
             set_favorite(which, !on);
         }
@@ -9448,13 +9550,13 @@ void App::library_pane(size_t which, float width, float height) {
             const std::string shown = TrFormat("{} of {}", {std::to_string(chosen + 1), std::to_string(count)});
             const float label_w = ui::text_size(shown.c_str(), Font::Regular, ui::size::kBody).x;
             int to = -1;
-            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(48 * 2 + 16) - label_w, 0));
+            ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(48 * 2 + 16) - label_w, 0));
             if (noted(ui::button("<##cover-back", Kind::Secondary, 48.0f, true, 32.0f))) {
                 to = (chosen + count - 1) % count;
             }
-            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(48 + 8) - label_w, px(6)));
+            ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(48 + 8) - label_w, px(6)));
             ui::text(shown.c_str(), Font::Regular, ui::size::kBody, p.secondary);
-            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(48), 0));
+            ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(48), 0));
             if (noted(ui::button(">##cover-next", Kind::Secondary, 48.0f, true, 32.0f))) {
                 to = (chosen + 1) % count;
             }
@@ -9468,29 +9570,55 @@ void App::library_pane(size_t which, float width, float height) {
             ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
         }
     }
-    // (its Display switches: Full screen, Widescreen)
-    if (!one.about->display.empty()) {
-        for (const launcher::Toggle& toggle : one.about->display) {
-            const bool on = toggle_on(one, toggle);
-            const ImVec2 row_at = ImGui::GetCursorScreenPos();
-            ImGui::SetCursorScreenPos(row_at + ImVec2(0, px(8)));
-            ui::text(Tr(toggle.title), Font::Regular, ui::size::kBody, p.text);
-            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(44), 0));
-            ImGui::PushID(toggle.key);
-            if (noted(ui::toggle("##pane-toggle", on))) {
-                set_toggle(one, toggle, !on);
-            }
-            ImGui::PopID();
-            ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
+    // (its own Display switches; a port's launcher of one game: all of them)
+    for (const launcher::Toggle& toggle : one.about->display) {
+        if (!split || !toggle.global) {
+            switch_row(toggle);
         }
     }
-    ui::gap(14);
-    ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing: Esc, or the menu "
-             "button on a gamepad.",
-             Font::Regular, ui::size::kDetail, p.secondary, inner);
-    ui::gap(16);
-    if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
-        open_details(which);
+    if (split) {
+        // (its page: ROM set, board and the rest of what is its own)
+        ImGui::SetCursorScreenPos(ImVec2(box_at.x + pad, ImGui::GetCursorScreenPos().y + px(4)));
+        if (noted(ui::button("ROM set, board and more", Kind::Secondary, row_w / ui::scale()))) {
+            open_details(which);
+        }
+        ui::gap(6);
+        box_end(own_color);
+        // (the switches every game shares: here for the game about to be played, but they are every game's)
+        if (std::any_of(one.about->display.begin(), one.about->display.end(), [](const launcher::Toggle& t) { return t.global; })) {
+            box_begin(Tr("EVERY GAME"), every_color, true);
+            for (const launcher::Toggle& toggle : one.about->display) {
+                if (toggle.global) {
+                    switch_row(toggle);
+                }
+            }
+            const ImVec2 foot = ImGui::GetCursorScreenPos();
+            const std::string changes = TrFormat("Changes all {} games.", {std::to_string(game_count)});
+            ui::text(changes.c_str(), Font::Regular, ui::size::kDetail, p.secondary, row_w * 0.55f);
+            const char* more = Tr("More in Settings");
+            const float more_w = ui::text_size(more, Font::Regular, ui::size::kDetail).x;
+            const float under = ImGui::GetCursorScreenPos().y;
+            ImGui::SetCursorScreenPos(ImVec2(foot.x + row_w - more_w, foot.y));
+            if (noted(ui::link("##pane-settings", more))) {
+                page_ = place_of(Page::Features);
+                focus_page_ = ui::gamepad_in_use();
+            }
+            ImGui::SetCursorScreenPos(ImVec2(foot.x, std::max(under, ImGui::GetCursorScreenPos().y) + px(4)));
+            box_end(every_color);
+        }
+        ui::gap(12);
+        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing (Esc, or the "
+                 "menu button on a gamepad), and what you change there is kept for this game.",
+                 Font::Regular, ui::size::kDetail, p.secondary, inner);
+    } else {
+        ui::gap(14);
+        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing: Esc, or the menu "
+                 "button on a gamepad.",
+                 Font::Regular, ui::size::kDetail, p.secondary, inner);
+        ui::gap(16);
+        if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
+            open_details(which);
+        }
     }
     if (!one.play_error.empty() || (!one.game.running() && one.game.exit_code() != 0)) {
         ui::gap(12);
