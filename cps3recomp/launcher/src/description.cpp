@@ -326,7 +326,12 @@ launcher::Description describe_game(const GameInfo& game) {
     d.online_page = true; // (hosting, joining, the lobby and the waiting room on a page of their own, after Game)
 #endif
 #ifndef __ANDROID__
-    d.display = {{"fullscreen", "Full screen", "F11 switches while playing.", false, nullptr}};  // (a window unless asked)
+#ifdef LAUNCHER_COLLECTION
+    constexpr bool kOneForAll = true;  // (a collection's Full screen is one for every game: Toggle::global)
+#else
+    constexpr bool kOneForAll = false;  // (a one-game app keeps it where it always had it)
+#endif
+    d.display = {{"fullscreen", "Full screen", "F11 switches while playing.", false, nullptr, kOneForAll}};  // (a window unless asked)
 #endif
     for (const FeatureSwitch& one : switches) {
         d.display.push_back({keep(one.name), keep(one.title), keep(one.detail), false, nullptr});

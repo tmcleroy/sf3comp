@@ -3,7 +3,9 @@
 ## Unreleased
 
 - **The launcher says whose a setting is**: a game's pane in the Library has a THIS GAME ONLY box (Favorite, Cover,
-  Full screen, ROM set, board and more), and the Settings page says at the top that it is for every game.
+  ROM set, board and more), and the Settings page says at the top that it is for every game.
+- **Full screen is one setting for every game** in the collection, as in CPS-2 Recomp and Naomicomp: switched on for
+  one game, every game starts full screen. It starts as the game played last had it.
 - **Online: a won FT3/FT5/FT10 set stays on the screen for ten seconds** before the game closes, with CLOSING IN 10...
   counted down under the winner, so the players have time to say good games in the chat. It was two seconds.
 - **A ROM manager's list of every set** ([`dat/sf3comp.dat`](dat/sf3comp.dat)): clrmamepro or ROMVault can check your
