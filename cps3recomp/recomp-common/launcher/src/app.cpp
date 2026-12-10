@@ -606,12 +606,25 @@ static recomp::MenuButtons chosen_menu_buttons(const recomp::Ini& prefs) {
     return recomp::ParseMenuButtons(prefs.get("launcher", "menu_button").c_str(), recomp::DefaultMenuButtons());
 }
 
+// Whether a gamepad's LB and RB change tab, in the launcher and the games' menus (menu_buttons.h): on unless the
+// player switched it off ([launcher] menu_tabs = 0)
+static bool shoulder_tabs(const recomp::Ini& prefs) {
+    return recomp::ParseMenuTabButtons(prefs.get("launcher", "menu_tabs").c_str());
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
     _putenv_s("RECOMP_MENU_BUTTON", key);
 #else
     setenv("RECOMP_MENU_BUTTON", key, 1);
+#endif
+    // (and whether LB and RB change tab, here and in the games' menus: [launcher] menu_tabs, on unless "0")
+    const char* tabs = shoulder_tabs(prefs) ? "1" : "0";
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_TABS", tabs);
+#else
+    setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
 }
 
@@ -1993,6 +2006,18 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
         return;  // (one of each game at a time: a second would share its settings and saves)
     }
     one.play_error.clear();
+    one.online_refused = false;
+    // (hosting or joining: one online match at a time, see Slot::online_run; watching one is not playing it)
+    const launcher::Online& online = one.about->online;
+    const bool hosting = !extra.empty() && online.host_argument && extra[0] == online.host_argument;
+    const bool joining = !extra.empty() && online.join_argument && extra[0] == online.join_argument;
+    if (hosting || joining) {
+        if (const Slot* other = online_elsewhere(which)) {
+            one.play_error = online_busy(*other);
+            one.online_refused = true;
+            return;
+        }
+    }
 #ifdef LAUNCHER_UPDATE_REPO
     if (updater_->status().state == launcher::Updater::State::Installing || updater_->status().state == launcher::Updater::State::Installed) {
         one.play_error = "The update is being installed: the games start again after it.";
@@ -2021,6 +2046,24 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
     one.stopped_reason.clear();
     // (seen as running from here: a game that stops before the next frame still has its end noticed, and its log kept)
     one.was_running = one.game.start(one.program(), arguments, one.folder, one.play_error, one.folder / "logs" / "game.log");
+    one.online_run = hosting ? Slot::Online::Hosting : joining ? Slot::Online::Joined : Slot::Online::None;
+}
+
+const App::Slot* App::online_elsewhere(size_t which) const {
+    for (size_t i = 0; i < slots_.size(); i++) {
+        if (i != which && slots_[i]->online_run != Slot::Online::None && slots_[i]->game.running()) {
+            return slots_[i].get();
+        }
+    }
+    return nullptr;
+}
+
+std::string App::online_busy(const Slot& other) const {
+    return other.online_run == Slot::Online::Hosting
+               ? TrFormat("{} is already hosting a match. A computer hosts one match at a time (a second one is never reached), so "
+                          "close it first. To play while you wait for someone, host one game with Arcade while waiting on.",
+                          {other.name})
+               : TrFormat("{} is in an online match: close it first.", {other.name});
 }
 
 bool App::toggle_on(const Slot& one, const launcher::Toggle& toggle) const {
@@ -2760,7 +2803,9 @@ void App::navigation() {
         ui::request_frames(3);
     }
     // The shoulder buttons: the page before, the page after
-    int turn = (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? 1 : 0);
+    // (unless the player switched them off on the Controllers page: a cabinet's buttons wired as LB and RB)
+    int turn = !shoulder_tabs(prefs_) ? 0
+                                      : (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? 1 : 0);
     if (turn != 0 && tabbed()) {
         // (the Tabs layout: through the tabs, around; a game's page is the Library tab's)
         const int tabs = tab_count();
@@ -3587,8 +3632,12 @@ void App::online_card(size_t which, float width, bool ready) {
                                                  "address, with that port forwarded to this machine.",
                                                  {(here.empty() ? Tr("its address") : here) + port});
     const bool lobby = online.lobby && online.list_argument;
+    const Slot* busy = online_elsewhere(which);
+    if (busy) {
+        detail = online_busy(*busy);
+    }
     row(width, "Host a match", detail.c_str(), 130.0f, 36.0f, [&] {
-        if (ui::button("Host", Kind::Secondary, 130.0f, ready)) {
+        if (ui::button("Host", Kind::Secondary, 130.0f, ready && !busy)) {
             play(which, host_arguments(online));
         }
     });
@@ -3898,6 +3947,18 @@ void App::online_page(float width) {
     const ui::Palette& p = ui::palette();
     load_online();
     layout::heading("Online", collection_->online_intro, width);
+    // (a match not hosted or joined, as another game is in one: said up top, where the lobby's Join was pressed)
+    for (size_t which = 0; which < slots_.size(); which++) {
+        Slot& one = *slots_[which];
+        if (one.online_refused && !online_elsewhere(which)) {
+            one.online_refused = false;  // (that game has stopped: nothing in the way now)
+            one.play_error.clear();
+        }
+        if (one.online_refused) {
+            ui::text((one.name + ": " + one.play_error).c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+            ui::gap(16);
+        }
+    }
     // (the games that can be played now, in the sidebar's order, for hosting; a game's Online, for its arguments)
     std::vector<size_t> playable;
     for (size_t which : titled()) {
@@ -4097,13 +4158,19 @@ void App::online_page(float width) {
         }
         const size_t which = games[static_cast<size_t>(chosen)];
         const launcher::Online& online = slots_[which]->about->online;
-        row(width, "Host a match", "In the game chosen. It's listed above for others to join, under your name.", 400.0f, 36.0f, [&] {
+        const Slot* busy = online_elsewhere(which);
+        const bool running = slots_[which]->game.running();
+        const std::string said = busy ? online_busy(*busy)
+                                 : running && slots_[which]->online_run == Slot::Online::Hosting
+                                     ? TrFormat("You're hosting a match in {}. It's listed above for others to join, under your name.", {slots_[which]->name})
+                                     : std::string(Tr("In the game chosen. It's listed above for others to join, under your name."));
+        row(width, "Host a match", said.c_str(), 400.0f, 36.0f, [&] {
             if (ui::dropdown("##online_game", names, chosen, 260.0f)) {
                 prefs_.set("online", "game", slots_[games[static_cast<size_t>(chosen)]]->id);
                 prefs_.save();
             }
             ImGui::SameLine(0.0f, px(10));
-            if (ui::button("Host", Kind::Primary, 130.0f)) {
+            if (ui::button("Host", Kind::Primary, 130.0f, !busy && !running)) {
                 play(which, host_arguments(online));
             }
         });
@@ -5469,12 +5536,11 @@ void App::start_covers(bool again) {
 // The download's thread, ended; the tiles' pictures looked for again while it downloads. The first time in a run that
 // the Library shows covers, those missing are downloaded by themselves.
 void App::covers_step() {
-#ifndef __ANDROID__
+    // (Android too: its curl is the app's, Curl.java, which -o and -w as this asks for)
     if (!covers_asked_ && cover_pictures() && collection_->covers_url) {
         covers_asked_ = true;
         start_covers(false);
     }
-#endif
     if (covers_done_ != covers_seen_) {
         covers_seen_ = covers_done_;
         for (auto& picture : pictures_) {
@@ -5519,6 +5585,11 @@ void App::covers_card(float width) {
                 SDL_OpenURL(file_url(covers).c_str());
             }
         });
+#else
+    // (no file manager: the covers folder, filled from a computer over USB)
+    std::string shown = ui::fit_start(covers.u8string(), Font::Regular, ui::size::kDetail, width - px(18 * 2));
+    row(width, "Your own covers", shown.c_str(), 0.0f, 0.0f, [] {});
+#endif
     if (collection_->covers_url) {
         inset_separator(width);
         std::string detail = TrFormat("The games' covers are downloaded from {} when the Library first shows covers. They are "
@@ -5557,11 +5628,6 @@ void App::covers_card(float width) {
                 }
             });
     }
-#else
-    // (no file manager: the covers folder, filled from a computer over USB)
-    std::string shown = ui::fit_start(covers.u8string(), Font::Regular, ui::size::kDetail, width - px(18 * 2));
-    row(width, "Your own covers", shown.c_str(), 0.0f, 0.0f, [] {});
-#endif
     card.end();
 }
 
@@ -8129,6 +8195,19 @@ void App::controllers_page(float width) {
                     use_menu_buttons(prefs_);
                 }
             });
+        inset_separator(width);
+        // (on, as it always was; off for an arcade cabinet's encoder that gives two of the game's buttons as LB and RB)
+        const bool tabs = shoulder_tabs(prefs_);
+        row(width, "Shoulder buttons change tabs",
+            "LB and RB go to the tab before or after, here and in the in-game menu. Switch it off if your stick or "
+            "cabinet has game buttons wired as LB and RB. Q and E on the keyboard always do.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##menu-tabs", tabs)) {
+                    prefs_.set("launcher", "menu_tabs", tabs ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
         menu.end();
     }
     ui::gap(24);
@@ -8209,7 +8288,7 @@ void App::top_bar(float width) {
     const char* own[] = {"Game", about_.features_name, "Controllers", "Library", "", "Multi game", "Online", "", "Tools", ""};
     float x = origin.x + (named ? std::max(left + px(198), left + ui::text_size(LAUNCHER_GAME_NAME, Font::Semibold, 16.0f).x + px(34)) : px(8));
     // (a chip naming the shoulder button, where a gamepad is in use)
-    const bool pad = ui::gamepad_in_use();
+    const bool pad = ui::gamepad_in_use() && shoulder_tabs(prefs_);  // (none when LB and RB do not change tab)
     const auto chip = [&](const char* label) {
         const ImVec2 size = ui::text_size(label, Font::Semibold, ui::size::kSmall) + ImVec2(px(14), px(6));
         const ImVec2 at(x, origin.y + (height - size.y) / 2);
@@ -8363,14 +8442,23 @@ void App::open_details(size_t which) {
     }
 }
 
+// The Pictures choice: launcher.ini's [games] pictures, or, with no such key, the collection's default (empty = Last
+// screen). A key set to empty is the player's choice of Last screen.
+std::string App::pictures_choice() const {
+    if (!prefs_.has("games", "pictures") && collection_ && collection_->default_pictures) {
+        return collection_->default_pictures;
+    }
+    return prefs_.get("games", "pictures");
+}
+
 // Filter & Sort > Pictures (launcher.ini's [games] pictures=title): the games' titles on their tiles
 bool App::title_pictures() const {
-    return collection_ && collection_->title_picture && prefs_.get("games", "pictures") == "title";
+    return collection_ && collection_->title_picture && pictures_choice() == "title";
 }
 
 // Filter & Sort > Pictures > Cover ([games] pictures=cover): tall tiles, each game's cover (covers.h)
 bool App::cover_pictures() const {
-    return collection_ && prefs_.get("games", "pictures") == "cover";
+    return collection_ && pictures_choice() == "cover";
 }
 
 // Which of a game's downloaded covers the player chose (launcher.ini's [covers] <id>, from 1; 0 here: the first)
@@ -8981,7 +9069,7 @@ void App::library_grid(float width) {
             // Pictures: what a game's tile shows: its last screen, its title where the port makes the games' titles
             // (Collection::title_picture), or its cover (covers.h), on a tall tile
             if (collection_) {
-                std::string pictures = prefs_.get("games", "pictures");
+                std::string pictures = pictures_choice();
                 if (pictures == "title" && !collection_->title_picture) {
                     pictures.clear();
                 }
@@ -9460,7 +9548,7 @@ void App::library_pane(size_t which, float width, float height) {
         const launcher::Online& online = one.about->online;
         if (online.host_argument) {
             ui::gap(10);
-            if (noted(ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running()))) {
+            if (noted(ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running() && !online_elsewhere(which)))) {
                 play(which, host_arguments(online));
             }
         }
