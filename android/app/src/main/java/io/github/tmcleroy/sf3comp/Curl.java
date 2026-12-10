@@ -80,17 +80,24 @@ final class Curl {
                 return null;
             }
             if (output != null) {
+                // (as curl: the answer into the file whatever its status, and -w's writing as the output; the
+                // launcher's cover downloads read the status from it, and took "" as an answer of 0)
                 File file = new File(output);
-                try (InputStream stream = connection.getInputStream(); OutputStream out = new FileOutputStream(file)) {
-                    byte[] buffer = new byte[1 << 16];
-                    for (int got; (got = stream.read(buffer)) > 0;) {
-                        out.write(buffer, 0, got);
+                InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                try (OutputStream out = new FileOutputStream(file)) {
+                    if (in != null) {
+                        try (InputStream stream = in) {
+                            byte[] buffer = new byte[1 << 16];
+                            for (int got; (got = stream.read(buffer)) > 0;) {
+                                out.write(buffer, 0, got);
+                            }
+                        }
                     }
                 } catch (Exception e) {
                     file.delete();
                     throw e;
                 }
-                return "";
+                return writtenOut(written, status);
             }
             // (curl writes the answer whatever its status, as these requests ask it to: no -f)
             InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
@@ -103,11 +110,7 @@ final class Curl {
                     }
                 }
             }
-            String text = answer.toString("UTF-8");
-            if (written != null) {
-                text += written.replace("%{http_code}", String.valueOf(status)).replace("\\n", "\n");
-            }
-            return text;
+            return answer.toString("UTF-8") + writtenOut(written, status);
         } catch (Exception e) {
             Log.w("sf3comp", "curl " + url + ": " + e);
             return null;
@@ -116,5 +119,10 @@ final class Curl {
                 connection.disconnect();
             }
         }
+    }
+
+    // What -w asks curl to write after the answer ("" without -w)
+    private static String writtenOut(String written, int status) {
+        return written == null ? "" : written.replace("%{http_code}", String.valueOf(status)).replace("\\n", "\n");
     }
 }
