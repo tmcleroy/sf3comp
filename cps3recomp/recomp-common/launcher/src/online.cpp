@@ -245,6 +245,8 @@ std::vector<RoomPlayer> Players(const std::string& json, const char* key) {
     for (const auto& [at, end] : Objects(json, key)) {
         RoomPlayer player{Text(json, at, end, "id"), Text(json, at, end, "name"), Strings(json, at, end, "games"),
                           Text(json, at, end, "country"), Text(json, at, end, "version")};
+        const size_t ping = json.find("\"ping\":", at);
+        player.ping = ping != std::string::npos && ping < end ? std::atoi(json.c_str() + ping + 7) : -1;
         if (!player.id.empty()) {
             players.push_back(player);
         }
@@ -297,7 +299,7 @@ Room room_check_in(const std::string& url, const RoomCheckIn& me) {
     if (Post(url, body, &json) != 0 || json.find("\"players\"") == std::string::npos) {
         return room;
     }
-    // {"id":"...","players":[{"id","name","games":[...],"country","version"}],"invitations":[{"code","from","name","game","title","version"}],"others":[as players]}:
+    // {"id":"...","players":[{"id","name","games":[...],"country","version","ping"}],"invitations":[{"code","from","name","game","title","version"}],"others":[as players]}:
     // the service's answer (cps2recomp's online/)
     room.ok = true;
     // (the lobby's list too, asked for: from a service that says it)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Online: the lobby and the waiting room show ping**: each open match in the lobby, and each player in the waiting
+  room, shows "Ping ~38 ms", a guess from how far apart you are, so you can pick whom to join or invite.
 - **Dreamcast arranged is offered again with the disc beside the ROM sets** when the launcher keeps a folder of sets
   (as Android's app does, in its roms folder): the game and the launcher looked for the disc in the folder above it.
 - **The launcher says whose a setting is**: a game's pane in the Library has a THIS GAME ONLY box (Favorite, Cover,
