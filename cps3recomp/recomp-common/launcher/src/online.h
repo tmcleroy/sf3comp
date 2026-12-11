@@ -56,7 +56,12 @@ struct Invitation {
     std::string from; // (the host's id: for a block)
     std::string name; // (the host's)
     std::string game, title, version;
+    // (the match's set, as the host's game says it: "Casual", or "FT3", "FT5"... a first-to set; "" from a game or a
+    // service that doesn't say it)
+    std::string set;
 };
+// The invitations in a check-in's answer
+std::vector<Invitation> Invitations(const std::string& json);
 struct RoomCheckIn {
     std::string secret, name;
     std::string country; // (shown with the name to the others, if the player chose one: two letters, ISO 3166-1)

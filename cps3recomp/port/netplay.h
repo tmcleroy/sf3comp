@@ -72,13 +72,15 @@ public:
     static constexpr int kDefaultPort = 7845;
     // The packets' layout (2: the host's state sent at the start); two copies must have the same to play, and the
     // lobby shows only matches of this one (the launcher asks with it too)
-    static constexpr int kProtocol = 9; // (3: the version said in the hello and to the service; 4: the welcome's flags;
+    static constexpr int kProtocol = 10; // (3: the version said in the hello and to the service; 4: the welcome's flags;
                                         // 5: the welcome's program words, so two regions' sets play together;
                                         // 6: each player's name in the hello and the welcome, and the chat;
                                         // 7: events with the controls, for the modes played in a match: Command;
                                         // 8: the set's score agreed at its end (kSetDone), the host's Swap sides and
                                         // both players back to character select, as events;
-                                        // 9: either player's Reset game, "reset", the board started again for both)
+                                        // 9: either player's Reset game, "reset", the board started again for both;
+                                        // 10: the joining side's widescreen in its hello: the match is widescreen
+                                        // only when both have it on)
     // The number said to the introduction service for kProtocol, which lists a lobby's matches and a waiting room's
     // players by it: this toolkit's own (3000 and up), so that its lobby and waiting room are its games' alone and
     // not cps2recomp's (until 2026-11-12 the two shared cps2recomp's service; now this collection has its own, online/)
@@ -98,6 +100,8 @@ public:
         std::string address; // (joining: the host's)
         int port = kDefaultPort;
         int delay = kDefaultDelay;
+        int widescreen = 0;  // (this machine's widescreen setting, 0 off: the match is widescreen only when both have it on)
+        std::string set;     // (hosting: the match's set, as the Set format's choice says it, "Casual", "FT3"...: for an invitation)
         std::string service = kService; // (--net-service URL; "off": none, the host's address only)
         std::string renewCode, renewSecret; // (hosting again after the other player left: the code they know, kept)
         bool listed = false;  // (--net-list) the match in the lobby: on the Online card's list of open matches
@@ -139,6 +143,16 @@ public:
     }
     const std::string &Invitation() const {
         return invitation;
+    }
+    // (hosting, --net-invite) the invited player had invited this one to the same game at about the same moment: the
+    // code of their match, which this side joins instead of hosting its own (Port::Tick); "" otherwise
+    const std::string &Crossed() const {
+        return crossed;
+    }
+    // Whether widescreen was turned off for the match because the other player has it off (each must have it on for
+    // the match to be widescreen: it changes where the fighters can go)
+    bool WidescreenOff() const {
+        return widescreenOff;
     }
     bool Arcade() const {
         return settings.hosting && settings.arcade;
@@ -278,6 +292,8 @@ private:
     uint64_t codeAt = 0; // (hosting: when the code was had, for how often it is asked about: Introduce)
     std::string secret;
     std::string invitation; // (hosting, --net-invite) what the service said came of it: Invitation()
+    std::string crossed;    // (... "crossed": the code of the invited player's match to join instead: Crossed())
+    bool widescreenOff = false; // (widescreen off for the match, the other player having it off: WidescreenOff)
     std::vector<NetAddress> candidates; // the other side's addresses
     uint64_t punchedAt = 0;
     bool Introduce(uint64_t now, std::string &error);

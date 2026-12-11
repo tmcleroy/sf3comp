@@ -91,6 +91,7 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"Light kick", "Patada débil"},
     {"Medium kick", "Patada media"},
     {"Hard kick", "Patada fuerte"},
+    {"Widescreen is off for this match: it is on only when every player has it on.", "La pantalla panorámica está desactivada en esta partida: solo se activa cuando todos los jugadores la tienen activada."},
 };
 
 } // namespace port
