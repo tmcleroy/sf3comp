@@ -29,8 +29,8 @@ struct Entry {
 std::vector<Entry> List(const std::string &tree, int depth);
 // A document's bytes, all of them (empty: it cannot be read)
 std::vector<uint8_t> Read(const std::string &document);
-// A descriptor to read the document from, the caller's to close (-1: it cannot be opened). Its path,
-// "/proc/self/fd/<n>", opens it again as a file: the decoders read a document so (decoders.cpp)
+// A descriptor to read the document from, the caller's to close (-1: it cannot be opened). Read from it as it is:
+// its path ("/proc/self/fd/<n>") opened again goes back through the storage's own checks, which refuse the app
 int OpenDescriptor(const std::string &document);
 
 } // namespace port::content
