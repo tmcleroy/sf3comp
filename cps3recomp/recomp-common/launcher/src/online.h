@@ -49,6 +49,7 @@ struct RoomPlayer {
     std::vector<std::string> games; // (by id: those they have a game file for)
     std::string country;            // (the two letters of the country they chose to show, or "": flags.h)
     std::string version;            // (theirs; "" from a service that doesn't say it: then it is this player's)
+    int ping = -1;                  // (ms, the service's guess from how far apart the two players are; -1: it couldn't say)
 };
 struct Invitation {
     std::string code; // (the match's: joining it is accepting)

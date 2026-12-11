@@ -55,7 +55,12 @@ an admission token. Authenticated host polls with `active=1` keep the running lo
 viewer addresses and tokens for UDP introduction. Ordinary joins still consume only player 2's slot.
 The lobby says `watching: true` for a running match and never publishes addresses or tokens.
 
-Run `node online/test-spectators.mjs` for service tests. `node online/dev-service.mjs` starts a loopback-only
+Each lobby entry has a `ping` (ms) when Cloudflare places both the asker and the host (`request.cf`, city level, kept
+to a tenth of a degree): a guess from their distance, about 10 ms plus 2.8 ms per 100 km, marked "~" in the launcher.
+Each waiting room player has one too, the same guess between the asker and them. Only the service keeps where a host
+or a player is; no answer says it.
+
+Run `node online/test-spectators.mjs`, `test-room.mjs` and `test-ping.mjs` for service tests. `node online/dev-service.mjs` starts a loopback-only
 in-memory development server; it is not a replacement for a production deployment. With it running, set
 `SERVICE=http://127.0.0.1:8787` and run `python tools/check_spectators.py` from the repository root after
 building Marvel vs. Capcom. With no SERVICE, that test connects by local address instead. It checks a late
