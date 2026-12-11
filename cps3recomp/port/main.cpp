@@ -1216,6 +1216,28 @@ bool Port::Tick() {
         // (the other player not here yet: said on the screen, as the readout, over the board's black picture)
         std::string error;
         const int state = net->Waiting(*this, error);
+        if (state == 0 && net->Hosting() && !net->Crossed().empty() && !net->Found()) {
+            // (the invited player had invited this one to the same game at about the same moment: their match joined,
+            // this one let go, so that the two don't both wait for the other)
+            Netplay::Settings joining = opt.net;
+            joining.hosting = false;
+            joining.address = net->Crossed();
+            joining.invite.clear();
+            joining.from.clear();
+            joining.inviteName.clear();
+            joining.listed = false;
+            joining.arcade = false;
+            joining.renewCode.clear();
+            joining.renewSecret.clear();
+            opt.net = joining;
+            net.reset(); // (the socket closed, and the service's question about the code no longer asked)
+            if (!StartOnline(error)) {
+                fprintf(stderr, "online: %s\n", error.c_str());
+                quit = true;
+                SetHud({});
+            }
+            return false;
+        }
         if (state < 0) {
             if (!rejoin.empty()) {
                 // (joining again: the host may not be back yet; tried every few seconds until Esc)
@@ -2945,6 +2967,7 @@ void Port::HostFromMenu() {
     settings.arcade = false;
     settings.port = Netplay::kDefaultPort;
     settings.name = LauncherName();
+    settings.widescreen = FeatureSetting("widescreen"); // (solo: Netplay reads it again when someone comes)
     settings.listed = !settings.name.empty();
     settings.renewCode.clear();
     settings.renewSecret.clear();
@@ -3493,6 +3516,17 @@ bool Port::StartOnline(std::string &error) {
         error = "online play: not with --rollback-test, --movie or --state-load";
         return false;
     }
+    // (what this machine says of itself to the other: its widescreen, and for an invitation the match's set)
+    opt.net.widescreen = std::max(opt.net.widescreen, FeatureSetting("widescreen")); // (kept over a rematch that turned it off)
+    opt.net.set.clear();
+    if (TheGame().matchResult) {
+        if (const Feature *feature = FindFeature("online_first_to")) {
+            const int chosen = FeatureSetting("online_first_to");
+            if (chosen >= 0 && chosen < static_cast<int>(feature->choices.size())) {
+                opt.net.set = feature->choices[static_cast<size_t>(chosen)];
+            }
+        }
+    }
     net = std::make_unique<Netplay>(opt.net);
     zoom.Forbid(); // (both players see the whole picture, as the board shows it)
     if (opt.headless && !net->Arcade()) {
@@ -3566,6 +3600,10 @@ void Port::Matched() {
     streak[0] = streak[1] = 0;
     onlineReselect = {};
     net->BeginSet(); // (the host's features taken by both: online_first_to among them)
+    // (widescreen turned off for the match: said, so that the 4:3 picture is not taken for a fault)
+    if (net->WidescreenOff()) {
+        chat.push_back({recomp::i18n::Tr("Widescreen is off for this match: it is on only when every player has it on."), tick + kChatTicks, false});
+    }
     rejoin.clear();
     onlinePickLog.clear();
     onlinePickBase.clear();

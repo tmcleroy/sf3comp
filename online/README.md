@@ -33,7 +33,10 @@ page asks once), gone 15 seconds after the last check-in, and kept in memory onl
 known by an id the service makes from a secret only their launcher has, and shown by name only. A host can name one
 to invite (`invite` and `from` in `POST /v1/host`): the Match gives the invitation to the room while the host asks
 about its match, and takes it back when someone joins; a player declines with `POST /v1/room/decline`, which the
-host's next question says (`invite: "declined"`, or `"away"` if it couldn't be given). Players block each other with
+host's next question says (`invite: "declined"`, or `"away"` if it couldn't be given). The host says its match's set
+(`set`: "Casual", "FT3"...), which the invitation carries. Two players inviting each other to the same game at once:
+the room doesn't give the second invitation, and that host's next question says `invite: "crossed", join: CODE`, the
+first one's match, which its game then joins. Players block each other with
 ids their launchers keep, sent with each check-in.
 
 Two routers that each give every destination a port of its own ("symmetric" NAT, as some mobile networks do) can't be

@@ -91,6 +91,7 @@ inline constexpr recomp::i18n::Entry kPortuguese[] = {
     {"Light kick", "Chute fraco"},
     {"Medium kick", "Chute médio"},
     {"Hard kick", "Chute forte"},
+    {"Widescreen is off for this match: it is on only when every player has it on.", "O widescreen está desligado nesta partida: ele só fica ligado quando todos os jogadores o têm ligado."},
 };
 
 } // namespace port
