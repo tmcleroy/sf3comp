@@ -5,6 +5,7 @@
 #include "../runtime/system.h"
 #include "../runtime/game.h"
 #include "decoders.h"
+#include "content.h"
 #include "port.h"
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include <fstream>
 #include <map>
 #include <random>
+#include <sstream>
 
 namespace port {
 
@@ -83,9 +85,8 @@ namespace {
 
     // soundtrack.ini: [section] lines and key = value lines. A line that starts with ';' or '#' is a remark, and so is
     // the rest of a line from one, but for a file's name (which may have them)
-    std::map<std::string, std::map<std::string, std::string>> ReadIni(const std::filesystem::path &path) {
+    std::map<std::string, std::map<std::string, std::string>> ParseIni(std::istream &file) {
         std::map<std::string, std::map<std::string, std::string>> sections;
-        std::ifstream file(path);
         std::string section, line;
         while (std::getline(file, line)) {
             line = Trim(line);
@@ -111,6 +112,10 @@ namespace {
             sections[section][key] = Trim(value);
         }
         return sections;
+    }
+    std::map<std::string, std::map<std::string, std::string>> ReadIni(const std::filesystem::path &path) {
+        std::ifstream file(path);
+        return ParseIni(file);
     }
 
     constexpr size_t kChunk = 1024;
@@ -162,18 +167,55 @@ int SoundtrackPlayer::Open(const std::string &folder, Soundtrack &tap, bool shuf
     m_order.clear();
     m_shuffle = shuffle;
     std::error_code error;
-    const std::filesystem::path dir = TextPath(folder);
+    // (on Android a folder the player chose with the system's picker is a tree of documents, read through the system:
+    // content.h. Its files are their document URIs, in the order of their names)
+    const bool tree = content::IsUri(folder);
+    const std::filesystem::path dir = tree ? std::filesystem::path() : TextPath(folder);
     // The folder's sound files by their names without the ending, in small letters
     std::map<std::string, std::string> stems;
     std::vector<std::string> all;
-    for (std::filesystem::directory_iterator each(dir, error); !error && each != std::filesystem::directory_iterator(); each.increment(error)) {
-        const std::string ending = Lower(PathText(each->path().extension()));
-        if (ending == ".ogg" || ending == ".oga" || ending == ".flac" || ending == ".mp3" || ending == ".wav" || ending == ".adx") {
-            stems.emplace(Lower(PathText(each->path().stem())), PathText(each->path()));
-            all.push_back(PathText(each->path()));
+    std::map<std::string, std::string> documents; // (a tree's files' URIs by their names in small letters)
+    std::map<std::string, std::map<std::string, std::string>> ini;
+    auto sound = [](const std::string &ending) {
+        return ending == ".ogg" || ending == ".oga" || ending == ".flac" || ending == ".mp3" || ending == ".wav" || ending == ".adx";
+    };
+    if (tree) {
+        std::vector<content::Entry> entries = content::List(folder, 0);
+        std::sort(entries.begin(), entries.end(), [](const content::Entry &a, const content::Entry &b) { return NaturalLess(a.name, b.name); });
+        for (const content::Entry &entry : entries) {
+            if (entry.directory) {
+                continue;
+            }
+            const std::filesystem::path name = TextPath(entry.name);
+            documents.emplace(Lower(entry.name), entry.uri);
+            if (sound(Lower(PathText(name.extension())))) {
+                stems.emplace(Lower(PathText(name.stem())), entry.uri);
+                all.push_back(entry.uri);
+            }
         }
+        if (const auto at = documents.find("soundtrack.ini"); at != documents.end()) {
+            const std::vector<uint8_t> bytes = content::Read(at->second);
+            std::istringstream text(std::string(bytes.begin(), bytes.end()));
+            ini = ParseIni(text);
+        }
+    } else {
+        for (std::filesystem::directory_iterator each(dir, error); !error && each != std::filesystem::directory_iterator(); each.increment(error)) {
+            if (sound(Lower(PathText(each->path().extension())))) {
+                stems.emplace(Lower(PathText(each->path().stem())), PathText(each->path()));
+                all.push_back(PathText(each->path()));
+            }
+        }
+        ini = ReadIni(dir / "soundtrack.ini");
     }
-    auto ini = ReadIni(dir / "soundtrack.ini");
+    // (a file soundtrack.ini names: in the folder unless its path is whole; in a tree, by its name there)
+    auto inFolder = [&](const std::string &text) {
+        if (tree) {
+            const auto at = documents.find(Lower(text));
+            return at != documents.end() ? at->second : std::string();
+        }
+        const std::filesystem::path named = TextPath(text);
+        return PathText(named.is_absolute() ? named : dir / named);
+    };
     if (ini[""].count("volume")) {
         volume = std::clamp(atoi(ini[""]["volume"].c_str()), 0, 400);
     }
@@ -194,8 +236,7 @@ int SoundtrackPlayer::Open(const std::string &folder, Soundtrack &tap, bool shuf
         }
         if (own) {
             if (own->count("file")) {
-                const std::filesystem::path named = TextPath(own->at("file"));
-                file.path = PathText(named.is_absolute() ? named : dir / named);
+                file.path = inFolder(own->at("file"));
             }
             if (own->count("volume")) {
                 file.volume = std::clamp(atoi(own->at("volume").c_str()), 0, 400);
@@ -203,8 +244,7 @@ int SoundtrackPlayer::Open(const std::string &folder, Soundtrack &tap, bool shuf
             for (int n = 2; n <= 9; n++) {
                 const std::string key = "file" + std::to_string(n);
                 if (own->count(key)) {
-                    const std::filesystem::path named = TextPath(own->at(key));
-                    file.variants[n] = PathText(named.is_absolute() ? named : dir / named);
+                    file.variants[n] = inFolder(own->at(key));
                 }
             }
             if (own->count("loop")) {
@@ -224,7 +264,7 @@ int SoundtrackPlayer::Open(const std::string &folder, Soundtrack &tap, bool shuf
                 }
             }
         }
-        if (file.path.empty() || !std::filesystem::is_regular_file(TextPath(file.path), error)) {
+        if (file.path.empty() || (!tree && !std::filesystem::is_regular_file(TextPath(file.path), error))) {
             continue;
         }
         if (m_files.size() <= number) {
@@ -242,7 +282,9 @@ int SoundtrackPlayer::Open(const std::string &folder, Soundtrack &tap, bool shuf
         // No file is named for a song: the folder is a playlist, played through in its files' order in place of all
         // of the game's music
         m_playlist = all;
-        std::sort(m_playlist.begin(), m_playlist.end(), NaturalLess);
+        if (!tree) { // (a tree's are in their names' order already)
+            std::sort(m_playlist.begin(), m_playlist.end(), NaturalLess);
+        }
         replaced.assign(tap.MusicSongs().empty() ? 0 : tap.MusicSongs().back() + 1u, false);
         for (uint16_t number : tap.MusicSongs()) {
             replaced[number] = true;

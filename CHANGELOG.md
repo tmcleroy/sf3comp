@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: choosing a Custom soundtrack folder in the launcher no longer closes the app.** The launcher's Choose…
+  now opens the system's folder picker, and the games play the music in the folder you pick.
 - **Online: two players inviting each other at the same moment now connect.** The second invitation is not given: that
   game joins the first one's match instead of hosting its own and waiting.
 - **Online: an invitation says its set** (Casual, FT3, FT5 or FT10), so the invited player sees it before accepting.
