@@ -196,7 +196,12 @@ public:
     // other side's controls are too far behind, or this side is ahead of the other in time)
     bool Ready(uint64_t frame);
     // The frame, with this side's player's controls: rollback first if a guess was wrong, then the frame itself
-    void Frame(Port &port, uint16_t controls);
+    // (`hold`, Early frame's: its controls are not sent until SendHeld, Amend may change them until then)
+    void Frame(Port &port, uint16_t controls, bool hold = false);
+    void Amend(Port &port, uint16_t controls);
+    void SendHeld();
+    // Every player's controls as the newest shown frame ran with them (online run-ahead)
+    bool ShownFrame(uint16_t *players) const;
     // The set (port/first_to.h): the host's online_first_to (Casual, FT3, FT5, FT10), counted on confirmed frames from
     // the game's matchResult, once both sides have the host's features; a set won ends the match once both sides
     // agree on its score (kSetDone), shown for ten seconds (kSetShownMs)
@@ -365,6 +370,10 @@ private:
     std::vector<std::string> commanded;
     uint64_t eventFrom = UINT64_MAX;
     std::vector<std::pair<int, std::string>> eventNotices;
+
+    bool holding = false;
+    std::array<uint16_t, 4> shownWith{};
+    bool shownRan = false;
 
     void Send(const std::vector<uint8_t> &packet);
     void SendTo(const NetAddress &to, const std::vector<uint8_t> &packet);

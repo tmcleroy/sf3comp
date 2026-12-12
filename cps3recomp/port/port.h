@@ -5,6 +5,7 @@
 #pragma once
 
 #include "auto_ahead.h"
+#include "early_frame.h"
 #include "system.h"
 #include "menu.h"
 #include "netplay.h"
@@ -463,6 +464,20 @@ struct Port {
     // features, for both players alike. The menu's row again stops hosting (StopHosting). After the match the player's
     // own game and features are back (BackToSolo): still hosted with the same code when the other player left, not
     // when this one did.
+    // Early frame (early_frame.h): a frame started by a press, kept so that it can be run again with what arrives
+    // before the board would have read the controls
+    struct Early {
+        bool started = false, pending = false;
+        uint16_t before[cps3recomp::Machine::kMaxPlayers] = {}, read[cps3recomp::Machine::kMaxPlayers] = {};
+        std::vector<uint8_t> state;
+        size_t attempt = 0, instantInputs = 0;
+        uint64_t again = 0;
+    } early;
+    bool EarlyMay() const;
+    bool EarlyAmend(const uint16_t *held);
+    bool EarlyAgain();
+    void EarlySettle();
+
     std::unique_ptr<Netplay> waitingHost;
     void HostFromMenu();
     void PumpHost();
