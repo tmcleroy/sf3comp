@@ -87,6 +87,9 @@ enum : unsigned {
 
 // More about a page of the in-game menu than its name (a page is a category of features and commands), for
 // the pages that need it: a page under another page, or at the head of the menu.
+// The Game page's page of the ways to less input lag than the board (run-ahead, early frame)
+inline constexpr const char *kInputLatencyPage = "Input latency";
+
 struct Page {
     const char *name;        // the category
     const char *parent;      // the page its row is on ("": the first page)

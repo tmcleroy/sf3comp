@@ -124,7 +124,10 @@ namespace {
         if (name == "rewind" || name == "practice_point") {
             return Share::Own; // (each player's own, and nothing online: Port::RewindOn)
         }
-        if (name == "run_ahead" || name == "custom_colours") {
+        if (name == "run_ahead" || name == "early_frame" || name == "input_lag") {
+            return Share::Own; // (each player's own picture/latency; never changes the match's game state)
+        }
+        if (name == "custom_colours") {
             return Share::Off; // (custom colours: each player's own library, which the other side has not)
         }
         if (name.rfind("touch_", 0) == 0) {
@@ -1471,6 +1474,7 @@ bool Netplay::Ready(uint64_t frame) {
     if (!ended.empty()) {
         return false;
     }
+    SendHeld();
     current = frame;
     // Too far ahead of the other side's controls: wait for them
     if (frame >= remoteUpTo + kMostAhead) {
@@ -1510,10 +1514,15 @@ void Netplay::Run(Port &port, uint64_t at, bool drawing) {
     k.used = at < remoteUpTo ? remoteInput[at % kInputs] : remoteUpTo ? remoteInput[(remoteUpTo - 1) % kInputs] : 0;
     players[SideOf(remote, at)] = k.used;
     // (the host's pause for choosing, Port::onlineSetupLog: the game stands still for both)
-    if (!port.OnlinePausedAt(at)) {
+    const bool runs = !port.OnlinePausedAt(at);
+    if (runs) {
         port.machine->drawing = drawing;
         port.Step(players);
         port.machine->drawing = true;
+    }
+    if (drawing) {
+        std::copy(std::begin(players), std::end(players), shownWith.begin());
+        shownRan = runs;
     }
     // (the match as this frame left it, for the set's score once the frame is confirmed: Frame)
     if (set.Counting() && TheGame().matchResult) {
@@ -1525,12 +1534,40 @@ void Netplay::Run(Port &port, uint64_t at, bool drawing) {
     }
 }
 
-void Netplay::Frame(Port &port, uint16_t controls) {
+bool Netplay::ShownFrame(uint16_t *players) const {
+    if (!shownRan) {
+        return false;
+    }
+    std::copy(shownWith.begin(), shownWith.end(), players);
+    return true;
+}
+
+void Netplay::Amend(Port &port, uint16_t controls) {
+    if (!holding) {
+        return;
+    }
+    localInput[(current + delay) % kInputs] = controls;
+    if (delay == 0) {
+        port.PutBackState(kept[current % kKept].state, true);
+        port.onlineReselect = kept[current % kKept].reselect;
+        Run(port, current, true);
+    }
+}
+
+void Netplay::SendHeld() {
+    if (holding) {
+        holding = false;
+        localUpTo = current + delay + 1;
+        SendInputs();
+    }
+}
+
+void Netplay::Frame(Port &port, uint16_t controls, bool hold) {
+    SendHeld();
     const auto began = std::chrono::steady_clock::now();
     current = port.frame;
     const uint64_t frame = port.frame;
     localInput[(frame + delay) % kInputs] = controls;
-    localUpTo = frame + delay + 1;
     if (!commanded.empty()) {
         // (this side's events made since the last frame: for the frame these controls are for, with them)
         std::string &line = events[local][frame + delay];
@@ -1543,7 +1580,12 @@ void Netplay::Frame(Port &port, uint16_t controls) {
     }
     // How far ahead of the other side this side is: the frame it is on, over what the other side said last
     ahead = ahead * 0.95 + (static_cast<double>(frame) - static_cast<double>(remoteFrame)) * 0.05;
-    SendInputs();
+    if (hold) {
+        holding = true;
+    } else {
+        localUpTo = frame + delay + 1;
+        SendInputs();
+    }
     // A wrong guess since the last frame that had the real controls: back to it, and on to here again, unseen and
     // unheard (the sound of those frames has been heard)
     const uint64_t upTo = std::min(remoteUpTo, frame);

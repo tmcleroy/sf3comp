@@ -88,6 +88,12 @@ public:
     }
     bool Empty() const { return kept_.empty(); }
     size_t Size() const { return kept_.size(); }
+    // The controls of `frame`, where it is the newest kept (the frame run again with others: Port::EarlyAmend)
+    void SetNewestInput(uint64_t frame, const uint16_t *players) {
+        if (!kept_.empty() && kept_.back().frame == frame) {
+            std::memcpy(kept_.back().input.players, players, sizeof(kept_.back().input.players));
+        }
+    }
     size_t Bytes() const { return bytes_; } // (the memory of the blocks, each counted once)
 
     // A state kept, the newest; at most `most` of them and `mostBytes` of memory: the oldest go

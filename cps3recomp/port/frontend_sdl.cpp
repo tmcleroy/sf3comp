@@ -778,6 +778,22 @@ int RunWindowed(Port &port) {
     const bool multi = !MultiGame().empty();
     // (a touch screen's controls: touch.h)
     TouchControls touch;
+    const auto controlsHeld = [&]() {
+        int keyCount = 0;
+        const bool *keys = SDL_GetKeyboardState(&keyCount);
+        uint64_t held = 0;
+        for (int player = 0; player < Players() && player < Machine::kMaxPlayers; player++) {
+            uint16_t one = ReadKeyboard(keys, player);
+            if (player < recomp::kBindMaxPlayers && playerPads[player]) {
+                one |= ReadGamepad(playerPads[player], player);
+            }
+            held |= static_cast<uint64_t>(one) << (16 * player);
+        }
+        return held;
+    };
+    uint64_t controlsRead = 0, controlsBefore = 0;
+    bool again = false, settles = false;
+    uint64_t earlyFrames = 0;
     std::vector<uint32_t> touchPicture;
     // (online in the window look: the menu over the game, which goes on, drawn at the screen's size on the overlay)
     std::vector<uint32_t> onlineMenuPicture, onlineMenuWhite;
@@ -1692,9 +1708,23 @@ int RunWindowed(Port &port) {
         const auto rate = port.menu.GameRate();
         const double pace = port.paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks;
         const uint64_t workFrom = NowNs();
-        const bool ran = port.Tick();
+        const bool redone = again;
+        again = false;
+        const bool ran = redone ? port.EarlyAgain() : port.Tick();
+        if (redone && ran) {
+            controlsRead = EarlyAmendedAll(controlsBefore, controlsRead, controlsHeld());
+        } else if (ran) {
+            controlsBefore = controlsRead;
+            controlsRead = 0;
+            for (int p = 0; p < Machine::kMaxPlayers; p++) {
+                controlsRead |= static_cast<uint64_t>(port.pad[p]) << (16 * p);
+            }
+        }
+        if (redone && (!ran || settles)) {
+            port.EarlySettle();
+        }
         const uint64_t workNs = NowNs() - workFrom;
-        if (ran) {
+        if (ran && !redone) {
             port.AutoAheadFrame(workNs); // (run-ahead's Auto: the frame's work, not the wait for the screen)
         }
 
@@ -1825,14 +1855,49 @@ int RunWindowed(Port &port) {
             nextFrame = Arcade().Shown(); // (paced by the screen: the picture just shown waited for its refresh; the frame delay)
         } else if (!port.opt.unthrottled && !FastForward()) {
             Arcade().BoardPace(arcadeScreen); // (in an arcade mode, the rate as measured in the log)
-            nextFrame += static_cast<uint64_t>(kFrameNs);
+            if (!redone) {
+                nextFrame += static_cast<uint64_t>(kFrameNs);
+            }
             const uint64_t now = SDL_GetTicksNS();
-            if (nextFrame > now) {
-                SDL_DelayPrecise(nextFrame - now);
-            } else if (now - nextFrame > 100000000ull) {
+            if (now > nextFrame && now - nextFrame > 100000000ull) {
                 nextFrame = now; // (fell far behind: start counting again)
+            } else if (nextFrame > now) {
+                if (FeatureOn("early_frame") && !FeatureOn("display_vsync") && port.opt.moviePlay.empty() && !port.opt.autoPlay) {
+                    const uint64_t earliest = nextFrame - static_cast<uint64_t>(kFrameNs);
+                    for (uint64_t at = now; at < nextFrame; at = SDL_GetTicksNS()) {
+                        const bool due = at >= earliest;
+                        if (due || port.early.pending) {
+                            SDL_PumpEvents();
+                            const EarlyStep step = EarlyLook(controlsBefore, controlsRead, controlsHeld(), port.early.pending, due, port.EarlyMay());
+                            if (step == EarlyStep::Again) {
+                                again = true;
+                                settles = due;
+                                break;
+                            }
+                            if (due && port.early.pending) {
+                                port.EarlySettle();
+                            }
+                            if (step == EarlyStep::Start) {
+                                earlyFrames++;
+                                port.early.started = true;
+                                break;
+                            }
+                        }
+                        const uint64_t left = nextFrame - at;
+                        if (left > 1500000) {
+                            SDL_DelayNS(500000);
+                        } else {
+                            SDL_DelayPrecise(std::min<uint64_t>(left, 250000));
+                        }
+                    }
+                } else {
+                    SDL_DelayPrecise(nextFrame - now);
+                }
             }
         }
+    }
+    if (earlyFrames) {
+        fprintf(stderr, "early frame: %llu frames started early by a press\n", static_cast<unsigned long long>(earlyFrames));
     }
     // (for the checks: what a shaded window showed last, CPS3RECOMP_SHADER_SHOT=FILE.png)
     if (const char *shot = getenv("CPS3RECOMP_SHADER_SHOT"); shot && presenter.Shaded()) {

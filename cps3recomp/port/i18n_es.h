@@ -92,6 +92,10 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"Medium kick", "Patada media"},
     {"Hard kick", "Patada fuerte"},
     {"Widescreen is off for this match: it is on only when every player has it on.", "La pantalla panorámica está desactivada en esta partida: solo se activa cuando todos los jugadores la tienen activada."},
+    {"Input latency", "Latencia de entrada"},
+    {"Less input lag than the board, each its own way. The game plays the same with any of them.", "Menos retraso de entrada que la placa, cada uno a su manera. El juego funciona igual con cualquiera de ellos."},
+    {"Early frame (experimental)", "Frame adelantado (experimental)"},
+    {"A press or a release starts the game's next frame at once, instead of waiting for the board's next one: up to a frame (8 ms on average) taken off the input lag, beside what run-ahead takes. The frames after it keep the board's pace, so the game's speed is the same; the picture before the press is shown for less than a frame. What is pressed together, buttons and directions, is read together, as on the board. Online too, each player's own, where the input delay is 0. With VSync off only (with it on, the frame still waits for the screen).", "Una pulsación o al soltar un botón empieza al instante el siguiente frame del juego, en vez de esperar al siguiente de la placa: hasta un frame (8 ms de media) menos de retraso de entrada, además de lo que quita el run-ahead. Los frames siguientes mantienen el ritmo de la placa, así que la velocidad del juego es la misma; la imagen anterior a la pulsación se muestra menos de un frame. Lo que se pulsa a la vez, botones y direcciones, se lee a la vez, como en la placa. También en línea, de cada jugador, con un retraso de entrada de 0. Solo con VSync desactivado (con VSync, el frame sigue esperando a la pantalla)."},
 };
 
 } // namespace port

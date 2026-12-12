@@ -134,15 +134,29 @@ namespace {
 // Every game's features that come from the port itself (after the game's own: RegisterGame), for the game and
 // for the list the launcher asks for (--list-features)
 void RegisterPortFeatures() {
+    // (the Input latency page under Game: Run-ahead and Early frame, matching cps2recomp)
+    TheGame().pages.push_back({kInputLatencyPage, "Game",
+                               "Less input lag than the board, each its own way. The game plays the same with any of them."});
     // (run_ahead: Port::RunAhead)
-    TheGame().features.push_back({"run_ahead", "Game", "Run-ahead",
+    TheGame().features.push_back({"run_ahead", kInputLatencyPage, "Run-ahead",
                                   "Shows the game a frame or two further on than it is, so that what you press is seen sooner than "
                                   "on the board (input lag taken away). The game runs as it does without it; it takes two to four "
-                                  "times the processor. Never more frames than the game's own lag (found in a fight; until then "
-                                  "Auto runs 1 at most). Auto: as many as this machine has time for, from none to 3: fewer as "
-                                  "soon as frames start coming late, more again once a few seconds show the next fits. Off by "
-                                  "itself in the game's own modes beyond fights and training, and online.",
+                                  "times the processor. Never more frames than the game's own lag less one (found in a fight; until "
+                                  "then Auto runs 1 at most). Auto: as many as this machine has time for, from none to 3: fewer as "
+                                  "soon as frames start coming late, more again once a few seconds show the next fits. Online too, "
+                                  "each player's own: the other player's moves in the frames ahead are guessed, and put right as "
+                                  "they come.",
                                   0, port::kRunAheadChoices, port::kRunAheadIds, port::kRunAheadNumbered});
+    // (early_frame: frontend_sdl.cpp, the wait for the next frame)
+    TheGame().features.push_back({"early_frame", kInputLatencyPage, "Early frame (experimental)",
+                                  "A press or a release starts the game's next frame at once, instead of waiting for the "
+                                  "board's next one: up to a frame (8 ms on average) taken off the input lag, beside what "
+                                  "run-ahead takes. The frames after it keep the board's pace, so the game's speed is the "
+                                  "same; the picture before the press is shown for less than a frame. What is pressed together, "
+                                  "buttons and directions, is read together, as on the board. Online too, each player's own, "
+                                  "where the input delay is 0. With VSync off only (with it on, the frame still waits for the "
+                                  "screen).",
+                                  0});
     // (rewind, practice_point: Port::RewindTick, PracticeSet; docs/FEATURES.md)
     TheGame().features.push_back({"rewind", "Game", "Rewind",
                                   "Hold R (a gamepad's left trigger) and the game runs backwards, three times as fast as play, "
@@ -1807,7 +1821,7 @@ bool Port::ShownPlain() const {
             return false;
         }
     }
-    if (!Boxes().empty() || replay.playing || (FeatureOn("input_lag") && !net) || FeatureOn("fps_counter")) {
+    if (!Boxes().empty() || replay.playing || FeatureOn("input_lag") || FeatureOn("fps_counter")) {
         return false;
     }
     const bool hurried = hurry && !paused && !MultiGame().empty();
@@ -2659,9 +2673,74 @@ int Port::RunsAhead() const {
 
 bool Port::RunsAheadMay() const {
     // (nor while stopped, stepped a frame at a time or slowed: there the frame shown is the frame)
-    return !net && !FastForward() && !hurry && !paused && menu.FullSpeed() && !rewind.was &&
+    return !FastForward() && !hurry && !paused && menu.FullSpeed() && !rewind.was &&
            !(replay.playing && !replay.anyTaken()) &&
            !(TheGame().noRunAhead && TheGame().noRunAhead());
+}
+
+bool Port::EarlyMay() const {
+    return RunsAheadMay() && !FeatureValue("rapid_fire") && !practice.replaying && !replay.playing && !opt.rollbackTest && !(net && connecting);
+}
+
+bool Port::EarlyAmend(const uint16_t *held) {
+    if (!early.pending) {
+        return false;
+    }
+    uint16_t players[Machine::kMaxPlayers];
+    for (int p = 0; p < Machine::kMaxPlayers; p++) {
+        players[p] = EarlyAmended(early.before[p], early.read[p], held[p]);
+    }
+    if (!memcmp(players, early.read, sizeof(players))) {
+        return false;
+    }
+    memcpy(early.read, players, sizeof(players));
+    early.again++;
+    const size_t sound = machine->audio.size();
+    if (net) {
+        net->Amend(*this, players[0]);
+        machine->audio.resize(sound);
+        return true;
+    }
+    const uint64_t at = frame - 1;
+    if (!opt.movieRecord.empty()) {
+        std::copy(std::begin(players), std::end(players), recMovie.changes[at].begin());
+        memcpy(lastRecorded, players, sizeof(players));
+    }
+    if (practice.attempt.size() > early.attempt) {
+        memcpy(practice.attempt.back().players, players, sizeof(players));
+    }
+    if (instant.inputs.size() > early.instantInputs) {
+        memcpy(instant.inputs.back().players, players, sizeof(players));
+    }
+    rewind.ring.SetNewestInput(at, players);
+    PutBackState(early.state, true);
+    Step(players);
+    machine->audio.resize(sound);
+    return true;
+}
+
+bool Port::EarlyAgain() {
+    if (!EarlyAmend(pad)) {
+        return false;
+    }
+    if (uint16_t shown[Machine::kMaxPlayers]; net) {
+        if (net->ShownFrame(shown)) {
+            memcpy(machine->players, shown, sizeof(shown));
+            RunAhead();
+        }
+    } else {
+        memcpy(machine->players, early.read, sizeof(early.read));
+        RunAhead();
+    }
+    boardTime = {};
+    return true;
+}
+
+void Port::EarlySettle() {
+    early.pending = false;
+    if (net) {
+        net->SendHeld();
+    }
 }
 
 // The frames run-ahead can hide: the game's own after the one a press first shows in (the input lag search's
@@ -2705,7 +2784,7 @@ void Port::AutoAheadFrame(uint64_t workNs) {
 void Port::LagMeasure() {
     // (searched for the readout, and for run-ahead's cap (Hideable); the readout is shown only when its row is on: LagLine)
     const bool readout = FeatureOn("input_lag");
-    const bool on = (readout || FeatureOn("run_ahead")) && !net && !replay.playing && !opt.rollbackTest;
+    const bool on = (readout || FeatureOn("run_ahead")) && !replay.playing && !opt.rollbackTest && !(net && connecting);
     if (on != lag.wasOn) {
         lag = {};
         lag.wasOn = on;
@@ -2798,7 +2877,7 @@ void Port::LagShown(bool ran, uint64_t ns) {
 }
 
 std::string Port::LagLine() const {
-    if (!FeatureOn("input_lag") || net || replay.playing) {
+    if (!FeatureOn("input_lag") || replay.playing) {
         return {};
     }
     const int ahead = RunsAhead();
@@ -3781,22 +3860,42 @@ void Port::RunFrame() {
     if (!net && AtFrame(opt.stateLoad, frame, path) && !LoadState(path, error)) {
         fprintf(stderr, "%s\n", error.c_str());
     }
+    const bool earlyRun = early.started && EarlyMay();
+    early.started = false;
+    early.pending = false;
     if (net && connecting) {
         Step(pressed); // (--net-arcade: the host playing while it waits)
         cameIn = cameIn || (pressed[0] & kStart);
     } else if (net) {
-        net->Frame(*this, pressed[0]); // (this side's player plays with player 1's controls)
+        if (earlyRun) {
+            memcpy(early.before, early.read, sizeof(early.before));
+            memcpy(early.read, pressed, sizeof(early.read));
+            early.pending = true;
+        }
+        net->Frame(*this, pressed[0], earlyRun); // (this side's player plays with player 1's controls)
         cameIn = cameIn || (pressed[0] & kStart);
         otherIn = otherIn || (machine->players[net->SideOf(1 - net->Local())] & kStart);
     } else if (opt.rollbackTest) {
         RollbackFrame(pressed);
     } else {
+        if (earlyRun) {
+            KeepState(early.state, true);
+            memcpy(early.before, early.read, sizeof(early.before));
+            memcpy(early.read, pressed, sizeof(early.read));
+            early.attempt = practice.attempt.size();
+            early.instantInputs = instant.inputs.size();
+            early.pending = true;
+        }
         PracticeInput(pressed); // (the practice point's replay, and its attempt's controls: port.h, Practice)
         ReplayBefore(pressed);
         ReplayKeep(pressed);    // (the instant replay's: the state now and then, the controls every frame)
         RewindKeep(pressed);    // (rewind's: a state every few frames)
         Step(pressed);
         ReplayAfter();
+    }
+    if (!earlyRun) {
+        memcpy(early.before, early.read, sizeof(early.before));
+        memcpy(early.read, pressed, sizeof(early.read));
     }
     machine->StepStage(); // (the stage board, if the game's sources have one: once a shown frame)
     frame++;
@@ -3841,13 +3940,18 @@ void Port::RunFrame() {
     if (hashFile && !opt.rollbackTest && !net) { // (RollbackFrame and online play log a frame when it is confirmed)
         fprintf(hashFile, "%llu %08x\n", static_cast<unsigned long long>(frame), StateHash());
     }
+    void (*const clipFrame)(Port &) = [](Port &port) { port.scene.Frame(*port.machine); };
     if (!net) {
         memcpy(machine->players, pressed, sizeof(pressed));
         LagMeasure();
         memcpy(machine->players, pressed, sizeof(pressed));
         // (the scene clip's frame: the picture shown, run-ahead's (taken at the last frame run ahead, before the machine
         // is put back) or not, and the records it was drawn from)
-        void (*const clipFrame)(Port &) = [](Port &port) { port.scene.Frame(*port.machine); };
+        RunAhead(scene.Recording() ? clipFrame : nullptr);
+    } else if (uint16_t shown[Machine::kMaxPlayers]; !connecting && net->ShownFrame(shown)) {
+        memcpy(machine->players, shown, sizeof(shown));
+        LagMeasure();
+        memcpy(machine->players, shown, sizeof(shown));
         RunAhead(scene.Recording() ? clipFrame : nullptr);
     } else {
         ranAhead = 0;
