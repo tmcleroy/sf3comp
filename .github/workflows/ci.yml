@@ -201,5 +201,6 @@ jobs:
       - name: Start the programs on Windows with no display
         shell: bash
         run: |
-          unzip -q SF3comp-windows-x64.zip -d "$RUNNER_TEMP"
+          # (7z: the windows-2025 images from 20261207 have no unzip)
+          7z x -y -bso0 -bsp0 SF3comp-windows-x64.zip -o"$RUNNER_TEMP"
           SKIP_BUILD=1 BIN="$RUNNER_TEMP/SF3comp" BUILD="$RUNNER_TEMP/smoke" tools/ci_smoke.sh
