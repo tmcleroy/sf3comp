@@ -8370,14 +8370,13 @@ void App::top_bar(float width) {
         const float w = text.x + px(32);
         ImGui::SetCursorScreenPos(ImVec2(x, origin.y));
         ImGui::PushID(i + 7000);
+        ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (no box round a tab: its underline is the one mark)
         const bool pressed = ImGui::InvisibleButton("##tab", ImVec2(w, height), ImGuiButtonFlags_EnableNav);
+        ImGui::PopStyleColor();
         const bool hovered = ImGui::IsItemHovered();
         if (focus_sidebar_ && active) {
             ui::focus_item();  // (Back from a page: onto its tab, as the Sidebar layout's rows)
             focus_sidebar_ = false;
-        }
-        if (ImGui::IsItemFocused() && ui::focus_shown()) {
-            list->AddRect(ImVec2(x + px(2), origin.y + px(10)), ImVec2(x + w - px(2), origin.y + height - px(10)), p.accent, px(8), px(2));
         }
         if (pressed && page_ != i) {
             page_ = i;
