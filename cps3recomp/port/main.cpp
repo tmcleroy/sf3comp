@@ -974,11 +974,7 @@ void Port::MenuAct(Menu::Action action) {
         return;
     case Menu::Action::Command: {
         if (menu.Command() < TheGame().commands.size() && !strcmp(TheGame().commands[menu.Command()].name, "button_setup")) {
-            if (net) {
-                menu.Note(recomp::i18n::Tr("Not during an online match."));
-            } else {
-                buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
-            }
+            buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
             return;
         }
         RunCommand(menu.Command());
@@ -1786,7 +1782,9 @@ void Port::ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panel
     // which the game's sources set every frame. Esc's question when there is no match to choose for (--net-arcade's
     // wait: whether to stop hosting, the game stopped meanwhile)
     if (net && menu.OnlineOpen() && menu.Compact()) { // (the window look: over it, frontend_sdl.cpp)
-        menu.Draw(pixels.data(), across, Video::kHeight);
+        if (!onlinePanel(pixels.data(), across, Video::kHeight)) {
+            menu.Draw(pixels.data(), across, Video::kHeight);
+        }
         if (panels) {
             panels->push_back({0, 0, across, Video::kHeight});
         }
@@ -3440,6 +3438,15 @@ void Port::OpenOnlineMenu(bool keep) {
                                    "Fightcade: for a game that got stuck. A mode running ends. The other player is told who "
                                    "reset it. F3 does this while playing."});
     }
+    // (this player's own buttons, at any time: the panel over this menu, which stays open, as alone; frontend_sdl.cpp)
+    for (const auto &command : TheGame().commands) {
+        if (!strcmp(command.name, "button_setup")) {
+            onlineMore.push_back("buttons");
+            online.commands.push_back({Menu::kOnlinePage, command.title,
+                                       std::string(recomp::Tr(command.description)) + " " +
+                                           recomp::Tr("The match goes on for the other player meanwhile, unless a mode is running.")});
+        }
+    }
     online.value = [this](size_t row) {
         if (row >= onlineRows.size()) {
             return 0;
@@ -3484,6 +3491,10 @@ void Port::OnlineResetGame() {
 void Port::OnlineCommand(size_t index) {
     if (net && index >= onlineModes.size() && index - onlineModes.size() < onlineMore.size()) {
         const std::string &what = onlineMore[index - onlineModes.size()];
+        if (what == "buttons") {
+            buttonSetupAsked = true; // (the menu stays open under it)
+            return;
+        }
         if (what == "swap" && net->Hosting()) {
             net->Command(Netplay::kSwap);
         } else if (what == "reselect") {

@@ -10,6 +10,8 @@ Online, both players need this version.
 - **Close-ups sit where the board puts them**: a zoomed picture is a little lower than before (up to 57 lines in the
   tightest attract mode close-ups).
 - **Music and effects are in tune with the board's**: every voice played a hair flat.
+- **Set up buttons during an online match**: the match's own menu (Esc) has it now, on its Match tab. It changes only
+  your own buttons, at once, and the match goes on meanwhile (a tag team battle waits).
 
 ## 0.4.0-beta.1
 
