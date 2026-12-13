@@ -1,7 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-beta.1
 
+**Less input lag, online and off, the alternative modes in every 3rd Strike, buttons set up from inside the game, and
+online matches that are easier to start and keep going.** Online, both players need this version.
+
+- **Early frame (experimental)** (Game > Input latency, off by default): the next frame starts as soon as you press or
+  let go, up to one frame sooner, offline and online. Buttons pressed together (EX moves, throws, the overhead, the taunt)
+  still count as together, and stick motions are never shortened.
+- **Run-ahead works online**, each player with their own setting, and so does the input lag readout. Both are with Early
+  frame on the new page Game > **Input latency**.
+- **Set up buttons from the in-game menu** (Game > Set up buttons): a picture of an arcade panel lights each button in
+  turn, and you press the one you want for it on your own stick, pad or keyboard. It works at once and is saved. Not during
+  an online match.
+- **Shoulder buttons change tabs** (the launcher's Controllers page, on by default): off, LB and RB no longer change tabs
+  in the launcher and the in-game menu, for sticks whose game buttons are wired as LB and RB.
+- **Online: Reset game** (the online match menu, or F3) starts the game again for both players, and the chat says who
+  did it. F3 resets the game offline too.
+- **The launcher can show covers**: Filter & Sort > Pictures > **Cover** shows each game's arcade flyer, downloaded the
+  first time. 3rd Strike has three to choose from, and a picture of your own (`covers/<game>.png`) comes first.
+- **The launcher's tiles are laid out anew**: larger names, the version as a badge, and a star to click for a favorite.
+  The search for a setting is at the top of Settings, and clicking a game you share with a player in the waiting room
+  chooses it for the invitation.
+- **Look in a folder also looks in the folders inside it**, for ROM sets sorted into folders.
+- **The launcher rests** when nothing on it changes and while a game runs, where it kept the graphics card busy.
+- **Training and Cheats have Reset all**, and menu text too long for its place scrolls.
 - **Android: choosing a Custom soundtrack folder in the launcher no longer closes the app.** The launcher's Choose…
   now opens the system's folder picker, and the games play the music in the folder you pick.
 - **Online: two players inviting each other at the same moment now connect.** The second invitation is not given: that
@@ -14,7 +37,7 @@
   (as Android's app does, in its roms folder): the game and the launcher looked for the disc in the folder above it.
 - **The launcher says whose a setting is**: a game's pane in the Library has a THIS GAME ONLY box (Favorite, Cover,
   ROM set, board and more), and the Settings page says at the top that it is for every game.
-- **Full screen is one setting for every game** in the collection, as in CPS-2 Recomp and Naomicomp: switched on for
+- **Full screen is one setting for every game** in the collection, as in CPS-2 Recomp: switched on for
   one game, every game starts full screen. It starts as the game played last had it.
 - **Online: a won FT3/FT5/FT10 set stays on the screen for ten seconds** before the game closes, with CLOSING IN 10...
   counted down under the winner, so the players have time to say good games in the chat. It was two seconds.
@@ -35,7 +58,7 @@
   the default, and a saved 1 or 2 frames is kept). Auto picks 0 to 3 frames as this machine keeps up: fewer as soon as
   frames start coming late, more again once a few seconds show the next fits. Run-ahead never runs more frames than it
   can hide, so none of what a press does is skipped; the game's own lag is found in a fight, and until then Auto runs 1
-  at most. The input lag readout shows `RUN-AHEAD AUTO -N`. Still off online.
+  at most. The input lag readout shows `RUN-AHEAD AUTO -N`.
 - **Run-ahead and online rollback copy less memory**: graphics memory put back once was copied three times every frame
   from then on, whether it changed or not.
 - **3rd Strike 990608 and 4rd Strike: the alternative modes** (the in-game menu's Modes tab, until now only in the
