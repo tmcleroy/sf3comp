@@ -402,6 +402,11 @@ private:
     void SetColour(uint32 index, uint16 value, uint32 fade);
     void SpriteDma();
     void CharacterDma(uint32 listAddress);
+    uint64 SpriteDmaCycles() const;
+    uint64 CharDmaCycles(uint32 listAddress) const;
+    uint64 PaletteDmaCycles(uint32 length) const;
+    void DmaStarted(uint16 status, uint64 cycles);
+    void WaitForSpriteRam();
     void PaletteDma(uint32 control);
     uint32 CharDmaByte(uint8 value, uint32 destination);
     uint32 CharDmaByte8(uint8 value, uint32 destination);

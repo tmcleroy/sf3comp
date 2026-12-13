@@ -201,8 +201,16 @@ void Machine::RunFrame() {
         if (const char *bench = getenv("CPS3RECOMP_BENCH")) {
             if (FILE *f = fopen(bench, "rb")) {
                 const size_t got = fread(mainRam + 0x70000, 1, 0xF000, f);
+                // (what is past that: code to run from the program SIMMs, at 06F00000)
+                // (and what follows put in the program SIMMs at 06F00000, to run from there)
+                std::vector<uint8> more(0x10000);
+                const size_t flash = fread(more.data(), 1, more.size(), f);
+                std::vector<uint32> &program = const_cast<std::vector<uint32> &>(m_rom.Opcodes());
+                for (size_t i = 0; i + 4 <= flash; i += 4) {
+                    program[(0xF00000 + i) / 4] = Get32(&more[i]);
+                }
                 fclose(f);
-                fprintf(stderr, "bench: %zu bytes\n", got);
+                fprintf(stderr, "bench: %zu bytes, %zu in the SIMMs\n", got, flash);
                 m_cpu.PC = 0x02070010;
                 m_cpu.R[15] = 0x0207F000;
                 m_cpu.SR.u32 |= 0xF0;
@@ -289,6 +297,7 @@ void Machine::RunUntil(uint64 target) {
 
 uint8 Machine::BusRead8(uint32 a) {
     if ((a & 0xFFF80000u) == 0x04000000u) {
+        WaitForSpriteRam();
         return m_spriteRam[a & 0x7FFFF];
     }
     if ((a & 0xFFF00000u) == 0x04100000u) {
@@ -302,6 +311,7 @@ uint8 Machine::BusRead8(uint32 a) {
 }
 uint16 Machine::BusRead16(uint32 a) {
     if ((a & 0xFFF80000u) == 0x04000000u) {
+        WaitForSpriteRam();
         return Get16(&m_spriteRam[a & 0x7FFFE]);
     }
     if ((a & 0xFFF00000u) == 0x04100000u) {
@@ -315,6 +325,7 @@ uint16 Machine::BusRead16(uint32 a) {
 }
 uint32 Machine::BusRead32(uint32 a) {
     if ((a & 0xFFF80000u) == 0x04000000u) {
+        WaitForSpriteRam();
         return Get32(&m_spriteRam[a & 0x7FFFC]);
     }
     if ((a & 0xFFF00000u) == 0x04100000u) {
@@ -577,7 +588,7 @@ void Machine::WritePpu(uint32 offset, uint32 v, uint32 mask) {
                     }
                 }
                 m_dmaStatus |= 1;
-                m_spriteDmaDoneAt = Now() + 100; // (4 microseconds)
+                m_spriteDmaDoneAt = Now() + SpriteDmaCycles();
                 m_cpu.RequestYield();
             }
         }
@@ -603,8 +614,7 @@ void Machine::WritePpu(uint32 offset, uint32 v, uint32 mask) {
             if (NativeMakes()) {
                 // (its bytes the interface's, taken at the frame's end: TakeFromNative; its time as the model's)
                 m_charsOwed = true;
-                m_dmaStatus |= 2;
-                m_dmaDoneAt = Now() + 2500;
+                DmaStarted(2, CharDmaCycles(m_charDmaSource | (m_charDmaOther & 0x003F0000u)));
                 m_cpu.RequestYield();
             } else {
                 CharacterDma(m_charDmaSource | (m_charDmaOther & 0x003F0000u));
@@ -626,8 +636,7 @@ void Machine::WritePpu(uint32 offset, uint32 v, uint32 mask) {
                 // (its colours the interface's, taken at the frame's end: TakeFromNative; its time as the model's)
                 g_palDmas++;
                 m_coloursOwed.push_back({m_palDmaDest, m_palDmaLength | ((v & 1) << 16)});
-                m_dmaStatus |= 4;
-                m_dmaDoneAt = Now() + 2500;
+                DmaStarted(4, PaletteDmaCycles(m_palDmaLength | ((v & 1) << 16)));
                 m_cpu.RequestYield();
             } else {
                 PaletteDma(v);
@@ -714,6 +723,61 @@ void Machine::SpriteDma() {
     }
 }
 
+// --- what the DMAs take (with the bus's timing; without it, as the port had them before they were known) ---
+// A 95682A-2 main board's, as Coin-Op Collection measured them, in ticks of 32 cycles (docs/TIMING.md, "The video DMAs")
+
+// The object list's: 20 cycles an object, up to the 1024th, and 9 ticks for one
+uint64 Machine::SpriteDmaCycles() const {
+    return m_cpu.m_busTiming ? 268 + 20ull * std::min<uint32>(m_spriteCount, 1024) : 100;
+}
+// The character DMA's: set by its writes, 10 cycles for 4 bytes copied, 13.5 for 4 unpacked, and a part for the list and
+// for each transfer on it
+uint64 Machine::CharDmaCycles(uint32 listAddress) const {
+    if (!m_cpu.m_busTiming) {
+        return 2500;
+    }
+    uint64 cycles = 240;
+    for (uint32 i = 0; i < 0x1000; i += 3) {
+        const uint32 d1 = Get32(&m_charRam[((listAddress + i) * 4) & 0x7FFFFC]);
+        if (d1 & 0x01000000u) {
+            break;
+        }
+        const uint32 command = (d1 >> 21) & 7;
+        const uint64 length = static_cast<uint64>((d1 & 0x001FFFFFu) + 1) << 3;
+        cycles += 110 + (command == 0 ? length * 5 / 2 : command == 2 ? length * 339 / 100 : command == 3 ? length * 331 / 100 : 0);
+    }
+    return cycles;
+}
+// The colour DMA's: only in the lines' horizontal blanks, 82 colours in each, so that its time is in lines
+uint64 Machine::PaletteDmaCycles(uint32 length) const {
+    if (!m_cpu.m_busTiming) {
+        return 2500;
+    }
+    static constexpr uint64 kBlank = kCyclesPerLine * 162 / 546, kShown = kCyclesPerLine - kBlank, kPerBlank = 82;
+    const uint64 at = (Now() - m_frameStart) % kCyclesPerLine;
+    // (the blank's time still to come in this line, then what is left over in whole blanks and a part of one)
+    const uint64 from = std::max(at, kShown), here = kCyclesPerLine - from, needed = (length * kBlank + kPerBlank - 1) / kPerBlank;
+    if (needed <= here) {
+        return from - at + needed;
+    }
+    const uint64 rest = needed - here, lines = (rest - 1) / kBlank;
+    return kCyclesPerLine - at + lines * kCyclesPerLine + kShown + (rest - lines * kBlank);
+}
+// A character (2) or colour (4) DMA begun: with another still going they end as one, with one interrupt
+void Machine::DmaStarted(uint16 status, uint64 cycles) {
+    m_dmaStatus |= status;
+    m_dmaDoneAt = std::max(m_dmaDoneAt, Now() + cycles);
+}
+// The CPU reading sprite RAM while the object list's DMA has it waits for its end
+void Machine::WaitForSpriteRam() {
+    if ((m_dmaStatus & 1) && m_cpu.m_busTiming) {
+        const uint64 now = Now() + m_cpu.m_busExtra;
+        if (m_spriteDmaDoneAt > now) {
+            m_cpu.m_busExtra += static_cast<uint32>(m_spriteDmaDoneAt - now);
+        }
+    }
+}
+
 // The palette DMA: colours from the graphics SIMMs into colour RAM, faded as they go
 void Machine::PaletteDma(uint32 control) {
     g_palDmas++;
@@ -739,8 +803,7 @@ void Machine::PaletteDma(uint32 control) {
         native::PaletteEvent e{native::PaletteEvent::kTransfer, {source >> 1, m_palDmaDest, length, m_palDmaFade}};
         m_boardPaletteEvents.push_back(e);
     }
-    m_dmaStatus |= 4;
-    m_dmaDoneAt = Now() + 2500; // (100 microseconds: the DMA's real speed is not known)
+    DmaStarted(4, PaletteDmaCycles(length));
     m_cpu.RequestYield();
 }
 
@@ -787,6 +850,7 @@ uint32 Machine::CharDmaByte8(uint8 value, uint32 destination) {
 void Machine::CharacterDma(uint32 listAddress) {
     const std::vector<uint8> &g = m_rom.graphics;
     auto source = [&](uint32 at) -> uint8 { return at < g.size() ? g[at] : 0; };
+    const uint64 cycles = CharDmaCycles(listAddress); // (before its list can be written over)
     for (uint32 i = 0; i < 0x1000; i += 3) {
         const uint32 base = (listAddress + i) * 4;
         const uint32 d1 = Get32(&m_charRam[base & 0x7FFFFC]), d2 = Get32(&m_charRam[(base + 4) & 0x7FFFFC]),
@@ -862,8 +926,7 @@ void Machine::CharacterDma(uint32 listAddress) {
             break;
         }
     }
-    m_dmaStatus |= 2;
-    m_dmaDoneAt = Now() + 2500;
+    DmaStarted(2, cycles);
     m_cpu.RequestYield();
 }
 

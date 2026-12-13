@@ -7,6 +7,7 @@
 #include "state.h"
 
 #include <algorithm>
+#include <tuple>
 
 namespace cps3recomp::machine {
 
@@ -41,6 +42,30 @@ namespace {
         default: return static_cast<uint8_t>(lru | 0x0B);
         }
     }
+
+    // The board's chips (area 2: 16 bits wide to the CPU), by address, as measured: the states each piece (16 bits) of
+    // a read and of a write takes, in 64ths of a cycle (docs/TIMING.md, "The board's answers")
+    struct Device {
+        uint32_t from;
+        uint16_t read, write;
+    };
+    constexpr uint16_t k64ths(double cycles) {
+        return static_cast<uint16_t>(cycles * 64 + 0.5);
+    }
+    constexpr Device kDevices[] = {
+        {0x04000000, k64ths(9.91), k64ths(10)},    // sprite RAM
+        {0x04080000, k64ths(7.94), k64ths(8.11)},  // colour RAM
+        {0x040C0000, k64ths(3), k64ths(4)},        // the video chip's registers
+        {0x040E0000, k64ths(8.35), k64ths(6.98)},  // the sound chip's
+        {0x04100000, k64ths(19), k64ths(20)},    // character RAM
+        {0x04200000, k64ths(9), k64ths(9)},        // the graphics SIMMs (writes not measured)
+        {0x05000000, k64ths(3), k64ths(4)},        // the controls, the settings EEPROM
+        {0x05040000, k64ths(16.69), k64ths(18.2)}, // the text layer's RAM
+        {0x05050000, k64ths(8.35), k64ths(6.98)},  // ... and registers (not measured: as the chip's others)
+        {0x05060000, k64ths(3), k64ths(4)},        // the interrupts' acknowledgements (not measured: as the controls)
+    };
+    constexpr uint16_t kBootRom = k64ths(13.5);    // (a piece of the cartridge's boot flash)
+    constexpr uint16_t kRefresh = k64ths(0.235); // main RAM's refresh, a piece's share of it on average
 } // namespace
 
 void Bus::SetCCR(uint8_t v) {
@@ -53,15 +78,15 @@ void Bus::SetCCR(uint8_t v) {
     m_ccr = static_cast<uint8_t>(v & ~kPurge);
 }
 
-// A bus cycle's states in an area: 2, and the waits
+// A bus cycle's states in an area: 2, the waits, and one more the board takes of each
 unsigned Bus::CycleStates(unsigned area) const {
     const unsigned w = (m_wcr >> (area * 2)) & 3;
     if (w < 3) {
-        return 2 + w;
+        return 3 + w;
     }
     // (the long wait: area 0's AnLW, area 1's, or areas 2 and 3's AHLW)
     const unsigned shift = area == 0 ? 4 : area == 1 ? 6 : 8;
-    return 2 + 3 + ((m_bcr1 >> shift) & 3);
+    return 3 + 3 + ((m_bcr1 >> shift) & 3);
 }
 unsigned Bus::Width(unsigned area) const {
     if (area == 0) {
@@ -70,11 +95,51 @@ unsigned Bus::Width(unsigned area) const {
     const unsigned sz = (m_bcr2 >> (area * 2)) & 3;
     return sz == 1 ? 1 : sz == 2 ? 2 : 4;
 }
-unsigned Bus::External(uint32_t address, unsigned size) {
+unsigned Bus::Whole(unsigned sixtyFourths) {
+    const unsigned all = sixtyFourths + m_part;
+    m_part = static_cast<uint8_t>(all & 63);
+    return all >> 6;
+}
+Bus::Cycle Bus::External(uint32_t address, unsigned size, bool write) {
     const unsigned area = (address >> 25) & 3, width = Width(area);
     const unsigned pieces = size > width ? size / width : 1;
+    const unsigned idle = write ? 0 : std::max((m_wcr >> (8 + area * 2)) & 3, 1);
     busCycles += pieces;
-    return pieces * CycleStates(area);
+    switch (area) {
+    case 0:
+        // (the boot flash is 16 bits wide behind the area's 32)
+        return {Whole((size == 4 ? 2 : 1) * kBootRom), idle};
+    case 1:
+        return {pieces * CycleStates(area) + (((m_wcr >> 2) & 3) < 3 ? Whole(pieces * kRefresh) : 0), idle};
+    case 2: {
+        const uint32_t at = address & 0x07FFFFFFu;
+        const Device *device = kDevices;
+        for (const Device &d : kDevices) {
+            if (at < d.from) {
+                break;
+            }
+            device = &d;
+        }
+        return {Whole(pieces * (write ? device->write : device->read)), idle};
+    }
+    default: return {pieces * CycleStates(area), idle};
+    }
+}
+// A read from the bus, or the four of a cache line's fill, the idle cycles between them too: its time until the last
+// has come, and the idle cycles left after it
+std::pair<int64_t, int64_t> Bus::Reads(uint32_t address, unsigned size, bool fill) {
+    if (!fill) {
+        const Cycle c = External(address, size, false);
+        return {c.states, c.idle};
+    }
+    int64_t takes = 0;
+    unsigned idle = 0;
+    for (int i = 0; i < 4; i++) {
+        const Cycle c = External(address, 4, false);
+        takes += idle + c.states;
+        idle = c.idle;
+    }
+    return {takes, idle};
 }
 
 // Where an access is answered: the cache (a hit, or a line filled from the bus), the bus, or the chip itself
@@ -111,18 +176,17 @@ unsigned Bus::Begin(uint16_t opcode, uint32_t pc, uint64_t now) {
     m_lastFetch = pc;
     if ((pc & 2) == 0 || !next) {
         const int64_t asked = next ? t - 2 : t - 1;
-        int64_t takes = 1;
+        int64_t takes = 1, idle = 0;
         const Place place = Look(pc & ~3u, true);
-        switch (place) {
-        case Place::Filled: takes = 4 * External(pc & ~3u, 4); break;
-        case Place::Bus: takes = External(pc & ~3u, 4); break;
-        default: break;
+        if (place == Place::Filled || place == Place::Bus) {
+            std::tie(takes, idle) = Reads(pc & ~3u, 4, place == Place::Filled);
+            idle += place == Place::Bus; // (a fetch past the cache: a cycle more before the next)
         }
         const int64_t start = place == Place::Hit ? std::max(asked, m_cacheFree) : std::max({asked, m_cacheFree, m_busFree});
         const int64_t done = start + takes;
         if (place != Place::Hit) {
-            m_cacheFree = m_busFree = done;
-            m_lastWrite = false;
+            m_cacheFree = done;
+            m_busFree = done + idle;
         }
         stall = std::max<int64_t>(0, done - t);
     }
@@ -148,15 +212,19 @@ unsigned Bus::Read(uint32_t address, unsigned size) {
         m_ma += 1;
         return 0;
     }
-    int64_t start = std::max(m_ma, m_cacheFree), takes = 1;
+    int64_t start = std::max(m_ma, m_cacheFree), takes = 1, idle = 0;
     if (place != Place::Hit) {
-        takes = External(address, place == Place::Filled ? 4 : size) * (place == Place::Filled ? 4 : 1);
+        std::tie(takes, idle) = Reads(address, size, place == Place::Filled);
+        if (place == Place::Filled) {
+            takes += idle + 1; // (a line filled for data: the pipeline goes on a cycle after the bus is done with it)
+            idle = 0;
+        }
         start = std::max(start, m_busFree);
-        m_lastWrite = false;
     }
     const int64_t done = start + takes;
     if (place != Place::Hit) {
-        m_cacheFree = m_busFree = done;
+        m_cacheFree = done;
+        m_busFree = done + idle;
     }
     const int64_t stall = done - (m_ma + 1);
     if (stall > 0) {
@@ -183,21 +251,10 @@ unsigned Bus::Write(uint32_t address, unsigned size) {
         m_ma += 1;
         return 0;
     }
-    // Passed on: the pipeline waits until its bus cycle begins, 2 cycles after it is asked for at the soonest, and
-    // goes on (a line in the cache is updated, its tag as it is; the cache's hits go on meanwhile). One asked for in
-    // the last state of a write the bus controller does twice (the model's: its bus cycle taken while the other ends)
-    const uint64_t before = busCycles;
-    const int64_t asked = std::max(m_ma, m_cacheFree), states = External(address, size);
-    int64_t begins;
-    if (m_lastWrite && asked == m_busFree - 1) {
-        busCycles += busCycles - before;
-        begins = m_busFree + states;
-        m_busFree = begins + states;
-    } else {
-        begins = std::max(asked + 2, m_busFree);
-        m_busFree = begins + states;
-    }
-    m_lastWrite = true;
+    // Passed on: the pipeline waits until its bus cycle begins and goes on (a line in the cache is updated, its tag as it is; the cache's hits go on meanwhile)
+    const int64_t asked = std::max(m_ma, m_cacheFree), states = External(address, size, true).states;
+    const int64_t begins = std::max(asked, m_busFree);
+    m_busFree = begins + states;
     const int64_t stall = begins - m_ma;
     m_ma = begins + 1;
     charged += static_cast<uint64_t>(stall);
@@ -227,7 +284,7 @@ void Bus::Serialize(Archive &ar) {
     ar.Pod(m_cacheFree);
     ar.Pod(m_busFree);
     ar.Pod(m_ma);
-    ar.Pod(m_lastWrite);
+    ar.Pod(m_part);
     ar.Pod(m_readWaited);
     ar.Pod(m_lastFetch);
     ar.Pod(m_prevMemory);

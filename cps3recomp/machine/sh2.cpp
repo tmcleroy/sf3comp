@@ -406,6 +406,25 @@ void SH2::Write16(uint32 a, uint16 v) {
 }
 void SH2::Write32(uint32 a, uint32 v) {
     static const bool bench = getenv("CPS3RECOMP_BENCH") != nullptr;
+    // (debugging aid, CPS3RECOMP_SPEED_LOG=ADDRESS: the long the program counts its spare passes in, logged a frame at a
+    // time: the frame, when its first pass was counted (cycles from the vertical blank), the passes,
+    // and when the count began (the vertical blank's handler done); the interpreter
+    // only: tools/timing/stage_speed.py)
+    static const uint32 spare = getenv("CPS3RECOMP_SPEED_LOG") ? static_cast<uint32>(strtoul(getenv("CPS3RECOMP_SPEED_LOG"), nullptr, 16)) : 0;
+    if (spare && (a & 0xDFFFFFFFu) == spare) [[unlikely]] {
+        static uint32 last = 0;
+        static uint64 frame = 0, first = 0, began = 0;
+        const uint64 at = static_cast<uint64>(m_machine.FramePosition() * Machine::kLines * Machine::kCyclesPerLine + 0.5);
+        if (v == 0) {
+            fprintf(stderr, "SPEED %llu %llu %u %llu\n", static_cast<unsigned long long>(frame), static_cast<unsigned long long>(first), last, static_cast<unsigned long long>(began));
+            first = 0;
+            frame = m_machine.Frame();
+            began = at;
+        } else if (!first) {
+            first = at;
+        }
+        last = v;
+    }
     if (bench && (a & 0xDFFFFFFFu) == 0x0207FFF0u) [[unlikely]] {
         fprintf(stderr, "STATUS code=%08x cycle=%llu\n", v, static_cast<unsigned long long>(m_machine.TimeNow() + m_busExtra));
     }
