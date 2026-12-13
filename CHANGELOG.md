@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Set up buttons during an online match**: the match's own menu (Esc) has it now, on its Match tab. It changes only
+  your own buttons, at once, and the match goes on meanwhile (a tag team battle waits).
+
 ## 0.4.0-beta.1
 
 **Less input lag, online and off, the alternative modes in every 3rd Strike, buttons set up from inside the game, and

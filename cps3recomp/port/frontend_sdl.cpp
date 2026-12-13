@@ -876,6 +876,18 @@ int RunWindowed(Port &port) {
     // The menu's Set up buttons (recomp-common's button_panel.h): over the menu, which stays open, every key and gamepad
     // event its until it closes; what it sets goes into the bindings at once and into settings.ini
     recomp::sdl::ButtonSetup buttonSetup;
+    // (online, in place of the match's menu while it is open: the game goes on under it)
+    port.onlinePanel = [&](uint32_t *pixels, int w, int h) {
+        if (!buttonSetup.IsOpen()) {
+            return false;
+        }
+        buttonSetup.Draw(pixels, w, h, SDL_GetTicks(), port.menu.Compact());
+        return true;
+    };
+    struct PanelGone { // (it draws what is this function's own: gone with it)
+        Port &port;
+        ~PanelGone() { port.onlinePanel = [](uint32_t *, int, int) { return false; }; }
+    } panelGone{port};
     auto buttonSetupEvent = [&](const SDL_Event &ev) {
         switch (ev.type) {
         case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: case SDL_EVENT_TEXT_INPUT:
@@ -1589,8 +1601,11 @@ int RunWindowed(Port &port) {
                 const size_t count = static_cast<size_t>(ow) * oh;
                 onlineMenuPicture.assign(count, 0xFF000000u);
                 onlineMenuWhite.assign(count, 0xFFFFFFFFu);
-                port.menu.Draw(onlineMenuPicture.data(), ow, oh);
-                port.menu.Draw(onlineMenuWhite.data(), ow, oh);
+                for (std::vector<uint32_t> *under : {&onlineMenuPicture, &onlineMenuWhite}) {
+                    if (!port.onlinePanel(under->data(), ow, oh)) {
+                        port.menu.Draw(under->data(), ow, oh);
+                    }
+                }
                 for (size_t i = 0; i < count; i++) {
                     const uint32_t black = onlineMenuPicture[i], white = onlineMenuWhite[i];
                     const unsigned through = ((white >> 8) & 0xFF) - ((black >> 8) & 0xFF); // (how much of what is under shows)
@@ -1599,26 +1614,34 @@ int RunWindowed(Port &port) {
                 presenter.SetOverlay(onlineMenuPicture.data(), ow, oh);
                 onlineMenuShown = true;
             }
-        } else if (onlineMenuShown) {
-            onlineMenuShown = false;
-            presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchKeptWidth, touchKeptHeight);
+            menuPlace = {0, 0, static_cast<float>(width), static_cast<float>(height), ow, oh}; // (Set up buttons' mouse)
+        } else {
+            if (onlineMenuShown) {
+                onlineMenuShown = false;
+                presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchKeptWidth, touchKeptHeight);
+            }
+            if (port.net && port.menu.OnlineOpen()) {
+                menuPlace = {where.x, where.y, where.w, where.h, port.ShownWidth(), +Video::kHeight}; // (on the game's picture)
+            }
         }
 
-        // Set up buttons asked for in the menu: over it, the menu open beneath (the game stands still)
+        // Set up buttons asked for in the menu: over it, the menu open beneath (the game stands still; online it goes on)
         if (port.buttonSetupAsked) {
             port.buttonSetupAsked = false;
-            if (!port.net) {
-                if (!port.menu.IsOpen()) {
-                    port.menu.Open(true);
-                    menuBase.clear();
-                }
-                buttonSetup.Start(ButtonSetupSteps(), Players(), playerOf, [&](int player, bool gamepad, int action) {
+            if (!port.net && !port.menu.IsOpen()) {
+                port.menu.Open(true);
+                menuBase.clear();
+            }
+            if (!port.net || port.menu.OnlineOpen()) {
+                // (online: for those playing on this machine, whose controls are its first players')
+                const int players = port.net ? 1 : Players();
+                buttonSetup.Start(ButtonSetupSteps(), players, playerOf, [&](int player, bool gamepad, int action) {
                     return gamepad ? recomp::sdl::PanelInput{g_bindings.pad[player][action].button, g_bindings.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
                                    : recomp::sdl::PanelInput{-1, -1, g_bindings.key[player][action]};
                 });
             }
         }
-        if (buttonSetup.IsOpen() && (!port.menu.IsOpen() || port.net)) {
+        if (buttonSetup.IsOpen() && !(port.net ? port.menu.OnlineOpen() : port.menu.IsOpen())) {
             buttonSetup = recomp::sdl::ButtonSetup(); // (the menu gone from under it: a match begun, say)
         }
         // The CRT picture asked for in the menu: the menu closed, the grid in place of the game (which doesn't run)
