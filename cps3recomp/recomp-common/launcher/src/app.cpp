@@ -28,6 +28,7 @@
 #include "chime.h"
 #include "video_keys.h"
 #include "folders.h"
+#include "game_covers.h"
 #include "gamepads.h"
 #include "i18n.h"
 #include "icon.h"
@@ -309,6 +310,24 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     // (the games' menu offers Restart and Shut down the computer, writing the request here: the Start up card's)
     set_variable("RECOMP_POWER_FILE",
                  prefs.get("launcher", "power_menu") == "1" ? launcher::power_request_file(prefs.path().parent_path()).u8string() : std::string());
+    // (its covers, for a game that shows them beside its picture: its own, else its game's, as its tile's)
+    std::vector<std::filesystem::path> covers;
+    if (the_collection()) {
+        const auto covers_of = [&prefs](const Target& one) {
+            return launcher::game_covers(launcher::covers_folder(prefs.path().parent_path()), one.id,
+                                         std::atoi(prefs.get("covers", one.id).c_str()) - 1,
+                                         static_cast<int>(launcher::cover_names(one.cover_name).size()));
+        };
+        covers = covers_of(target);
+        if (covers.empty() && !target.mod_of.empty()) {
+            for (const Target& other : targets()) {
+                if (other.id == target.mod_of) {
+                    covers = covers_of(other);
+                }
+            }
+        }
+    }
+    set_variable(recomp::covers::kEnvironment, recomp::covers::Listed(covers));
     if (about.mute_argument && prefs.get("audio", "muted") == "1") {
         arguments.push_back(about.mute_argument);
     }
