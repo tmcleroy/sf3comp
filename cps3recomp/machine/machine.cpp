@@ -430,6 +430,9 @@ uint32 Machine::ReadMasked(uint32 a, uint32 mask) {
         const uint32 word = (a - 0x05040000u) / 4;
         return (static_cast<uint32>(m_ssRam[word * 2]) << 16) | m_ssRam[word * 2 + 1];
     }
+    if (a >= 0x05050000u && a < 0x0505002Cu) {
+        return 0xFF00FF00u; // (what the text layer's registers read as on a board)
+    }
     if (a >= 0x06000000u && a < 0x07000000u) {
         return ReadProgramFlash(a, mask, true);
     }

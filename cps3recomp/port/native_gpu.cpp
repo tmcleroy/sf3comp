@@ -290,8 +290,8 @@ SDL_GPUCommandBuffer *NativeGpu::Draw(SDL_GPUCommandBuffer *cmd, const cps3recom
     const uint32_t columns = static_cast<uint32_t>(std::max(f.bufferWidth, guest ? f.guestBufferWidth : 0));
     const uint32_t tilesParams[8] = {columns, static_cast<uint32_t>(f.bufferHeight), static_cast<uint32_t>(f.tiles.size()), m_rowStartsData[kRows],
                                      guest ? static_cast<uint32_t>(f.guestBufferHeight) : 0u, 0, 0, 0};
-    const uint32_t fx = (f.screen.zoomX << 16) / 0x40, fy = (f.screen.zoomY << 16) / 0x40;
-    const uint32_t gfx = guest ? (f.guestScreen.zoomX << 16) / 0x40 : 0, gfy = guest ? (f.guestScreen.zoomY << 16) / 0x40 : 0;
+    const uint32_t fx = f.screen.StepX(), fy = f.screen.StepY();
+    const uint32_t gfx = guest ? f.guestScreen.StepX() : 0, gfy = guest ? f.guestScreen.StepY() : 0;
     const int32_t resolveParams[12] = {f.width, f.height, static_cast<int32_t>(fx), static_cast<int32_t>(fy), f.margin, f.textScrollY,
                                        static_cast<int32_t>(f.textPalette), guest ? 1 : 0, static_cast<int32_t>(gfx), static_cast<int32_t>(gfy), bands ? 1 : 0, 0};
     // One upload of everything
