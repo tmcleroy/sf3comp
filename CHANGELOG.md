@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Launcher: messages from the developer**: news about the port (online play being down, say) in a strip like the new
+  version's, with Dismiss until the launcher is next opened, or for good with "Do not show again". Read from GitHub when
+  the launcher opens, with the update check, and switched off with it.
 - **Set up buttons during an online match**: the match's own menu (Esc) has it now, on its Match tab. It changes only
   your own buttons, at once, and the match goes on meanwhile (a tag team battle waits).
 

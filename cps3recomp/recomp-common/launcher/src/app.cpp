@@ -920,6 +920,17 @@ App::App(SDL_Window* window)
         updater_->check();  // (a test's list of releases: checked for pictures too)
     }
 #endif
+#ifdef LAUNCHER_MESSAGES_URL
+#ifdef __ANDROID__
+    const char* platform = "android";
+#else
+    const char* platform = launcher::Updater::platform();
+#endif
+    messages_ = std::make_unique<launcher::Messages>(LAUNCHER_MESSAGES_URL, LAUNCHER_PROJECT, LAUNCHER_VERSION, platform, wake);
+    if (std::getenv("RECOMP_MESSAGES")) {
+        messages_->load();  // (a test's messages: read for pictures too)
+    }
+#endif
 }
 
 App::~App() {
@@ -966,6 +977,11 @@ bool App::busy() const {
     }
 #ifdef LAUNCHER_UPDATE_REPO
     if (updater_->busy()) {
+        return true;
+    }
+#endif
+#ifdef LAUNCHER_MESSAGES_URL
+    if (messages_->busy()) {
         return true;
     }
 #endif
@@ -2572,6 +2588,10 @@ void App::frame() {
         ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
         top += update_banner(viewport->Size.x);
 #endif
+#ifdef LAUNCHER_MESSAGES_URL
+        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
+        top += message_banner(viewport->Size.x, top > px(kBar));
+#endif
         ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
         page(viewport->Size.x, height - top);
         ImGui::End();
@@ -2582,8 +2602,13 @@ void App::frame() {
     ImGui::GetWindowDrawList()->AddRectFilled(viewport->Pos + ImVec2(px(sidebar_width()) - 1.0f, 0), viewport->Pos + ImVec2(px(sidebar_width()), height),
                                               p.separator);
     sidebar(height);
+    float top = 0.0f;
+#ifdef LAUNCHER_MESSAGES_URL
     ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(px(sidebar_width()), 0));
-    page(viewport->Size.x - px(sidebar_width()), height);
+    top = message_banner(viewport->Size.x - px(sidebar_width()), false);
+#endif
+    ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(px(sidebar_width()), top));
+    page(viewport->Size.x - px(sidebar_width()), height - top);
     ImGui::End();
     popup_was_open_ = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 }
@@ -2611,6 +2636,11 @@ void App::set_interactive() {
 #ifdef LAUNCHER_UPDATE_REPO
     if (prefs_.get("update", "check") != "0" && updater_->status().state == launcher::Updater::State::Idle) {
         updater_->check();
+    }
+#endif
+#ifdef LAUNCHER_MESSAGES_URL
+    if (prefs_.get("update", "check") != "0") {  // (the one switch for asking GitHub anything when the launcher opens)
+        messages_->load();
     }
 #endif
 }
@@ -6305,7 +6335,7 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     if (!news) {
         inset_separator(width);
         bool on = prefs_.get("update", "check") != "0";
-        row(width, "Check when the launcher opens", "Asks GitHub for the list of releases, once each time the launcher opens. Nothing is downloaded until you choose Update.",
+        row(width, "Check when the launcher opens", "Asks GitHub for the list of releases and any message from the developer, once each time the launcher opens. No update is downloaded until you choose Update.",
             42.0f, 24.0f, [&] {
                 if (ui::toggle("##update-check", on)) {
                     prefs_.set("update", "check", on ? "0" : "1");
@@ -6319,6 +6349,38 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     }
 }
 
+// A strip of notice_color() under the tabs, with its words and, at the right (`roomy`) or under them where there's no
+// room beside them, its controls, `controls` wide and drawn by `draw` from their top left corner. Returns its height.
+float App::notice_strip(const char* name, float width, const std::string& title, const std::string& detail, bool roomy, float controls,
+                        float control_height, const std::function<void(ImVec2)>& draw) {
+    const float open = ui::animate(ImHashStr(name), 1.0f, 10.0f);
+    const float side = roomy ? px(24) : px(16);
+    const float words = roomy ? width - side * 2 - controls - px(24) : width - side * 2;
+    const ImVec2 title_size = ui::text_size(title.c_str(), Font::Semibold, 16.0f, words);
+    const ImVec2 detail_size = detail.empty() ? ImVec2(0, -px(2)) : ui::text_size(detail.c_str(), Font::Regular, ui::size::kDetail, words);
+    const float text_height = title_size.y + px(2) + detail_size.y;
+    const float height = std::round(roomy ? std::max(text_height, std::max(px(36), control_height)) + px(22) : text_height + px(10) + control_height + px(22));
+    const float visible = std::round(height * open);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 at = origin - ImVec2(0, height - visible);  // (it comes down from behind the tabs)
+    ImGui::PushClipRect(origin, origin + ImVec2(width, visible), true);
+    ImGui::GetWindowDrawList()->AddRectFilled(at, at + ImVec2(width, height), ui::notice_color());
+    const float text_top = roomy ? std::round((height - text_height) / 2) : px(11);
+    ImGui::SetCursorScreenPos(at + ImVec2(side, text_top));
+    ui::text(title.c_str(), Font::Semibold, 16.0f, ui::notice_ink(), words);
+    if (!detail.empty()) {
+        ImGui::SetCursorScreenPos(at + ImVec2(side, text_top + title_size.y + px(2)));
+        ui::text(detail.c_str(), Font::Regular, ui::size::kDetail, ui::notice_ink(), words);
+    }
+    const ImVec2 control = at + (roomy ? ImVec2(width - side - controls, std::round((height - control_height) / 2)) : ImVec2(side, px(11) + text_height + px(10)));
+    ImGui::SetCursorScreenPos(control);
+    ImGui::PushID(name);
+    draw(control);
+    ImGui::PopID();
+    ImGui::PopClipRect();
+    return visible;
+}
+
 // The Tabs layout's word of a new version: in a drawer of the Library's, or a card, players didn't notice it
 float App::update_banner(float width) {
     using State = launcher::Updater::State;
@@ -6330,15 +6392,12 @@ float App::update_banner(float width) {
     }
     const bool failed = status.state == State::Failed && update_tried_;
     const bool shown = update_news() || failed;
-    const ImGuiID slide = ImHashStr("update-banner");
     if (!shown) {
-        ui::set_value(slide, 0.0f);
+        ui::set_value(ImHashStr("update-banner"), 0.0f);
         return 0.0f;
     }
-    const float open = ui::animate(slide, 1.0f, 10.0f);
     const bool running = any_running();
     const bool working = status.state == State::Installing || status.state == State::Installed;
-    const bool roomy = width >= px(760);
     const std::string title = failed                             ? std::string(Tr("The update didn't work"))
                               : status.state == State::Installed ? TrFormat("Version {}, installed", {status.version})
                                                                  : TrFormat("Version {} is out", {status.version});
@@ -6348,57 +6407,102 @@ float App::update_banner(float width) {
     } else if (status.state == State::Available && collection_ && own_page(std::clamp(page_, 0, page_count() - 1)) == Page::Online) {
         detail = Tr("Both players of a match need the same version. Update to play the players who have the new one.");
     }
-    // (the buttons at the right, or under the words where there's no room beside them)
-    const float side = roomy ? px(24) : px(16);
     const float controls = px(working ? 250 : failed ? 130 : 250);
-    const float words = roomy ? width - side * 2 - controls - px(24) : width - side * 2;
-    const ImVec2 title_size = ui::text_size(title.c_str(), Font::Semibold, 16.0f, words);
-    const ImVec2 detail_size = ui::text_size(detail.c_str(), Font::Regular, ui::size::kDetail, words);
-    const float text_height = title_size.y + px(2) + detail_size.y;
     const float control_height = working ? px(6) : px(36);
-    const float height = std::round(roomy ? std::max(text_height, px(36)) + px(22) : text_height + px(10) + control_height + px(22));
-    const float visible = std::round(height * open);
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 at = origin - ImVec2(0, height - visible);  // (it comes down from behind the tabs)
-    ImGui::PushClipRect(origin, origin + ImVec2(width, visible), true);
-    ImGui::GetWindowDrawList()->AddRectFilled(at, at + ImVec2(width, height), ui::notice_color());
-    ImGui::SetCursorScreenPos(at + ImVec2(side, roomy ? std::round((height - text_height) / 2) : px(11)));
-    ui::text(title.c_str(), Font::Semibold, 16.0f, ui::notice_ink(), words);
-    ImGui::SetCursorScreenPos(at + ImVec2(side, (roomy ? std::round((height - text_height) / 2) : px(11)) + title_size.y + px(2)));
-    ui::text(detail.c_str(), Font::Regular, ui::size::kDetail, ui::notice_ink(), words);
-    const ImVec2 control = at + (roomy ? ImVec2(width - side - controls, std::round((height - control_height) / 2)) : ImVec2(side, px(11) + text_height + px(10)));
-    ImGui::SetCursorScreenPos(control);
-    ImGui::PushID("update-banner");
-    if (working) {
-        const float filled = std::clamp(static_cast<float>(status.fraction), 0.0f, 1.0f) * controls;
-        ImDrawList* list = ImGui::GetWindowDrawList();
-        list->AddRectFilled(control, control + ImVec2(controls, control_height), ui::fade(ui::notice_ink(), 0.25f), control_height / 2);
-        if (filled > 0.0f) {
-            list->AddRectFilled(control, control + ImVec2(std::max(filled, control_height), control_height), ui::notice_ink(), control_height / 2);
-        }
-    } else if (failed) {
-        if (ui::button("Check now", Kind::Notice, 130.0f, !updater_->busy())) {
-            updater_->check();
-        }
-    } else {
-        const bool releases = status.state == State::NotInstalled;
-        if (ui::button(releases ? "Releases" : "What's new", Kind::NoticeQuiet, 120.0f, !status.notes_url.empty()) && interactive_) {
-            SDL_OpenURL(status.notes_url.c_str());  // (pictures for a test open nothing)
-        }
-        ImGui::SameLine(0.0f, px(10));
-        if (releases) {
-            // (Android, a release without checksums: the new APK, for the browser to download)
-            if (!status.download_url.empty() && ui::button("Download", Kind::Notice, 120.0f) && interactive_) {
-                SDL_OpenURL(status.download_url.c_str());
+    return notice_strip("update-banner", width, title, detail, width >= px(760), controls, control_height, [&](ImVec2 control) {
+        if (working) {
+            const float filled = std::clamp(static_cast<float>(status.fraction), 0.0f, 1.0f) * controls;
+            ImDrawList* list = ImGui::GetWindowDrawList();
+            list->AddRectFilled(control, control + ImVec2(controls, control_height), ui::fade(ui::notice_ink(), 0.25f), control_height / 2);
+            if (filled > 0.0f) {
+                list->AddRectFilled(control, control + ImVec2(std::max(filled, control_height), control_height), ui::notice_ink(), control_height / 2);
             }
-        } else if (ui::button(status.state == State::Downloaded ? "Install" : "Update", Kind::Notice, 120.0f, !running)) {
-            updater_->install();
+        } else if (failed) {
+            if (ui::button("Check now", Kind::Notice, 130.0f, !updater_->busy())) {
+                updater_->check();
+            }
+        } else {
+            const bool releases = status.state == State::NotInstalled;
+            if (ui::button(releases ? "Releases" : "What's new", Kind::NoticeQuiet, 120.0f, !status.notes_url.empty()) && interactive_) {
+                SDL_OpenURL(status.notes_url.c_str());  // (pictures for a test open nothing)
+            }
+            ImGui::SameLine(0.0f, px(10));
+            if (releases) {
+                // (Android, a release without checksums: the new APK, for the browser to download)
+                if (!status.download_url.empty() && ui::button("Download", Kind::Notice, 120.0f) && interactive_) {
+                    SDL_OpenURL(status.download_url.c_str());
+                }
+            } else if (ui::button(status.state == State::Downloaded ? "Install" : "Update", Kind::Notice, 120.0f, !running)) {
+                updater_->install();
+            }
         }
-    }
-    ImGui::PopID();
-    ImGui::PopClipRect();
-    return visible;
+    });
 }
+
+#ifdef LAUNCHER_MESSAGES_URL
+// The maintainer's messages (messages.h), one at a time in the file's order: Dismiss shows the next. One dismissed comes
+// back when the launcher is next opened, unless "Do not show again" was ticked: that is kept by its id, so it says
+// nothing about the messages after it.
+float App::message_banner(float width, bool below_another) {
+    const std::vector<launcher::Message>& list = messages_->list();
+    const auto found = std::find_if(list.begin(), list.end(), [&](const launcher::Message& one) {
+        return !messages_closed_.count(one.id) && !prefs_.has("messages", one.id);
+    });
+    if (found == list.end()) {
+        return 0.0f;
+    }
+    const launcher::Message& message = *found;
+    const std::string name = "message-" + message.id;
+    if (message_shown_ != message.id) {
+        message_shown_ = message.id;
+        message_never_ = false;
+        ui::set_value(ImHashStr(name.c_str()), 0.0f);  // (each slides in)
+    }
+    const launcher::Message::Words words = message.in(recomp::i18n::Current());
+    const std::string link = message.link.empty() ? "" : words.button.empty() ? std::string(Tr("Read more")) : words.button;
+    const float gap = px(10);
+    const float link_width = link.empty() ? 0.0f : std::max(px(120), ui::text_size(link.c_str(), Font::Semibold, ui::size::kBody).x + px(36));
+    const float dismiss_width = std::max(px(120), ui::text_size(Tr("Dismiss"), Font::Semibold, ui::size::kBody).x + px(36));
+    const float buttons = dismiss_width + (link.empty() ? 0.0f : link_width + gap);
+    const float never = ui::check_box_width("Do not show again");
+    // (the box beside the buttons, or over them on a screen too narrow for all three)
+    const float row_width = never + px(18) + buttons;
+    const bool one_row = row_width <= width - px(32);
+    const float controls = one_row ? row_width : std::max(never, buttons);
+    const bool roomy = width - controls - px(72) >= px(340);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float height = notice_strip(name.c_str(), width, words.title, words.text, roomy, controls, one_row ? px(36) : px(72), [&](ImVec2 at) {
+        // (under the words, the buttons come first and the box after them, as the words are at the left)
+        const bool box_first = roomy || !one_row;
+        ImGui::SetCursorScreenPos(at + ImVec2(box_first ? 0.0f : buttons + px(18), 0));
+        if (ui::check_box("##never", "Do not show again", message_never_, ui::notice_ink())) {
+            message_never_ = !message_never_;
+        }
+        ImGui::SetCursorScreenPos(at + (!one_row ? ImVec2(0, px(36)) : ImVec2(box_first ? never + px(18) : 0.0f, 0)));
+        if (!link.empty()) {
+            if (ui::button((link + "###link").c_str(), Kind::NoticeQuiet, link_width / ui::scale()) && interactive_) {
+                SDL_OpenURL(message.link.c_str());  // (pictures for a test open nothing)
+            }
+            ImGui::SameLine(0.0f, gap);
+        }
+        if (ui::button("Dismiss", Kind::Notice, dismiss_width / ui::scale())) {
+            messages_closed_.insert(message.id);
+            if (message_never_) {
+                prefs_.set("messages", message.id, "hidden");
+                prefs_.save();
+            }
+            if (ui::focus_shown()) {
+                focus_sidebar_ = true;  // (the ring was on a button that is gone: to the tab)
+            }
+            ui::request_frames(2);
+        }
+    });
+    if (below_another) {
+        ImGui::GetWindowDrawList()->AddRectFilled(origin, origin + ImVec2(width, std::min(height, px(1))), ui::fade(ui::notice_ink(), 0.35f));
+    }
+    return height;
+}
+#endif
 
 void App::show_update() {
     page_ = 0;
