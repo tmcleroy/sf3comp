@@ -34,7 +34,7 @@ Generation) and `sfiii2n` (2nd Impact), any of them; `sfiii3n` too for 3rd Strik
 
 - **Checked against the original:** The translated code is compared with an interpreter block by block (registers, cycles and RAM), and each hand-written routine is compared call by call with the game's own code (registers, RAM and hardware writes).
 - **Fully native picture and sound, from the game's own drawing and sound code:** No emulator runs and no video or sound chip is emulated: the game hands its frames and voices straight to the port's own renderer and mixer. The board's chips are modelled only as the reference the checks compare against.
-- **An optional arcade timing mode:** that slows the CPU where the real board's bus, cache and pipeline do, measured against jotego's CPS-3 core for the MiSTer run in simulation: within a frame of it over start-up and attract mode.
+- **Arcade timing:** the CPU slows down where the real board's bus, cache and pipeline do. 3rd Strike's work in a frame ends within 2% of a real CPS-3 board's on all 19 stages compared, against Coin-Op Collection's published measurements.
 - **Modes the board never had:** tag team battle (including two against two for four players), ring out, and endless battle on stages that scroll one into the next.
 - **The whole trilogy:** New Generation and 2nd Impact are fully playable in the same app, each with training mode, widescreen and rollback online. I recomped them to add their stages to 3rd strike and ended up making both games playable as well.
 - **Match replays:** every match is kept, and you can take control from any moment of a replay.
@@ -138,8 +138,8 @@ playable by either player.
 - **The Dreamcast version's arranged music** (3rd Strike): put your own disc image of the Dreamcast 3rd Strike (a .cue or
   .gdi with its tracks, or their .zip or .7z) beside the ROM set and choose Custom soundtrack → Dreamcast arranged; its
   arranged stage themes play in place of the board's ([docs/DREAMCAST_MUSIC.md](docs/DREAMCAST_MUSIC.md)).
-- **Arcade timing** (on by default): the processor slows down where the real board does, checked frame by frame
-  against a cycle-accurate model of it ([docs/TIMING.md](docs/TIMING.md)).
+- **Arcade timing** (on by default): the processor slows down where the real board does, checked against a real
+  board's published measurements ([docs/TIMING.md](docs/TIMING.md)).
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game, and restart or
   shut the computer down from the game's menu, so a stick is all it needs (the launcher's Start up card).
 - **A launcher** that checks your ROM set, sets every feature and both players' controls, hosts and joins online
@@ -231,7 +231,8 @@ from the game, ever, and never a key). Security reports go by [SECURITY.md](SECU
 - The program cipher and the board's drawing rules follow MAME's CPS-3 driver (BSD-3-Clause; the cipher is Andreas
   Naive's work); no MAME code is here.
 - The arcade timing follows [jtcores](https://github.com/jotego/jtcores)' SH7604 model in jotego's CPS-3 core
-  (GPL-3.0-or-later).
+  (GPL-3.0-or-later), and its memory and DMA times are a real board's, as
+  [Coin-Op Collection](https://www.patreon.com/atrac17/posts/coin-op-present-178070412) (atrac17) measured them.
 - Names for the game's routines come from the PlayStation 2 decompilation (crowded-street/3s-decomp); some of the
   training mode's memory addresses from Grouflon's [3rd_training_lua](https://github.com/Grouflon/3rd_training_lua).
   No code of either is here.

@@ -14,8 +14,8 @@
 //   six LRU bits per entry choosing the way to fill. A hit is a cycle. A read miss fills the line from the bus, a long
 //   at a time, and the pipeline waits for all of it. The cache-through space (20000000-3FFFFFFF) is always the bus.
 //   CCR's ID or OD leave instruction fetches or data out of it; TW makes it two ways and the cache RAM.
-// - The bus: a bus cycle is 2 states, its area's waits and a state more the board takes (WCR's Wn: none, 1 or 2, or with 3 the long wait, 3 to 6 by
-//   BCR1's AnLW), one for each piece of an area narrower than the access (BCR2's AnSZ; area 0 is 32 bits wide on the
+// - The bus: a bus cycle is 2 states, its area's waits and a state more the board takes (WCR's Wn: none, 1 or 2, or
+//   with 3 the long wait, 3 to 6 by BCR1's AnLW), one for each piece of an area narrower than the access (BCR2's AnSZ; area 0 is 32 bits wide on the
 //   CPS-3), and after a read the idle cycles the area asks for (WCR's IWn: 2 on this board, after every read, as the
 //   board's own CPU does it). A read holds the pipeline until its data has come, and a fill or a read through the cache
 //   waits for the bus to be free. A write is passed on: the pipeline waits until its bus cycle begins and goes on, its

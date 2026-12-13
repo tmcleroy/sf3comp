@@ -57,14 +57,14 @@ namespace {
         {0x04080000, k64ths(7.94), k64ths(8.11)},  // colour RAM
         {0x040C0000, k64ths(3), k64ths(4)},        // the video chip's registers
         {0x040E0000, k64ths(8.35), k64ths(6.98)},  // the sound chip's
-        {0x04100000, k64ths(19), k64ths(20)},    // character RAM
+        {0x04100000, k64ths(19), k64ths(20)},      // character RAM
         {0x04200000, k64ths(9), k64ths(9)},        // the graphics SIMMs (writes not measured)
         {0x05000000, k64ths(3), k64ths(4)},        // the controls, the settings EEPROM
         {0x05040000, k64ths(16.69), k64ths(18.2)}, // the text layer's RAM
         {0x05050000, k64ths(8.35), k64ths(6.98)},  // ... and registers (not measured: as the chip's others)
         {0x05060000, k64ths(3), k64ths(4)},        // the interrupts' acknowledgements (not measured: as the controls)
     };
-    constexpr uint16_t kBootRom = k64ths(13.5);    // (a piece of the cartridge's boot flash)
+    constexpr uint16_t kBootRom = k64ths(13.5);  // (a piece of the cartridge's boot flash)
     constexpr uint16_t kRefresh = k64ths(0.235); // main RAM's refresh, a piece's share of it on average
 } // namespace
 
@@ -251,7 +251,8 @@ unsigned Bus::Write(uint32_t address, unsigned size) {
         m_ma += 1;
         return 0;
     }
-    // Passed on: the pipeline waits until its bus cycle begins and goes on (a line in the cache is updated, its tag as it is; the cache's hits go on meanwhile)
+    // Passed on: the pipeline waits until its bus cycle begins and goes on (a line in the cache is updated, its
+    // tag as it is; the cache's hits go on meanwhile)
     const int64_t asked = std::max(m_ma, m_cacheFree), states = External(address, size, true).states;
     const int64_t begins = std::max(asked, m_busFree);
     m_busFree = begins + states;

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Online, both players need this version.
+
+- **Arcade timing is a real board's.** Each memory, chip and DMA now takes the time Coin-Op Collection measured on a CPS-3
+  board. The game's work in a frame is within 2% of the board's on every 3rd Strike stage they measured; before, the port
+  got through it about 25% too soon, so heavy moments slowed down less than they should.
+- **Close-ups sit where the board puts them**: a zoomed picture is a little lower than before (up to 57 lines in the
+  tightest attract mode close-ups).
+- **Music and effects are in tune with the board's**: every voice played a hair flat.
+
 ## 0.4.0-beta.1
 
 **Less input lag, online and off, the alternative modes in every 3rd Strike, buttons set up from inside the game, and
