@@ -98,7 +98,7 @@ made again by the launcher when `game.cfg`'s moments change (pictures made for a
 | Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right), Blurred game (the game's own picture, live, enlarged, blurred and dimmed: no pictures to make, below) |
 | Side art blur | (Blurred game) Medium, Light (half as blurred), Heavy (twice as blurred) |
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
-| Side art picture | Title and opening (the title on the left, a picture of the opening on the right: 3rd Strike's Gill, 2nd Impact's Hugo, New Generation's Alex); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); or one picture by name for both sides |
+| Side art picture | Title and opening (the title on the left, a picture of the opening on the right: 3rd Strike's Gill, 2nd Impact's Hugo, New Generation's Alex); Follow the fighters (in a match, player 1's fighter's portrait on the left and player 2's, turned to face the picture, on the right; the game's own between matches); one picture by name for both sides; Cover (the launcher's cover of the game, downloaded or your own, on both sides) or Two covers (its next cover on the right) |
 
 3rd Strike also makes a few pictures from each character's arcade ending ("Ending: Alex"...): a run of its own for each,
 `--features "@ending=N"` (a `@NAME=VALUE` among the features is a run argument for the game's sources, not a feature),

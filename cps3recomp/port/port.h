@@ -170,7 +170,8 @@ struct Port {
     std::unique_ptr<ArtScan> artScan; // (--art-scan: looked at every few frames, in Port::Tick's frame hook)
     // The Display page's Side art (side_art.h): its pictures, made only by the launcher, and the folder
     SideArt sideArt;
-    bool sideArtTried = false;
+    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
+    static const char *SideArtLines(); // (game.cfg's side_art lines; "": the game has no pictures, only its cover)
     std::string SideArtFolder() const; // (side-art/ beside the saves)
     void SideArtFrame(); // (a picture's time, with Side art on: loaded, chosen; frontend_sdl.cpp)
     void ExportPictures(); // (the Pictures page's Export pictures: where the launcher made them)
