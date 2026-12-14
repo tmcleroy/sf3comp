@@ -34,6 +34,23 @@ std::filesystem::path find_cover(const std::filesystem::path& covers, const std:
     return {};
 }
 
+std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, int choice, int count) {
+    std::vector<std::filesystem::path> files;
+    if (own_cover(covers, id)) {
+        files.push_back(covers / (id + ".png"));
+        return files;
+    }
+    std::error_code error;
+    const int first = choice > 0 && choice < count ? choice : 0;
+    for (int n = 0; n < count; n++) {
+        const std::filesystem::path one = downloaded_cover(covers, id, (first + n) % count);
+        if (std::filesystem::is_regular_file(one, error)) {
+            files.push_back(one);
+        }
+    }
+    return files;
+}
+
 std::vector<std::string> cover_names(const std::string& list) {
     std::vector<std::string> names;
     for (size_t at = 0; at <= list.size();) {

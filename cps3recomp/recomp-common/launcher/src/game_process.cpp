@@ -273,8 +273,9 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
         }
     }
     PROCESS_INFORMATION process{};
-    BOOL started = CreateProcessW(program.wstring().c_str(), line.data(), nullptr, nullptr, output != INVALID_HANDLE_VALUE, 0, nullptr, directory.c_str(),
-                                  &startup, &process);
+    // (CREATE_NO_WINDOW: a game built as a console program would open an empty console window, and closing that ends the game)
+    BOOL started = CreateProcessW(program.wstring().c_str(), line.data(), nullptr, nullptr, output != INVALID_HANDLE_VALUE, CREATE_NO_WINDOW,
+                                  nullptr, directory.c_str(), &startup, &process);
     if (output != INVALID_HANDLE_VALUE) {
         CloseHandle(output);
     }
@@ -290,7 +291,8 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
         DWORD code = 0;
         GetExitCodeProcess(handle, &code);
         CloseHandle(handle);
-        exit_code_ = static_cast<int>(code);
+        // (STATUS_CONTROL_C_EXIT: ended from outside, by its console closing or Windows signing out. It was quit, no crash)
+        exit_code_ = code == 0xC000013Au ? 0 : static_cast<int>(code);
         running_ = false;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;

@@ -16,6 +16,9 @@
 #   LAUNCHER_UPDATE_REPO  owner/name                optional: the launcher updates its own folder from this
 #   LAUNCHER_VERSION      0.5.0                     GitHub repository's releases (src/update.h); the version
 #                                                   alone (no updates: an Android app) is shown and matched online
+#   LAUNCHER_MESSAGES_URL https://.../messages.json optional, with LAUNCHER_UPDATE_REPO: the maintainer's messages to
+#                                                   the players (src/messages.h). recomp-common's own when not set, for
+#                                                   its maintainer's ports only; OFF: none
 #   LAUNCHER_ISSUES_REPO  owner/name                optional: where a player reports a game that stopped (GitHub
 #                                                   issues); LAUNCHER_UPDATE_REPO when not set
 #   LAUNCHER_MENU_BUTTON  guide                     optional: the gamepad's buttons that open the in-game menu until
@@ -138,4 +141,13 @@ endif()
 if(LAUNCHER_UPDATE_REPO)
     target_sources(launcher PRIVATE ${RECOMP_LAUNCHER_DIR}/src/update.cpp)
     target_compile_definitions(launcher PRIVATE LAUNCHER_UPDATE_REPO="${LAUNCHER_UPDATE_REPO}")
+    # (another maintainer's port shows its players none of this one's messages)
+    if(NOT DEFINED LAUNCHER_MESSAGES_URL AND LAUNCHER_UPDATE_REPO MATCHES "^tmcleroy/")
+        set(LAUNCHER_MESSAGES_URL "https://raw.githubusercontent.com/tmcleroy/recomp-common/messages/messages.json")
+    endif()
+    if(LAUNCHER_MESSAGES_URL)
+        string(REGEX REPLACE "^.*/" "" LAUNCHER_PROJECT "${LAUNCHER_UPDATE_REPO}")
+        target_sources(launcher PRIVATE ${RECOMP_LAUNCHER_DIR}/src/messages.cpp)
+        target_compile_definitions(launcher PRIVATE LAUNCHER_MESSAGES_URL="${LAUNCHER_MESSAGES_URL}" LAUNCHER_PROJECT="${LAUNCHER_PROJECT}")
+    endif()
 endif()

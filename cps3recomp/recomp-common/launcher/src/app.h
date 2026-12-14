@@ -14,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <memory>
 #include <condition_variable>
@@ -35,6 +36,11 @@
 #ifdef LAUNCHER_UPDATE_REPO
 #include "update.h"
 #endif
+#ifdef LAUNCHER_MESSAGES_URL
+#include "messages.h"
+#endif
+
+struct ImVec2;
 
 // The launcher's own pages. A port's: Game, Features, Controllers. A collection's: Games (Library), Features and
 // Controllers (for all the games), Multi game (if it has modes that play several games: launcher.h, MultiMode), then
@@ -537,6 +543,13 @@ private:
     // The Tabs layout: a new version said in a strip under the tabs, on every page, with its Update button (and the
     // download's progress, and why it failed). Returns the height it takes, 0 with nothing to say.
     float update_banner(float width);
+    float notice_strip(const char* name, float width, const std::string& title, const std::string& detail, bool roomy, float controls,
+                       float control_height, const std::function<void(ImVec2)>& draw);
+#ifdef LAUNCHER_MESSAGES_URL
+    // The maintainer's messages, in a strip of the same kind: the height it takes, 0 with none (`below_another`: a line
+    // between it and the strip above)
+    float message_banner(float width, bool below_another);
+#endif
     bool update_tried_ = false;  // (an install was begun: if it fails, the banner stays to say so)
     void show_update();          // (to the first page, where the update card is)
 #endif
@@ -686,6 +699,12 @@ private:
     std::vector<std::string> room_chimed_;  // (the invitations that have been chimed for)
 #ifdef LAUNCHER_UPDATE_REPO
     std::unique_ptr<launcher::Updater> updater_;
+#ifdef LAUNCHER_MESSAGES_URL
+    std::unique_ptr<launcher::Messages> messages_;
+    std::set<std::string> messages_closed_;  // (dismissed, until the launcher is next opened)
+    std::string message_shown_;              // (the id of the one on the screen)
+    bool message_never_ = false;             // (its "Do not show again", kept when it is dismissed)
+#endif
     bool relaunched_ = false;  // (the new version has been started: this one quits)
 #endif
     bool start_game_pending_ = false;  // (the Start up card's game, to start when the launcher opens)

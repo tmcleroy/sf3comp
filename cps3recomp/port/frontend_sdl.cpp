@@ -267,24 +267,34 @@ namespace {
 
 // The Display page's Side art, a picture's time while it is on (side_art.h): its pictures loaded (never made here: only
 // the launcher's Tools > Make side art makes them, so a game never makes art as it plays; a notice says so while they are
-// not made), and chosen as the page says (Follow the fighters: each player's fighter's portrait while they fight)
+// not made), and chosen as the page says (Follow the fighters: each player's fighter's portrait while they fight; Cover:
+// the game's covers, which the launcher downloads; a notice says so where there is none)
 void Port::SideArtFrame() {
-#if defined(GAME_SIDE_ART_LINES) && !defined(__ANDROID__)
-    static const SideArtPlan plan = ReadSideArtPlan(GAME_SIDE_ART_LINES);
-    if (!sideArt.Any() && !sideArtTried) {
+#ifndef __ANDROID__
+    static const SideArtPlan plan = ReadSideArtPlan(SideArtLines());
+    // (the Side art picture row's choices, RegisterPortFeatures: 0 the game's order, then Follow the fighters where the
+    // game has it, then the pictures by name, and last Cover and Two covers, all there is in a game with no pictures)
+    static const std::vector<std::string> names = SideArtNames(plan);
+    static const bool follows = TheGame().fighterName && std::any_of(plan.moments.begin(), plan.moments.end(), [](const SideArtMoment &m) { return m.Fighter(); });
+    const int choice = FeatureValue("side_art_picture");
+    const int covers = static_cast<int>(names.size()) + (plan.moments.empty() ? 0 : follows ? 2 : 1); // (Cover's number)
+    const int cover = std::clamp(choice - covers + 1, 0, 2); // (1 Cover, 2 Two covers)
+    if (!sideArtTried) {
         sideArtTried = true;
         // (pictures made before, for an older list, are shown until the launcher makes them again)
-        if (!SideArtMade(SideArtFolder(), plan)) {
+        if (!cover && !SideArtMade(SideArtFolder(), plan)) {
             shotSaid = "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
             shotTicks = kSpeedTicks;
         }
         sideArt.Load(SideArtFolder());
     }
-    // (the Side art picture row's choices, runtime/game.h's features: 0 the game's order, then Follow the fighters
-    // where the game has it, then the pictures by name)
-    static const std::vector<std::string> names = SideArtNames(plan);
-    static const bool follows = TheGame().fighterName && std::any_of(plan.moments.begin(), plan.moments.end(), [](const SideArtMoment &m) { return m.Fighter(); });
-    const int choice = FeatureValue("side_art_picture");
+    if (!cover) {
+        sideArtNoCover = false;
+    } else if (!sideArt.HasCover() && !sideArtNoCover) {
+        sideArtNoCover = true; // (said once each time it is chosen)
+        shotSaid = "NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS";
+        shotTicks = kSpeedTicks;
+    }
     int pick = -1;
     std::string left, right;
     if (follows && choice == 1) {
@@ -298,7 +308,7 @@ void Port::SideArtFrame() {
             }
         }
     }
-    sideArt.Choose(FeatureValue("side_art") == 2, FeatureValue("side_art_size") == 1, pick, left, right);
+    sideArt.Choose(FeatureValue("side_art") == 2, FeatureValue("side_art_size") == 1, pick, left, right, cover);
 #endif
 }
 
