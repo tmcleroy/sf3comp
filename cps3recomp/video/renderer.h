@@ -49,7 +49,7 @@ private:
     };
     void DrawTile(const machine::Machine &m, const Clip &clip, uint32_t code, uint32_t colour, int granularity, bool flipX, bool flipY,
                   int sx, int sy, bool blend, uint32_t scaleX, uint32_t scaleY);
-    void DrawTilemapLine(const machine::Machine &m, const uint32_t *regs, int line, const Clip &clip);
+    void DrawTilemapLine(const machine::Machine &m, const uint32_t *regs, int line, int lead, const Clip &clip);
     void DrawText(const machine::Machine &m, uint32_t *pixels, int width, int height);
     uint32_t Blended(const uint32_t *palette, uint32_t bank, uint32_t pixel);
     uint64_t m_drawCount = 0, m_blendFrame = ~0ull;

@@ -117,7 +117,7 @@ void Renderer::DrawTile(const Machine &m, const Clip &clip, uint32_t code, uint3
 }
 
 // One line of a tilemap (64 x 64 tiles of 16x16 in sprite RAM), at the buffer's line `line`
-void Renderer::DrawTilemapLine(const Machine &m, const uint32_t *regs, int line, const Clip &clip) {
+void Renderer::DrawTilemapLine(const Machine &m, const uint32_t *regs, int line, int lead, const Clip &clip) {
     if (!(regs[1] & 0x00008000u)) {
         return;
     }
@@ -128,7 +128,7 @@ void Renderer::DrawTilemapLine(const Machine &m, const uint32_t *regs, int line,
     const uint32_t lineBase = ((regs[2] >> 24) & 0x7F) << 10;
     const uint32_t mapBase = ((regs[2] >> 16) & 0x7F) << 10;
     scrollY += 4;
-    int mapLine = (line + scrollY) & 0x3FF;
+    int mapLine = (line - lead + scrollY) & 0x3FF;
     if (flipAllY) {
         mapLine ^= 0x3FF;
     }
@@ -209,9 +209,13 @@ void Renderer::Draw(const Machine &m, std::vector<uint32_t> &pixels, int &width,
     const uint32_t zoomX = std::min<uint32_t>(regs.crtc[3] & 0xFF, 0x80), zoomY = std::min<uint32_t>(regs.crtc[7] & 0xFF, 0x80);
     const uint32_t fx = (zoomX << 16) / 0x40, fy = (zoomY << 16) / 0x40;
     Clip clip = {0, width - 1, 0, height - 1};
+    // (the zoom is of the lines from 19 above the first shown: raster.h, Screen::kZoomLines; the buffer's first row the first
+    // of them, so what is drawn goes `lead` rows down, and a part of a row may be left over)
+    const uint32_t above = 19 * fy;
+    const int lead = 19 - static_cast<int>(above >> 16);
     if (zoomX != 0x40 || zoomY != 0x40) {
         clip = {0, static_cast<int>(((static_cast<uint32_t>(width) * fx + 0x8000) >> 16)) - 1, 0,
-                static_cast<int>(((static_cast<uint32_t>(height) * fy + 0x8000) >> 16)) - 1};
+                static_cast<int>((static_cast<uint32_t>(height - 1) * fy + (above & 0xFFFF)) >> 16)};
         clip.right = std::min(clip.right, kBufferWidth - 1);
         clip.bottom = std::min(clip.bottom, kBufferHeight - 1);
     }
@@ -238,9 +242,9 @@ void Renderer::Draw(const Machine &m, std::vector<uint32_t> &pixels, int &width,
             // (no width: lines of a tilemap, placed like an object's)
             const uint32_t *tilemap = &regs.tilemap[((v3 >> 4) & 3) * 4];
             for (uint32_t yy = 0; yy < drawHeight; yy++) {
-                const int line = (~(y - static_cast<int>(yy)) - 18) & 0x3FF;
+                const int line = (~(y - static_cast<int>(yy)) - 18 + lead) & 0x3FF;
                 if (line >= clip.top && line <= clip.bottom) {
-                    DrawTilemapLine(m, tilemap, line, clip);
+                    DrawTilemapLine(m, tilemap, line, lead, clip);
                 }
             }
             continue;
@@ -279,7 +283,7 @@ void Renderer::Draw(const Machine &m, std::vector<uint32_t> &pixels, int &width,
                 if (cy & 0x200) {
                     cy -= 0x400;
                 }
-                cy += shiftY;
+                cy += shiftY + lead;
                 DrawTile(m, clip, code + count, colour, granularity, flipX, flipY, cx, cy, blend, scaleX, scaleY);
                 count++;
             }
@@ -288,7 +292,7 @@ void Renderer::Draw(const Machine &m, std::vector<uint32_t> &pixels, int &width,
 
     // The buffer to the screen, zoomed if the picture is
     const uint32_t *palette = m.Palette();
-    uint32_t sy = 0;
+    uint32_t sy = above & 0xFFFF;
     for (int row = 0; row < height; row++, sy += fy) {
         const uint32_t *source = &m_buffer[static_cast<size_t>(std::min<uint32_t>(sy >> 16, kBufferHeight - 1)) * kBufferWidth];
         uint32_t *dest = &pixels[static_cast<size_t>(row) * width];

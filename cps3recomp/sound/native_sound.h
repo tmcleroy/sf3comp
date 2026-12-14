@@ -7,7 +7,7 @@
 // frame the mixer's samples are compared with pcm.cpp's, voice by voice and sample by sample (level (c)).
 //
 // The chip has sixteen voices, each playing 8-bit samples from the graphics SIMMs' stream: from a start to an end, on
-// from a loop point if it loops, at a pitch (a step through the sample of 4.12 fixed point a sample out), at a volume for
+// from a loop point if it loops, at a pitch (4.12 fixed point: StepOf, its step through the sample a sample out), at a volume for
 // each side; and a key word, a bit a voice, that starts and stops them (a voice keyed on starts at its start again). The
 // driver sets a voice while it is keyed off and changes its pitch and volume while it plays, so its events are those:
 // what a voice plays (kSample), whether it loops on (kLooping), its pitch, its volume, and the keys. Each carries when
@@ -38,7 +38,7 @@ struct SoundEvent {
         kKeys,    // the key word set as a whole to `keys`
         kSample,  // what `voice` plays: start, loop, end (byte places in the sample stream) and whether it loops on
         kLooping, // whether `voice` loops on at its end
-        kPitch,   // `voice`'s step through its sample
+        kPitch,   // `voice`'s pitch
         kVolume,  // `voice`'s volume, left and right (those of `sides`: 1 left, 2 right)
         kVoice,   // all of `voice` as given (the boot ROM's writes, passed on as the board has them)
     } kind = kKeys;
@@ -55,6 +55,12 @@ struct SoundEvent {
 // The place in the sample stream of a chip's address 0 (its registers cleared, as at reset): the chip counts its
 // addresses 0x400000 bytes further on
 constexpr uint32_t kCleared = 0u - 0x400000u;
+
+// How far a voice moves through its sample for each one out, by its pitch (4.12): one more than the pitch, as the board's
+// chip does (measured by Coin-Op Collection: pitch 0FFFH is exactly a byte a sample); at 0 it stays where it is, silent
+constexpr uint32_t StepOf(uint32_t pitch) {
+    return pitch ? pitch + 1 : 0;
+}
 
 // A voice as the driver has set it (at first: its registers cleared)
 struct Voice {

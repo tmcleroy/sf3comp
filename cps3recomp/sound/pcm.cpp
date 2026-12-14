@@ -3,6 +3,7 @@
 #include "pcm.h"
 
 #include "machine.h"
+#include "native_sound.h"
 #include "state.h"
 
 #include <algorithm>
@@ -44,13 +45,13 @@ void Pcm::MixTo(size_t samples) {
     const uint8_t *base = m_machine.Samples();
     const size_t size = m_machine.SamplesSize();
     for (int i = 0; i < 16; i++) {
-        if (!(m_machine.keyOn & (1 << i))) {
+        if (!(m_machine.keyOn & (1 << i)) || !((m_machine.voices[i].regs[3] >> 16) & 0xFFFF)) { // (pitch 0: in its place, silent)
             continue;
         }
         if (m_machine.silenced[i]) {
             // (not heard, but it plays on: its place in the sample moves as it would)
             machine::Machine::Voice &v = m_machine.voices[i];
-            const uint32_t step = (v.regs[3] >> 16) & 0xFFFF;
+            const uint32_t step = native::StepOf((v.regs[3] >> 16) & 0xFFFF);
             const uint32_t start = (((v.regs[1] >> 16) & 0xFFFF) | ((v.regs[1] << 16) & 0xFFFF0000u)) - 0x400000;
             const uint32_t end = (((v.regs[5] >> 16) & 0xFFFF) | ((v.regs[5] << 16) & 0xFFFF0000u)) - 0x400000;
             const uint32_t loop = ((v.regs[3] & 0xFFFF) | ((v.regs[4] << 16) & 0xFFFF0000u)) - 0x400000;
@@ -73,7 +74,7 @@ void Pcm::MixTo(size_t samples) {
         const uint32_t end = (((v.regs[5] >> 16) & 0xFFFF) | ((v.regs[5] << 16) & 0xFFFF0000u)) - 0x400000;
         const uint32_t loop = ((v.regs[3] & 0xFFFF) | ((v.regs[4] << 16) & 0xFFFF0000u)) - 0x400000;
         const bool looping = v.regs[2] & 1;
-        const uint32_t step = (v.regs[3] >> 16) & 0xFFFF;
+        const uint32_t step = native::StepOf((v.regs[3] >> 16) & 0xFFFF);
         const int32_t right = static_cast<int16_t>(v.regs[7] & 0xFFFF), left = static_cast<int16_t>(v.regs[7] >> 16);
         uint32_t pos = v.position, frac = v.fraction;
         int32_t *own = byVoice ? m_voiceMix[i].data() : nullptr;

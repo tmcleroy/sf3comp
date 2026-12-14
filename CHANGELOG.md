@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Online, both players need this version.
+
+- **Arcade timing is a real board's.** Each memory, chip and DMA now takes the time Coin-Op Collection measured on a CPS-3
+  board. The game's work in a frame is within 2% of the board's on every 3rd Strike stage they measured; before, the port
+  got through it about 25% too soon, so heavy moments slowed down less than they should.
+- **Close-ups sit where the board puts them**: a zoomed picture is a little lower than before (up to 57 lines in the
+  tightest attract mode close-ups).
+- **Music and effects are in tune with the board's**: every voice played a hair flat.
 - **Covers as side art**: two more choices on the Side art picture row (Display > Bezels and side art)
   (recomp-common #189). **Cover** shows the cover the launcher shows for the game on both sides of the picture, and **Two
   covers** its next cover on the right. The covers are the ones the launcher downloads (Tools > Covers), or your own; a

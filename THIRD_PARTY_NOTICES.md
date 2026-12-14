@@ -95,6 +95,17 @@ was made by running that model's decoder over every opcode (`cps3recomp/tools/ti
 run against a copy of jtcores the developer fetches); no code of jtcores is in this repository. GPL-3.0-or-later is
 compatible with this project's GPL-3.0.
 
+### Coin-Op Collection's measurements of a CPS-3 board (facts only)
+
+What each of the board's memories, chips and DMAs takes (`cps3recomp/machine/bus.cpp`, `cps3recomp/machine/machine.cpp`),
+where the picture's zoom counts its lines from (`cps3recomp/video/raster.h`) and how far a voice steps
+(`cps3recomp/sound/native_sound.h`) were written here from what **Coin-Op Collection** (atrac17) measured on a 95682A-2
+main board with their CPS-3 Test ROM and published in
+[their CPS-3 article](https://www.patreon.com/atrac17/posts/coin-op-present-178070412). The loops in
+`cps3recomp/tools/timing/board_bench.py` were written here from its descriptions, and the numbers it and `stage_speed.py`
+compare with are the article's. None of their files, code or test ROM is in this repository or in a release. They have
+not endorsed this project, and mistakes in it are its own.
+
 ### The icon's letters (SIL Open Font License 1.1)
 
 `assets/icon/icon.py` draws the icon's letters from the outlines of two open-licence fonts, kept in `assets/icon/fonts/`

@@ -72,7 +72,7 @@ public:
     static constexpr int kDefaultPort = 7845;
     // The packets' layout (2: the host's state sent at the start); two copies must have the same to play, and the
     // lobby shows only matches of this one (the launcher asks with it too)
-    static constexpr int kProtocol = 10; // (3: the version said in the hello and to the service; 4: the welcome's flags;
+    static constexpr int kProtocol = 11; // (3: the version said in the hello and to the service; 4: the welcome's flags;
                                         // 5: the welcome's program words, so two regions' sets play together;
                                         // 6: each player's name in the hello and the welcome, and the chat;
                                         // 7: events with the controls, for the modes played in a match: Command;
@@ -80,7 +80,8 @@ public:
                                         // both players back to character select, as events;
                                         // 9: either player's Reset game, "reset", the board started again for both;
                                         // 10: the joining side's widescreen in its hello: the match is widescreen
-                                        // only when both have it on)
+                                        // only when both have it on;
+                                        // 11: the board's timing and the voices' steps anew: the two must run alike)
     // The number said to the introduction service for kProtocol, which lists a lobby's matches and a waiting room's
     // players by it: this toolkit's own (3000 and up), so that its lobby and waiting room are its games' alone and
     // not cps2recomp's (until 2026-11-12 the two shared cps2recomp's service; now this collection has its own, online/)

@@ -57,11 +57,11 @@ void main() {
     if (p.x >= int(params.width) || p.y >= int(params.height) || p.x >= 1024 || p.y >= 256) { // (the picture: 1024 x 256)
         return;
     }
-    const uint sx = uint(p.x) * params.fx, sy = uint(p.y) * params.fy;
+    const uint sx = uint(p.x) * params.fx, sy = uint(p.y) * params.fy + ((19u * params.fy) & 0xFFFFu); // (Screen::startY)
     const uint c = imageLoad(colours, ivec2(int(min(sx >> 16, 1023u)), int(min(sy >> 16, 447u)))).r;
     uint colour;
     if (params.guest != 0u) {
-        const uint gx = uint(p.x) * params.guestFx, gy = uint(p.y) * params.guestFy;
+        const uint gx = uint(p.x) * params.guestFx, gy = uint(p.y) * params.guestFy + ((19u * params.guestFy) & 0xFFFFu);
         const uint g = imageLoad(colours, ivec2(int(min(gx >> 16, 1023u)), 448 + int(min(gy >> 16, 447u)))).r;
         const uint under = rgb[0x20000u + (g & 0x1FFFFu)];
         if ((c & 0x1FFFu) != 0u) {

@@ -89,9 +89,10 @@ bool Movie::Save(const std::string &path) const {
 }
 
 namespace {
-    constexpr uint32_t kStateVersion = 7; // (2: the colours made again from colour RAM, not kept; 3: the custom soundtrack's place;
+    constexpr uint32_t kStateVersion = 8; // (2: the colours made again from colour RAM, not kept; 3: the custom soundtrack's place;
                                           // 4: the native mixer's voices; 5: the team battle's super arts and online flag;
-                                          // 6: the training's timed super arts; 7: the dummy's count down before recording)
+                                          // 6: the training's timed super arts; 7: the dummy's count down before recording;
+                                          // 8: the same layout, the board's timing anew, so that a match kept before is not replayed)
 
     bool ReadFile(const std::string &path, std::vector<uint8_t> &data) {
         FILE *f = fopen(path.c_str(), "rb");
@@ -176,8 +177,8 @@ void RegisterPortFeatures() {
     TheGame().features.push_back({"arcade_timing", "Game", "Arcade timing",
                              "The processor takes the time the board's makes it take: its memory's waits as the game sets the bus "
                              "up, its cache's misses and its pipeline's stalls, so the game does as much in a frame as the board's "
-                             "processor does and slows down where the board does. Checked against jotego's CPS-3 core simulated (a "
-                             "model of the board, not a board) through the start-up, the attract mode and a fight. Off: every access "
+                             "processor does and slows down where the board does. Each memory's time is a real CPS-3 board's, as "
+                             "Coin-Op Collection measured it. Off: every access "
                              "is instant. Training, the alternative modes and the viewers keep the "
                              "port's own readable code for the routines it has rewritten.",
                              kFeatureEnhanced});
@@ -2538,7 +2539,7 @@ bool Port::LoadState(const std::string &path, std::string &error) {
     ar.Mark(0x43505332);
     uint32_t version = 0;
     ar.Pod(version);
-    const bool known = version == kStateVersion || version == 6 || version == 3; // (3: the native mixer put back from the chip;
+    const bool known = version == kStateVersion || version == 7 || version == 6 || version == 3; // (3: the native mixer put back from the chip;
                                                                                    // 6: only the dummy's count down missing)
     ar.version = version;
     if (ar.Ok() && known) {

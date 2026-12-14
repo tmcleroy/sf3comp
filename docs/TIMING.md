@@ -8,14 +8,23 @@ in a frame.
 
 ## What is charged
 
-The rules are the SH7604's, as [jtcores](https://github.com/jotego/jtcores)' SH7604 model (jotego's CPS-3 core,
-GPL-3.0-or-later, its CPU from the Saturn core) applies them. No code of it is in this repository; what it does is.
+The processor's rules are the SH7604's, as [jtcores](https://github.com/jotego/jtcores)' SH7604 model (jotego's CPS-3
+core, GPL-3.0-or-later, its CPU from the Saturn core) applies them; what each memory and chip takes is a real board's, as
+[Coin-Op Collection measured it](https://www.patreon.com/atrac17/posts/coin-op-present-178070412) on a 95682A-2 main
+board. No code of either is in this repository.
 
-- **The bus** (`machine/bus.h`). An external access is bus cycles of 2 states and its area's waits, as the game sets
-  up the bus state controller at start-up (3rd Strike: one wait for main RAM, the video and the SIMMs; area 0, the
-  BIOS, a long wait); a 16-bit area takes two bus cycles for a long. The processor's time is worked out as the
-  model's is: when the bus and the cache are next free, a read waiting for all of its bus cycles, a write holding
-  the pipeline only until its bus cycle begins, fetches asked for ahead of their instructions.
+- **The bus** (`machine/bus.h`). An external access is bus cycles of 2 states, its area's waits and one state more, as
+  the game sets up the bus state controller at start-up (3rd Strike: one wait for main RAM, the video and the SIMMs;
+  area 0, the BIOS, a long wait); a 16-bit area takes two bus cycles for a long. After every read come the idle cycles
+  the game asks for (two). A read waits for all of its bus cycles, a write holds the pipeline only until its own begins,
+  and fetches are asked for ahead of their instructions.
+- **The board's answers** (`kDevices` in `machine/bus.cpp`). Each chip holds the processor for a time of its own: from 3
+  cycles a 16-bit piece (the video registers, the controls) to 20 (character RAM). Main RAM's refresh is charged as its
+  average.
+- **The video DMAs** (`machine/machine.cpp`). The object list's takes about 20 cycles an object, up to the 1024th, and
+  the processor waits if it reads sprite RAM meanwhile. The character DMA's time is set by its writes: about 10 cycles
+  for 4 bytes copied, 13.5 for 4 unpacked. The colour DMA goes on only in the lines' horizontal blanks, about 82 colours
+  in each. A character and a colour DMA that overlap end with one interrupt.
 - **The cache** (the same file). 64 entries of 4 ways of 16 bytes, its pseudo-LRU, a read miss filling the line a
   long at a time; writes go through to the bus. Its tags are part of the save state.
 - **The pipeline** (`machine/sh2_pipeline.h`). One cycle when the instruction before accessed memory and this one's
@@ -30,7 +39,29 @@ The port's own code takes none of the board's time: a hook or a lift is charged 
 game's own code runs in place of the readable rewrites, except in a training session or a mode of the port's own
 (`Game::rewritesNeeded`), where the rewrites are charged what they say.
 
-## How it was checked
+## Against a board
+
+Coin-Op Collection's CPS-3 Test ROM times small loops on the board, one for each kind of access, and publishes the
+passes each makes. `cps3recomp/tools/timing/board_bench.py` makes 29 of those loops again and runs them here: 26 are
+within 1% of the board's (3 were before these numbers). The other three are kinds of access the game does not make:
+code run past the cache (+1.5%), and main RAM with the waits set slower (-3.2% and -5.9%).
+
+Its other test is 3rd Strike itself: Ryu against Ken, both players holding up, on each stage, the mean over 600 frames
+of when the game's work ends and of the passes its scheduler has to spare. `cps3recomp/tools/timing/stage_speed.py`
+plays the same fight:
+
+| | the game's work in a frame, against the board's | spare passes |
+| --- | --- | --- |
+| Before (the core's numbers) | about 25% less | 47% to 59% more |
+| Now, all 19 stages compared | 0.5% to 1.6% less | 2.0% to 3.3% more |
+
+The difference left is much the same on every stage, and the test ROM's own routine is in the board's numbers and not in
+the port's. The board's numbers were read off the article's charts, whose print is small.
+
+## The pipeline, against a core
+
+This came first, and the pipeline's and the cache's rules still rest on it. The numbers below are of the port with the
+core's memory times, before the board's were known; the core is quicker than a board.
 
 The reference is the CPS-3 core simulated with Verilator (jtframe's `jtsim`), with a few local changes kept out of
 this repository: every write the SH-2 makes to main RAM logged, so that main RAM can be rebuilt at each vertical
@@ -70,9 +101,22 @@ The port's boot reaches the core's character select two frames later than the co
 
 ## What it does not do
 
-- **The reference is a model of the board, not a board.** Where the core differs from a CPS-3, so may the port. Its
-  memory times are the SH-2's programmed waits; the board's own chips' answer times beyond them are not known.
-- **The board's DMAs** (the character, palette and sprite lists) take no bus time from the processor here.
+- **Where a refresh falls** is not known to the cycle: main RAM's is charged as an average.
+- **The video DMAs' times are fitted** to the article's counts, whose unit it does not give: 1.28 microseconds fits them
+  all. The colour DMA's for a whole 4096 colours could not be read for certain.
+- **The character DMA's unpacking** is charged by what it writes; its reads from the SIMMs take nothing.
 - **The on-chip peripherals** answer at once.
-- The board's own timing-decided values (the dice rolled until a frame ends, the start-up's measurements) come out as
-  the core's only while the two agree to the cycle; they do not stay so.
+- The board's own timing-decided values (the dice rolled until a frame ends, the start-up's measurements) come out as a
+  board's only while the two agree to the cycle; they do not stay so.
+
+## The picture and the sound, from the same measurements
+
+- **The zoom's origin.** The board counts a zoomed picture's lines from 19 above the first one shown, so a close-up sits
+  lower than MAME's rule puts it (57 lines at four times). The article's photo of Red Earth on a board shows it, and
+  3rd Strike's own routine for closing on a point adds lines down and none across. (The article's picture of 3rd
+  Strike's attract mode, from a simulation, has the old origin; the board's photo was followed.)
+- **A voice's step** is its pitch and one more; at pitch 0 it stays where it is, silent.
+- The text layer's registers read as FF00H.
+
+Not done: the text layer turned with the picture when the board's settings flip the screen, the tiles dropped from a
+line with too many objects, and the analog output's filter and clipping.

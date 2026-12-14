@@ -81,6 +81,10 @@ void Mixer::MixTo(size_t samples, const uint8_t *data, size_t size, const std::a
         }
         Playing &p = m_voices[i];
         const Voice &s = p.settings;
+        const uint32_t step = StepOf(s.step);
+        if (!step) {
+            continue;
+        }
         const bool heard = !silenced[i];
         int32_t *own = byVoice ? m_voiceMix[i].data() : nullptr;
         uint32_t pos = p.position, frac = p.fraction;
@@ -106,7 +110,7 @@ void Mixer::MixTo(size_t samples, const uint8_t *data, size_t size, const std::a
                     own[j * 2 + 1] += right;
                 }
             }
-            frac += s.step;
+            frac += step;
         }
         p.position = pos;
         p.fraction = frac;

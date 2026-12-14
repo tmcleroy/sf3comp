@@ -42,7 +42,10 @@ Screen ScreenOf(const FrameRegisters &r) {
     if (s.zoomX != 0x40 || s.zoomY != 0x40) {
         const uint32_t fx = (s.zoomX << 16) / 0x40, fy = (s.zoomY << 16) / 0x40;
         s.clipRight = std::min(static_cast<int>((static_cast<uint32_t>(s.width) * fx + 0x8000) >> 16) - 1, kBufferRight);
-        s.clipBottom = std::min(static_cast<int>((static_cast<uint32_t>(s.height) * fy + 0x8000) >> 16) - 1, kBufferBottom);
+        const uint32_t above = static_cast<uint32_t>(Screen::kZoomLines) * fy;
+        s.lead = Screen::kZoomLines - static_cast<int>(above >> 16);
+        s.startY = above & 0xFFFF;
+        s.clipBottom = std::min(static_cast<int>((static_cast<uint32_t>(s.height - 1) * fy + s.startY) >> 16), kBufferBottom);
     }
     return s;
 }
@@ -66,12 +69,12 @@ void BuildDrawList(const std::vector<Object> &objects, const FrameRegisters &r, 
         }
         if (tilesX == 0) {
             for (uint32_t yy = 0; yy < drawHeight; yy++) {
-                const int line = (~(y - static_cast<int>(yy)) - 18) & 0x3FF;
-                if (line >= 0 && line <= screen.clipBottom) {
+                const int row = (~(y - static_cast<int>(yy)) - 18 + screen.lead) & 0x3FF; // (the buffer's)
+                if (row <= screen.clipBottom) {
                     DrawItem d;
                     d.kind = DrawItem::kLine;
                     d.tilemap = static_cast<uint8_t>((v3 >> 4) & 3);
-                    d.line = static_cast<int16_t>(line);
+                    d.line = static_cast<int16_t>(row);
                     d.group = o.group;
                     d.priority = o.priority;
                     d.object = static_cast<uint16_t>(index);
@@ -262,7 +265,7 @@ void BuildFrame(const Video &v, const uint8_t *spriteRam, int margin, int shift,
         // (in front of the fighters: the game's things a guest's pieces in front go under, Frame::front)
         const int producer = InFront(d.priority, front) ? 3 : 0;
         if (d.kind == DrawItem::kQuad) {
-            if (MakeTile(clip, d.tile, d.colour, d.granularity64 ? 64 : 256, d.flipX, d.flipY, d.x + margin - shift, d.y + shiftY, d.blend, d.scaleX, d.scaleY, t)) {
+            if (MakeTile(clip, d.tile, d.colour, d.granularity64 ? 64 : 256, d.flipX, d.flipY, d.x + margin - shift, d.y + shiftY + f.screen.lead, d.blend, d.scaleX, d.scaleY, t)) {
                 t.producer = producer;
                 f.tiles.push_back(t);
                 f.tilePriority.push_back(d.priority);
@@ -286,7 +289,7 @@ void BuildFrame(const Video &v, const uint8_t *spriteRam, int margin, int shift,
         const uint32_t lineBase = ((regs[2] >> 24) & 0x7F) << 10;
         const uint32_t mapBase = ((regs[2] >> 16) & 0x7F) << 10;
         scrollY += 4;
-        int mapLine = (line + scrollY) & 0x3FF;
+        int mapLine = (line - f.screen.lead + scrollY) & 0x3FF;
         if (flipAllY) {
             mapLine ^= 0x3FF;
         }
@@ -579,8 +582,8 @@ void Rasteriser::Rasterise(const Frame &f, const uint8_t *ownTextures, const uin
 // over nothing of its own makes the picture's colour as much darker or lighter as that blend makes its palette's colours
 void Rasteriser::Over(const std::vector<uint32_t> &buffer, const Screen &screen, const uint16_t *colours, int scales, std::vector<uint32_t> &pixels,
                       int width, int height) {
-    const uint32_t fx = (screen.zoomX << 16) / 0x40, fy = (screen.zoomY << 16) / 0x40;
-    uint32_t sy = 0;
+    const uint32_t fx = screen.StepX(), fy = screen.StepY();
+    uint32_t sy = screen.startY;
     for (int row = 0; row < height; row++, sy += fy) {
         const uint32_t *source = &buffer[static_cast<size_t>(std::min<uint32_t>(sy >> 16, kBufferHeight - 1)) * kBufferWidth];
         uint32_t *dest = &pixels[static_cast<size_t>(row) * width];
@@ -603,8 +606,8 @@ void Rasteriser::Resolve(const Frame &f, const uint16_t *colours, std::vector<ui
     const Screen &screen = f.screen;
     if (f.guest) {
         const uint16_t *guestColours = f.guestVideo->palette.Colours();
-        const uint32_t gx = (f.guestScreen.zoomX << 16) / 0x40, gy = (f.guestScreen.zoomY << 16) / 0x40;
-        uint32_t sy = 0;
+        const uint32_t gx = f.guestScreen.StepX(), gy = f.guestScreen.StepY();
+        uint32_t sy = f.guestScreen.startY;
         for (int row = 0; row < height; row++, sy += gy) {
             const uint32_t *source = &m_guestBuffer[static_cast<size_t>(std::min<uint32_t>(sy >> 16, kBufferHeight - 1)) * kBufferWidth];
             uint32_t *dest = &pixels[static_cast<size_t>(row) * width];
@@ -615,8 +618,8 @@ void Rasteriser::Resolve(const Frame &f, const uint16_t *colours, std::vector<ui
         }
         over = true;
     }
-    const uint32_t fx = (screen.zoomX << 16) / 0x40, fy = (screen.zoomY << 16) / 0x40;
-    uint32_t sy = 0;
+    const uint32_t fx = screen.StepX(), fy = screen.StepY();
+    uint32_t sy = screen.startY;
     for (int row = 0; row < height; row++, sy += fy) {
         const uint32_t *source = &m_buffer[static_cast<size_t>(std::min<uint32_t>(sy >> 16, kBufferHeight - 1)) * kBufferWidth];
         uint32_t *dest = &pixels[static_cast<size_t>(row) * width];
@@ -771,8 +774,8 @@ void Rasteriser::Split(const Frame &f, const Video &v, const uint8_t *ss, const 
     const int order[4] = {1, 0, 2, 3};
     const auto sample = [&](int p, int row, int col) {
         const Screen &screen = p == 1 || p == 2 ? f.guestScreen : f.screen;
-        const uint32_t fx = (screen.zoomX << 16) / 0x40, fy = (screen.zoomY << 16) / 0x40;
-        const uint32_t sy = static_cast<uint32_t>(row) * fy, sx = static_cast<uint32_t>(col) * fx;
+        const uint32_t fx = screen.StepX(), fy = screen.StepY();
+        const uint32_t sy = static_cast<uint32_t>(row) * fy + screen.startY, sx = static_cast<uint32_t>(col) * fx;
         return static_cast<size_t>(std::min<uint32_t>(sy >> 16, kBufferHeight - 1)) * kBufferWidth + std::min<uint32_t>(sx >> 16, kBufferWidth - 1);
     };
     out.assign(static_cast<size_t>(layers), {});
@@ -891,9 +894,9 @@ void Rasteriser::Alone(const Frame &f, const Video &v, const std::vector<int> &g
     const bool guest = p == 1 || p == 2;
     const Screen &screen = guest ? f.guestScreen : f.screen;
     const uint16_t *colours = guest && f.guestVideo ? f.guestVideo->palette.Colours() : v.palette.Colours();
-    const uint32_t fx = (screen.zoomX << 16) / 0x40, fy = (screen.zoomY << 16) / 0x40;
+    const uint32_t fx = screen.StepX(), fy = screen.StepY();
     for (int row = 0; row < height; row++) {
-        const uint32_t y = std::min<uint32_t>((static_cast<uint32_t>(row) * fy) >> 16, kBufferHeight - 1);
+        const uint32_t y = std::min<uint32_t>((static_cast<uint32_t>(row) * fy + screen.startY) >> 16, kBufferHeight - 1);
         if (static_cast<int>(y) < sy || static_cast<int>(y) >= ey) {
             continue;
         }
@@ -940,9 +943,9 @@ void Rasteriser::InFront(const Frame &f, const Video &v, const std::vector<int> 
             continue;
         }
         const Screen &screen = p == 1 || p == 2 ? f.guestScreen : f.screen;
-        const uint32_t fx = (screen.zoomX << 16) / 0x40, fy = (screen.zoomY << 16) / 0x40;
+        const uint32_t fx = screen.StepX(), fy = screen.StepY();
         for (int row = 0; row < height; row++) {
-            const size_t y = std::min<uint32_t>((static_cast<uint32_t>(row) * fy) >> 16, kBufferHeight - 1);
+            const size_t y = std::min<uint32_t>((static_cast<uint32_t>(row) * fy + screen.startY) >> 16, kBufferHeight - 1);
             for (int col = 0; col < width; col++) {
                 const uint32_t id = ids[p][y * kBufferWidth + std::min<uint32_t>((static_cast<uint32_t>(col) * fx) >> 16, kBufferWidth - 1)];
                 if (id) {

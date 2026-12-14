@@ -38,6 +38,19 @@ struct Screen {
     int width = 384, height = 224;
     uint32_t zoomX = 0x40, zoomY = 0x40;
     int clipRight = 383, clipBottom = 223; // (the buffer's part drawn into, zoomed)
+    // The zoom's origin: the board counts the picture's lines from kZoomLines above the first one shown, so that a
+    // zoomed picture's line y is the unzoomed one's (y + 19) * zoom - 19 (measured on a board by Coin-Op Collection).
+    // The buffer's first row is the first of those lines, whole: what is drawn goes `lead` rows down in it (or up), and
+    // the picture's line y is the buffer's row (y * zoom + `startY`) >> 16 (startY the part of a row left over)
+    static constexpr int kZoomLines = 19;
+    int lead = 0;
+    uint32_t startY = 0;
+    uint32_t StepX() const {
+        return (zoomX << 16) / 0x40;
+    }
+    uint32_t StepY() const {
+        return (zoomY << 16) / 0x40;
+    }
 };
 Screen ScreenOf(const FrameRegisters &r);
 
