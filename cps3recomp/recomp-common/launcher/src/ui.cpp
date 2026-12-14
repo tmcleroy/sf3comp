@@ -487,6 +487,33 @@ bool toggle(const char* id_text, bool value) {
     return pressed;
 }
 
+float check_box_width(const char* label) {
+    return px(18) + px(8) + text_size(label, Font::Regular, size::kBody).x;
+}
+
+bool check_box(const char* id_text, const char* label, bool value, ImU32 ink) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    const ImGuiID id = window->GetID(id_text);
+    const ImRect rect(window->DC.CursorPos, window->DC.CursorPos + ImVec2(check_box_width(label), px(36)));
+    bool hovered = false;
+    bool held = false;
+    const bool pressed = behavior(rect, id, true, hovered, held);
+    const float hover = animate(id + 1, hovered ? 1.0f : 0.0f, 22.0f);
+    const ImVec2 at(rect.Min.x, std::round(rect.GetCenter().y - px(9)));
+    const ImVec2 end = at + ImVec2(px(18), px(18));
+    window->DrawList->AddRectFilled(at, end, fade(ink, 0.16f * hover), px(4));
+    window->DrawList->AddRect(at, end, ink, px(4), px(1.5f));
+    if (value) {
+        check_mark((at + end) * 0.5f, px(10), ink);
+    }
+    const ImVec2 words = text_size(label, Font::Regular, size::kBody);
+    push_font(Font::Regular, size::kBody);
+    window->DrawList->AddText(ImVec2(end.x + px(8), std::round(rect.GetCenter().y - words.y * 0.5f)), ink, Tr(label));
+    pop_font();
+    focus_ring(rect, id, px(6), false, IM_COL32(255, 255, 255, 255));
+    return pressed;
+}
+
 void chevron(ImVec2 center, float value, ImU32 ink, bool down) {
     float h = value * 0.5f;
     ImDrawList* list = ImGui::GetWindowDrawList();

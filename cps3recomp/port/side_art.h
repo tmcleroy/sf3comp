@@ -25,15 +25,19 @@
 //
 // A moment named "Fighter: NAME" is that fighter's portrait (NAME as the game's sources name the character:
 // Game::fighterName): Side art picture's "Follow the fighters" shows player 1's fighter's on the left and player 2's
-// on the right while they fight. The pictures go to the game's folder (side-art/: <name>.png, and side-art.txt, which
-// says which game.cfg's moments they were made for and each one's pixel shape). A player's own left.png or right.png
-// there is shown in that side's place instead of what was made, and split.png for Split. Painted into the backdrop
-// under the picture (the bezel's: bezel.h, present.h SetBackdrop), over the bezel where there is one; never over the
-// picture, never read by or written to the board.
+// on the right while they fight. Its "Cover" shows the game's cover instead, the launcher's
+// (recomp-common/game_covers.h: its arcade flyers, downloaded for the player, or the player's own): the one the
+// Library shows, on both sides, or with "Two covers" the next one on the right; they are only read where they are. The
+// pictures go to the game's folder (side-art/: <name>.png, and side-art.txt, which says which game.cfg's moments they
+// were made for and each one's pixel shape). A player's own left.png or right.png there is shown in that side's place
+// instead of what was made, and split.png for Split. Painted into the backdrop under the picture (the bezel's:
+// bezel.h, present.h SetBackdrop), over the bezel where there is one; never over the picture, never read by or written
+// to the board.
 #pragma once
 
 #include <SDL3/SDL.h>
 
+#include "game_covers.h"
 #include "png_write.h"
 
 #include <algorithm>
@@ -179,6 +183,19 @@ inline std::vector<std::string> SideArtNames(const SideArtPlan &plan) {
     return names;
 }
 
+// ... and the ids the choice is kept by, in the same order ("picture-title", "picture-fighter--ryu")
+inline std::vector<std::string> SideArtIds(const SideArtPlan &plan) {
+    std::vector<std::string> ids;
+    for (const bool fighter : {false, true}) {
+        for (const SideArtMoment &m : plan.moments) {
+            if (m.Fighter() == fighter) {
+                ids.push_back("picture-" + m.file.substr(0, m.file.size() - 4));
+            }
+        }
+    }
+    return ids;
+}
+
 inline std::filesystem::path SideArtPath(const std::string &folder) {
     return std::filesystem::path(std::u8string(folder.begin(), folder.end()));
 }
@@ -274,13 +291,15 @@ public:
     // right half on the right, each against the game's picture (else one each side); `fill` each made as large as
     // fills its side, cut where it is larger (else all of it, as large as fits, over a blurred copy); `pick` -1 the
     // game's own order (the first on the left, the second on the right; split: the first), else that made picture
-    // for both sides; `left` and `right`: a fighter's name for that side's portrait (Follow the fighters), "" none
-    void Choose(bool split, bool fill, int pick, const std::string &left, const std::string &right) {
+    // for both sides; `left` and `right`: a fighter's name for that side's portrait (Follow the fighters), "" none;
+    // `cover`: 1 the game's cover on both sides, 2 its next on the right (0, or a game that has none: as without it)
+    void Choose(bool split, bool fill, int pick, const std::string &left, const std::string &right, int cover = 0) {
         const int l = Named(left), r = Named(right);
-        if (split != m_split || fill != m_fill || pick != m_pick || l != m_fighter[0] || r != m_fighter[1]) {
+        if (split != m_split || fill != m_fill || pick != m_pick || l != m_fighter[0] || r != m_fighter[1] || cover != m_cover) {
             m_split = split;
             m_fill = fill;
             m_pick = pick;
+            m_cover = cover;
             m_fighter[0] = l;
             m_fighter[1] = r;
             m_changed = true;
@@ -288,11 +307,18 @@ public:
     }
 
     // The pictures in the folder: those made, in game.cfg's order, and the player's own (left.png, right.png,
-    // split.png); false: none
+    // split.png), and its covers (the first two); false: none
     bool Load(const std::string &folder) {
         m_made.clear();
         m_names.clear();
         m_left = m_right = m_whole = Art{};
+        m_covers.clear();
+        for (const std::filesystem::path &file : recomp::covers::Given()) {
+            Art a;
+            if (m_covers.size() < 2 && Read(file, 1, a)) {
+                m_covers.push_back(std::move(a));
+            }
+        }
         std::ifstream in(SideArtPath(folder) / "side-art.txt");
         std::string line;
         if (std::getline(in, line)) {
@@ -317,12 +343,16 @@ public:
     }
     bool Any() const {
         return std::any_of(m_made.begin(), m_made.end(), [](const Art &a) { return !a.pixels.empty(); }) || !m_left.pixels.empty() ||
-               !m_right.pixels.empty() || !m_whole.pixels.empty();
+               !m_right.pixels.empty() || !m_whole.pixels.empty() || HasCover();
+    }
+    bool HasCover() const {
+        return !m_covers.empty();
     }
     void Clear() {
         m_made.clear();
         m_names.clear();
         m_left = m_right = m_whole = Art{};
+        m_covers.clear();
         m_changed = true;
     }
     // Something changed since the last Paint (the choices, the pictures): the backdrop to be made again
@@ -342,13 +372,16 @@ public:
         const int least = std::max(8, height / 12); // (a side narrower than this: none there)
         const Art *picked = m_pick >= 0 ? Made(static_cast<size_t>(m_pick)) : nullptr;
         const Art *l = nullptr, *r = nullptr, *own[2] = {nullptr, nullptr};
+        // (the covers: chosen, or in place of the game's pictures where none is made)
+        const Art *cover = m_covers.empty() ? nullptr : &m_covers.front(), *other = m_cover == 2 && cover ? &m_covers.back() : cover;
+        const bool covers = cover && (m_cover || (!FirstMade(0) && m_left.pixels.empty() && m_right.pixels.empty()));
         if (m_split) {
-            l = r = !m_whole.pixels.empty() ? &m_whole : picked ? picked : FirstMade(0);
+            l = r = !m_whole.pixels.empty() ? &m_whole : picked ? picked : covers ? cover : FirstMade(0);
         } else {
             own[0] = m_fighter[0] >= 0 ? Made(static_cast<size_t>(m_fighter[0])) : nullptr;
             own[1] = m_fighter[1] >= 0 ? Made(static_cast<size_t>(m_fighter[1])) : nullptr;
-            l = !m_left.pixels.empty() ? &m_left : own[0] ? own[0] : picked ? picked : FirstMade(0);
-            r = !m_right.pixels.empty() ? &m_right : own[1] ? own[1] : picked ? picked : FirstMade(1) ? FirstMade(1) : l;
+            l = !m_left.pixels.empty() ? &m_left : own[0] ? own[0] : picked ? picked : covers ? cover : FirstMade(0);
+            r = !m_right.pixels.empty() ? &m_right : own[1] ? own[1] : picked ? picked : covers ? other : FirstMade(1) ? FirstMade(1) : l;
         }
         const bool drawLeft = l && left >= least, drawRight = r && width - right >= least;
         if (!drawLeft && !drawRight) {
@@ -385,6 +418,8 @@ private:
     std::vector<Art> m_made;
     std::vector<std::string> m_names; // (each made picture's file, "fighter--ryu.png")
     Art m_left, m_right, m_whole;     // (the player's own)
+    int m_cover = 0; // (Choose's)
+    std::vector<Art> m_covers;        // (the game's covers: the Library's, then the next, where there are two)
     bool m_split = false, m_fill = false, m_changed = true;
     int m_pick = -1, m_fighter[2] = {-1, -1};
     int m_width = 0, m_height = 0;
@@ -469,14 +504,23 @@ private:
     // side's right edge, -1 its left). Fill: the part as large as fills the side, cut at the far edges. Its pixels
     // kept square-edged when it is made 2x or more and that is near the size wanted. `room`: the width the scale is
     // worked out for (split: the narrower side's, so that both halves are the same size); `mirror`: turned left for right
-    void Panel(std::vector<uint32_t> &out, const Art &a, int x0, int x1, double u0, double u1, int toward, int room, bool mirror = false) const {
+    void Panel(std::vector<uint32_t> &out, const Art &art, int x0, int x1, double u0, double u1, int toward, int room, bool mirror = false) const {
         const int pw = x1 - x0, ph = m_height;
-        const double partW = a.w * a.aspect * (u1 - u0), partH = a.h; // (the part's shape as the screen shows it)
+        const double partW = art.w * art.aspect * (u1 - u0), partH = art.h; // (the part's shape as the screen shows it)
         const int margin = m_fill || toward != 0 ? 0 : std::max(2, room / 16);
         const double want = m_fill ? std::max(room / partW, ph / partH) : std::min((room - 2.0 * margin) / partW, (ph - 2.0 * margin) / partH);
         if (want <= 0) {
             return;
         }
+        // (one shown at half its size or less, a cover: made half as large first, as often as that takes, to be smooth)
+        Art less;
+        for (double s = want; s <= 0.5 && (less.pixels.empty() ? art.w > 1 && art.h > 1 : less.w > 1 && less.h > 1); s *= 2) {
+            if (less.pixels.empty()) {
+                less = art;
+            }
+            recomp::covers::Halve(less.pixels, less.w, less.h);
+        }
+        const Art &a = less.pixels.empty() ? art : less;
         const double whole = std::floor(want);
         const bool sharp = whole >= 2 && (m_fill ? want / (whole + 1) >= 0.8 : whole / want >= 0.8);
         const double scale = !sharp ? want : m_fill ? whole + 1 : whole;

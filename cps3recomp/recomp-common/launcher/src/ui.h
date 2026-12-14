@@ -98,6 +98,9 @@ bool link(const char* id, const char* label, float size = size::kDetail);
 
 bool button(const char* label, Kind kind, float width = 0.0f, bool enabled = true, float height = 36.0f);
 bool toggle(const char* id, bool value);
+// A box to tick, as tall as a button, with its words after it, all of it pressed as one; `ink`: the colour of both
+bool check_box(const char* id, const char* label, bool value, ImU32 ink);
+float check_box_width(const char* label);
 // A list to choose one of. Longer than kDropdownSearchFrom, it opens with a search field at its top.
 inline constexpr size_t kDropdownSearchFrom = 12;
 bool dropdown(const char* id, const std::vector<std::string>& labels, int& index, float width);
