@@ -142,6 +142,7 @@ playable by either player.
   board's published measurements ([docs/TIMING.md](docs/TIMING.md)).
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game, and restart or
   shut the computer down from the game's menu, so a stick is all it needs (the launcher's Start up card).
+  Each game also starts by itself from a command or a frontend ([more](docs/CABINET.md)).
 - **A launcher** that checks your ROM set, sets every feature and both players' controls, hosts and joins online
   matches, and adds the game to Steam.
 
