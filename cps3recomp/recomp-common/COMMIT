@@ -1,5 +1,5 @@
 # A copy of recomp-common's src/ and launcher/, made by tools/sync-common.sh. Do not change it here.
-commit 368c431509a34e55329df418a308569b7d48cdff
+commit fb9f475508df93450dbb9c70aee10e38a134c72a
 1643b2ddb384a04bb4f1bdeb616bf7f2c15d35a3625acdf99ab8ab72207f7f60  arcade_screen.cpp
 426a2534e7c94590e4653c2f288149074ff1849b9c48c2f8c2741905cad90a61  arcade_screen.h
 0da4baa8a0ce1568d02e4118ef393e510e8ff1c4986c2065b20e8c6f58999c5b  arcade_sdl.h
@@ -18,6 +18,7 @@ dcac8e6a6533ad246047a9af380f6d8e094d16bf60eb772f9107aba37b63e071  hotkey.h
 f9daa469fd1ecceb829bf52eefe381270720316e8b7b3a67b4383f9b62fe03f1  i18n_es.h
 0744c7f62cdbaf9500c7a49cd81304f19d31bb39414fe97ecd63bbe564c85d4d  i18n_pt_br.h
 29c75313879786be60210b7c3a4cdb0ab09bcc9c4f5840c4466e6b77f409d9ef  icon.h
+a1d7a43ac691bcd5bc48e1db662ce1357e06a86f2224d27269bb0d877ca87d60  idle_cursor.h
 1d921a8774d5940036680f0e54ff2d624d8507abaa1c27f94fcfd6652b4f9d37  launcher/embed_fonts.cmake
 ae0873922a56a820ab1733209ff42b164a2f1aa30e03a13f56813b058af20c96  launcher/example/CMakeLists.txt
 99917afb5967780f70b4933b97a2c1becd89b5ec80519696b9a697778a8179c8  launcher/example/description.cpp
