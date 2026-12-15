@@ -56,6 +56,7 @@ constexpr recomp::BindAction kActions[] = {
     {"jump", "Jump", {SDL_SCANCODE_Z, SDL_SCANCODE_UNKNOWN}, {{SDL_GAMEPAD_BUTTON_SOUTH, -1}, {SDL_GAMEPAD_BUTTON_SOUTH, -1}}},
     {"fire", "Fire", {SDL_SCANCODE_X, SDL_SCANCODE_UNKNOWN}, {{-1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}, {-1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}}},
     {"start", "Start", {SDL_SCANCODE_RETURN, SDL_SCANCODE_UNKNOWN}, {{SDL_GAMEPAD_BUTTON_START, -1}, {SDL_GAMEPAD_BUTTON_START, -1}}},
+    recomp::kQuitAction, // (last, bound to nothing until chosen)
 };
 
 } // namespace

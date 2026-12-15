@@ -4,6 +4,8 @@
 
 Online, both players need this version.
 
+- **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
+  one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
   the mouse moves, and stays while the menu, the button setup or the CRT picture adjustment is open.
 - **Arcade timing is a real board's.** Each memory, chip and DMA now takes the time Coin-Op Collection measured on a CPS-3
