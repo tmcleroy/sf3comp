@@ -4,6 +4,8 @@
 
 Online, both players need this version.
 
+- **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
+  one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **Arcade timing is a real board's.** Each memory, chip and DMA now takes the time Coin-Op Collection measured on a CPS-3
   board. The game's work in a frame is within 2% of the board's on every 3rd Strike stage they measured; before, the port
   got through it about 25% too soon, so heavy moments slowed down less than they should.

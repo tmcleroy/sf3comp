@@ -187,6 +187,58 @@ inline bool PadInputBound(const Bindings &b, const BindTable &table, PadInput in
     return false;
 }
 
+// --- quitting to the launcher ---
+//
+// Every port's table ends with this action: one key or button that quits the game, as the menu's Quit game does (so
+// the launcher is back, or, run without it, the game simply ends). Nothing has it until a player gives it one on the
+// Controllers page: a key or button that quit by itself would end a game by accident.
+//   [gamepad1]
+//   quit = back
+inline constexpr BindAction kQuitAction = {"quit", "Quit to launcher", {}, {}};
+
+// Its place in a table (-1: the table has none)
+inline int QuitActionOf(const BindTable &table) {
+    for (int action = 0; action < table.count; action++) {
+        if (std::strcmp(table.actions[action].name, kQuitAction.name) == 0) {
+            return action;
+        }
+    }
+    return -1;
+}
+
+// Some player holds it now: a key of theirs (`keys`: SDL_GetKeyboardState's, `keyCount` long; nullptr: no keyboard),
+// or a button or trigger of their own gamepad (`pads`: each player's, as AssignPads gives them; nullptr: none)
+inline bool QuitHeld(const Bindings &b, const BindTable &table, const bool *keys, int keyCount, SDL_Gamepad *const *pads) {
+    const int action = QuitActionOf(table);
+    if (action < 0) {
+        return false;
+    }
+    for (int player = 0; player < table.players && player < kBindMaxPlayers; player++) {
+        const SDL_Scancode key = b.key[player][action];
+        if (keys && key != SDL_SCANCODE_UNKNOWN && key < keyCount && keys[key]) {
+            return true;
+        }
+        SDL_Gamepad *const pad = pads ? pads[player] : nullptr;
+        const PadInput input = b.pad[player][action];
+        if (pad && ((input.button >= 0 && SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(input.button))) ||
+                    (input.axis >= 0 && SDL_GetGamepadAxis(pad, static_cast<SDL_GamepadAxis>(input.axis)) > kTriggerPressed))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Its press: true once, as it goes down. Held when the game starts (the button that started it, say) is no press
+// until let go.
+struct QuitPress {
+    bool held = true;
+    bool Step(bool now) {
+        const bool pressed = now && !held;
+        held = now;
+        return pressed;
+    }
+};
+
 // --- which gamepad is which player's ---
 
 inline constexpr const char *kPadPlayersSection = "controllers";

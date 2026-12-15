@@ -23,6 +23,7 @@ inline constexpr Entry kSpanish[] = {
     {"Off", "No"},
     {"Switches the game's sound off, and on again.", "Apaga el sonido del juego, y lo vuelve a encender."},
     {"Quit game", "Salir del juego"},
+    {"Quit to launcher", "Volver al lanzador"},
     {"Closes the game.", "Cierra el juego."},
     {"Display", "Pantalla"},
     {"Stage", "Escenario"},

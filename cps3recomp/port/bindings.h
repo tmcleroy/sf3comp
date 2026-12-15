@@ -44,10 +44,12 @@ inline constexpr BoundAction kBoundActions[] = {
     {"hp", "Hard punch", 1 << 6},  {"lk", "Light kick", 1 << 7},    {"mk", "Medium kick", 1 << 8},
     {"hk", "Hard kick", 1 << 9},   {"start", "Start", 1 << 10},     {"coin", "Coin", 1 << 11},
     {"ppp", "All three punches", 7 << 4}, {"kkk", "All three kicks", 7 << 7},
+    {recomp::kQuitAction.name, recomp::kQuitAction.title, 0}, // (no bit: it quits the game, recomp::QuitHeld)
 };
 inline constexpr int kBoundActionCount = static_cast<int>(sizeof(kBoundActions) / sizeof(kBoundActions[0]));
 inline constexpr int kFirstButton = 4, kButtons = 6; // (the six buttons' place among them)
 inline constexpr int kFirstTogether = 12;            // (and the punches and kicks together, after them)
+inline constexpr int kQuitBound = 14;                // (and last, Quit to launcher: every table has it)
 inline constexpr int kBoundPlayersMost = recomp::kBindMaxPlayers;
 
 using recomp::Bindings;
@@ -73,19 +75,19 @@ struct BoundTable {
 // punches on the top row (West, North, right shoulder), kicks below (South, East, right trigger); Start; Back puts
 // a coin in. A game that names its buttons has them (on its own) as a beat-'em-up's pad has them: the first on
 // West, the second on South (jump, say), the third on East, then North and the shoulder and trigger. The punches
-// and kicks together have no key or button until they are given one.
+// and kicks together, and Quit to launcher (recomp-common's kQuitAction), have no key or button until they are given one.
 inline const BoundTable &MakeBoundTable(int players, const std::string &buttons, bool shared) {
     static constexpr SDL_Scancode kKeys[kBoundActionCount] = {
         SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_A, SDL_SCANCODE_S,
         SDL_SCANCODE_D,  SDL_SCANCODE_Z,    SDL_SCANCODE_X,    SDL_SCANCODE_C,     SDL_SCANCODE_1, SDL_SCANCODE_5,
-        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
     };
     static constexpr PadInput kPad[kBoundActionCount] = {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, -1},   {SDL_GAMEPAD_BUTTON_DPAD_DOWN, -1},      {SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1},
         {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, -1}, {SDL_GAMEPAD_BUTTON_WEST, -1},          {SDL_GAMEPAD_BUTTON_NORTH, -1},
         {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, -1}, {SDL_GAMEPAD_BUTTON_SOUTH, -1},     {SDL_GAMEPAD_BUTTON_EAST, -1},
         {-1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}, {SDL_GAMEPAD_BUTTON_START, -1},        {SDL_GAMEPAD_BUTTON_BACK, -1},
-        {}, {},
+        {}, {}, {},
     };
     static constexpr PadInput kNamedPad[kButtons] = {
         {SDL_GAMEPAD_BUTTON_WEST, -1}, {SDL_GAMEPAD_BUTTON_SOUTH, -1}, {SDL_GAMEPAD_BUTTON_EAST, -1},
@@ -120,7 +122,7 @@ inline const BoundTable &MakeBoundTable(int players, const std::string &buttons,
         const int button = action - kFirstButton;
         const bool isButton = button >= 0 && button < kButtons;
         const bool named = isButton && button < static_cast<int>(names.size()) && !names[button].empty();
-        if (!shared && !names.empty() && ((isButton && !named) || action >= kFirstTogether)) {
+        if (!shared && !names.empty() && ((isButton && !named) || (action >= kFirstTogether && action != kQuitBound))) {
             continue; // (a button the game has not got, or its punches and kicks together)
         }
         const char *title = kBoundActions[action].title;
