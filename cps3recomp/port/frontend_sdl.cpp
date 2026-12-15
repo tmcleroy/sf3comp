@@ -19,6 +19,7 @@
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
+#include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/settings.h"
 #include "../recomp-common/gamepads.h"
 #include "../recomp-common/menu_sdl.h"
@@ -788,6 +789,8 @@ int RunWindowed(Port &port) {
     const bool multi = !MultiGame().empty();
     // (a touch screen's controls: touch.h)
     TouchControls touch;
+    // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), and kept while something takes the mouse
+    recomp::sdl::IdleMouse idleMouse;
     const auto controlsHeld = [&]() {
         int keyCount = 0;
         const bool *keys = SDL_GetKeyboardState(&keyCount);
@@ -980,6 +983,7 @@ int RunWindowed(Port &port) {
     };
     while (running && !port.quit && (port.opt.frames == 0 || port.frame < port.opt.frames)) {
         SDL_Event ev;
+        idleMouse.Frame(port.menu.IsOpen() || port.leaving || crtPicture.IsOpen() || buttonSetup.IsOpen());
         if (cps3recomp::TakeMenuAsk() && !port.menu.IsOpen() && !port.net) {
             toggleMenu(); // (the game's sources asked for it: a mode over)
         }
@@ -1050,6 +1054,7 @@ int RunWindowed(Port &port) {
             chatOpen(false); // (the match over, or waited for again)
         }
         while (SDL_PollEvent(&ev)) {
+            idleMouse.Event(ev);
             if (touch.Event(ev)) {
                 continue;
             }
