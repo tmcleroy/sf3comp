@@ -28,6 +28,12 @@ Online, both players need this version.
 - **Set up buttons during an online match**: the match's own menu (Esc) has it now, on its Match tab. It changes only
   your own buttons, at once, and the match goes on meanwhile (a tag team battle waits).
 
+### Fixed
+
+- **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
+  forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
+  which such a window refuses at any size but its own.
+
 ## 0.4.0-beta.1
 
 **Less input lag, online and off, the alternative modes in every 3rd Strike, buttons set up from inside the game, and
