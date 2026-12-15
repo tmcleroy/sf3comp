@@ -52,10 +52,11 @@ env SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_
     "$BIN/sf3comp-launcher$EXE" --screenshot "$OUT/page"
 pages="$(ls "$OUT"/page*.png | wc -l | tr -d ' ')"
 [ "$pages" -ge 4 ] || { echo "the launcher drew $pages pages, not 4"; exit 1; }
+# (a game never played gets no folder: recomp-common makes one when it is first played or set up)
 for game in $GAMES; do
-    [ -f "$OUT/home/$game/settings.ini" ] || { echo "the launcher has no game $game"; exit 1; }
+    [ ! -e "$OUT/home/$game" ] || { echo "the launcher made a folder for $game, never played"; exit 1; }
 done
-echo "ok: the launcher starts, has every game and draws its pages ($pages)"
+echo "ok: the launcher starts, draws its pages ($pages) and makes no folder for a game never played"
 # (a game's own launcher, where it was built)
 ONE="$B/games/sfiii3/sfiii3-launcher$EXE"
 if [ -f "$ONE" ]; then

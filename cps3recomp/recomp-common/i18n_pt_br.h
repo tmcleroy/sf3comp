@@ -12,6 +12,8 @@ inline constexpr Entry kPortuguese[] = {
     {"Resume", "Continuar"},
     {"Back to the game.", "Volta ao jogo."},
     {"Save state", "Salvar estado"},
+    {"Slot {}", "Slot {}"},
+    {"empty", "vazio"},
     {"Keeps the game as it is now in the slot.", "Guarda o jogo como está agora no slot."},
     {"Load state", "Carregar estado"},
     {"Goes back to the game kept in the slot.", "Volta ao jogo guardado no slot."},

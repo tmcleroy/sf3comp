@@ -279,6 +279,7 @@ void Menu::Configure(bool withStates) {
     config.backName = recomp::sdl::kBackName;
     recomp::layout::Speeds(config);
     config.slots = kSlots;
+    config.slotInfo = [this](int slot) { return slotInfo ? slotInfo(slot) : recomp::MenuSlotInfo{}; }; // (what a slot holds)
     config.speedDescription = "Left/Right: slow motion, or faster than the board. While playing, P (or a click of the right stick) stops "
                               "the game and starts it again; O (or, once stopped, the left trigger) goes on by one frame; - and = change "
                               "the speed.";
@@ -345,6 +346,7 @@ Menu::Menu() {
     recomp::MenuConfig config;
     recomp::layout::Speeds(config);
     config.slots = kSlots; // (and F6 / F7 go through them all)
+    config.slotInfo = [this](int slot) { return slotInfo ? slotInfo(slot) : recomp::MenuSlotInfo{}; };
     m_menu.Configure(std::move(config));
 }
 
