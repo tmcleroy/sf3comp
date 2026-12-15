@@ -16,6 +16,8 @@ inline constexpr Entry kSpanish[] = {
     {"Load state", "Cargar estado"},
     {"Goes back to the game kept in the slot.", "Vuelve al juego guardado en la ranura."},
     {"Slot", "Ranura"},
+    {"Slot {}", "Ranura {}"},
+    {"empty", "vacía"},
     {"Left/Right: the slot (1-{}) that Save state and Load state use.", "Izquierda/Derecha: la ranura (1-{}) que usan Guardar estado y Cargar estado."},
     {"Speed", "Velocidad"},
     {"Mute", "Silencio"},

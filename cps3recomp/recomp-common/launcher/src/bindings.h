@@ -206,10 +206,27 @@ inline int QuitActionOf(const BindTable &table) {
     return -1;
 }
 
-// Some player holds it now: a key of theirs (`keys`: SDL_GetKeyboardState's, `keyCount` long; nullptr: no keyboard),
-// or a button or trigger of their own gamepad (`pads`: each player's, as AssignPads gives them; nullptr: none)
+// An action's place in a table, by its name (-1: the table has none)
+inline int ActionNamed(const BindTable &table, const char *name) {
+    for (int action = 0; action < table.count; action++) {
+        if (std::strcmp(table.actions[action].name, name) == 0) {
+            return action;
+        }
+    }
+    return -1;
+}
+
+// Some player holds the action at `action` (a place in the table; -1: never) now: a key of theirs (`keys`:
+// SDL_GetKeyboardState's, `keyCount` long; nullptr: no keyboard), or a button or trigger of their own gamepad
+// (`pads`: each player's, as AssignPads gives them; nullptr: none)
+inline bool ActionHeld(const Bindings &b, const BindTable &table, int action, const bool *keys, int keyCount, SDL_Gamepad *const *pads);
+
+// Some player holds Quit to launcher now (as ActionHeld)
 inline bool QuitHeld(const Bindings &b, const BindTable &table, const bool *keys, int keyCount, SDL_Gamepad *const *pads) {
-    const int action = QuitActionOf(table);
+    return ActionHeld(b, table, QuitActionOf(table), keys, keyCount, pads);
+}
+
+inline bool ActionHeld(const Bindings &b, const BindTable &table, int action, const bool *keys, int keyCount, SDL_Gamepad *const *pads) {
     if (action < 0) {
         return false;
     }
@@ -235,6 +252,37 @@ struct QuitPress {
     bool Step(bool now) {
         const bool pressed = now && !held;
         held = now;
+        return pressed;
+    }
+};
+
+// --- save states without the menu ---
+//
+// Save state, Load state and the slot before or after, from a key or button of the player's choosing (a port's table
+// has them before Quit to launcher; nothing on a gamepad until a player gives them one, since a gamepad has no buttons
+// to spare): the menu's Save state, Load state and Slot, in the game. The port does the same as for the menu's, and
+// says which slot it is now (Menu::SlotLine).
+//   [gamepad1]
+//   state_slot_next = dpright      (a button the game does not use, or a back paddle Steam Input gives one)
+inline constexpr BindAction kStateActions[] = {
+    {"state_save", "Save state", {}, {}},
+    {"state_load", "Load state", {}, {}},
+    {"state_slot_prev", "Save-state slot before", {}, {}},
+    {"state_slot_next", "Save-state slot after", {}, {}},
+};
+inline constexpr int kStateActionCount = static_cast<int>(sizeof(kStateActions) / sizeof(kStateActions[0]));
+enum StatePress : unsigned { kStateSave = 1, kStateLoad = 2, kStateSlotPrev = 4, kStateSlotNext = 8 };
+
+// Their presses: each true once, as it goes down (held when the game starts: no press until let go), as kState... bits
+struct StatePresses {
+    bool held[kStateActionCount] = {true, true, true, true};
+    unsigned Step(const Bindings &b, const BindTable &table, const bool *keys, int keyCount, SDL_Gamepad *const *pads) {
+        unsigned pressed = 0;
+        for (int i = 0; i < kStateActionCount; i++) {
+            const bool now = ActionHeld(b, table, ActionNamed(table, kStateActions[i].name), keys, keyCount, pads);
+            pressed |= now && !held[i] ? 1u << i : 0;
+            held[i] = now;
+        }
         return pressed;
     }
 };

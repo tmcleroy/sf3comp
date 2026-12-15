@@ -110,6 +110,15 @@ public:
     void SetSlot(int slot) {
         m_menu.SetSlot(slot);
     }
+    // What a slot holds (the Port's: recomp-common/state_slots.h reads it beside the state), for the menu's Save, Load and
+    // Slot rows and the words for a change of slot; ForgetSlots after a save
+    std::function<recomp::MenuSlotInfo(int slot)> slotInfo;
+    std::string SlotLine(int slot) const {
+        return m_menu.SlotLine(slot);
+    }
+    void ForgetSlots() {
+        m_menu.ForgetSlots();
+    }
     // After Action::Command: which of the game's commands (TheGame().commands)
     size_t Command() const {
         return m_command;

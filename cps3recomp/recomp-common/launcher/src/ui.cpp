@@ -711,7 +711,7 @@ bool search_box(const char* id_text, char* buffer, size_t size, const char* hint
     ImGui::PushStyleColor(ImGuiCol_Text, p.text);
     ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the ring is ours, round the whole box)
     // (a gamepad's B leaves the box with what was typed kept; Esc, from a keyboard, empties it first)
-    if (active && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (active && ImGui::IsKeyPressed(ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight, false)) {
         ImGui::ClearActiveID();
     }
     ImGui::SetNextItemWidth(box.x - px(34 + 36));
@@ -762,7 +762,7 @@ bool text_field(const char* id_text, char* buffer, size_t size, const char* hint
     ImGui::PushStyleColor(ImGuiCol_TextDisabled, p.tertiary);
     ImGui::PushStyleColor(ImGuiCol_Text, p.text);
     ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the ring is ours, round the whole box)
-    if (active && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (active && ImGui::IsKeyPressed(ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight, false)) {
         ImGui::ClearActiveID();
     }
     ImGui::SetNextItemWidth(box.x - px(24));

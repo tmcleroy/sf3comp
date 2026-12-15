@@ -75,6 +75,10 @@ struct MenuChord {
 inline unsigned MenuHeld(const bool *keys, SDL_Gamepad *const *pads, int count) {
     // (the shoulder buttons change tab unless the player switched them off: RECOMP_MENU_TABS, menu_buttons.h)
     static const bool shoulderTabs = MenuTabButtonsFromEnvironment();
+    // (and which face button confirms: the bottom, or the right as on Nintendo's: RECOMP_MENU_CONFIRM)
+    static const bool confirmEast = MenuConfirmEastFromEnvironment();
+    const SDL_GamepadButton confirmButton = confirmEast ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH;
+    const SDL_GamepadButton backButton = confirmEast ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
     unsigned held = 0;
     if (keys) {
         held |= keys[SDL_SCANCODE_UP] ? kMenuUp : 0;
@@ -102,8 +106,8 @@ inline unsigned MenuHeld(const bool *keys, SDL_Gamepad *const *pads, int count) 
         held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > kTilt ? kMenuDown : 0;
         held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -kTilt ? kMenuLeft : 0;
         held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > kTilt ? kMenuRight : 0;
-        held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH) ? kMenuConfirm : 0;
-        held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST) ? kMenuBack : 0;
+        held |= SDL_GetGamepadButton(pad, confirmButton) ? kMenuConfirm : 0;
+        held |= SDL_GetGamepadButton(pad, backButton) ? kMenuBack : 0;
         held |= shoulderTabs && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) ? kMenuTabPrev : 0;
         held |= shoulderTabs && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) ? kMenuTabNext : 0;
         held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST) ? kMenuDefault : 0;

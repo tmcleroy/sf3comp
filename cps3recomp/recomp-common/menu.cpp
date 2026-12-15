@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 // The in-game menu (menu.h).
 #include "menu.h"
+#include "menu_buttons.h"
 #include "menu_look.h"
 
 #include "i18n.h"
@@ -69,6 +70,14 @@ bool Menu::Favourites(size_t feature) const {
 
 void Menu::Configure(MenuConfig config) {
     m_config = std::move(config);
+    // (the right face button confirms, as the player chose on the launcher's Controllers page: the hint line's names
+    // of the two swapped, "Enter or A" and "Backspace or B" becoming "Enter or B" and "Backspace or A")
+    if (MenuConfirmEastFromEnvironment() && !m_config.confirmName.empty() && !m_config.backName.empty() &&
+        m_config.confirmName.back() == 'A' && m_config.backName.back() == 'B') {
+        m_config.confirmName.back() = 'B';
+        m_config.backName.back() = 'A';
+    }
+    m_slotInfo.clear();
     m_speed = std::clamp(m_speed < 0 ? m_config.normalSpeed : m_speed, 0, std::max(static_cast<int>(m_config.speeds.size()) - 1, 0));
     m_slot = std::min(m_slot, SlotCount());
     if (m_open) {
@@ -370,7 +379,32 @@ std::string Menu::Step(size_t feature, int direction) {
     return std::string(Tr(f.title)) + ": " + said;
 }
 
+const MenuSlotInfo &Menu::SlotInfo(int slot) const {
+    auto found = m_slotInfo.find(slot);
+    if (found == m_slotInfo.end()) {
+        found = m_slotInfo.emplace(slot, m_config.slotInfo ? m_config.slotInfo(slot) : MenuSlotInfo{}).first;
+    }
+    return found->second;
+}
+
+std::string Menu::SlotLine(int slot) const {
+    const std::string head = i18n::TrFormat("Slot {}", {std::to_string(slot)});
+    if (!m_config.slotInfo) {
+        return head;
+    }
+    const MenuSlotInfo &info = SlotInfo(slot);
+    if (!info.used) {
+        return head + ": " + Tr("empty");
+    }
+    std::string said = info.where;
+    if (!info.when.empty()) {
+        said += (said.empty() ? "" : ", ") + info.when;
+    }
+    return said.empty() ? head : head + ": " + said;
+}
+
 void Menu::Open() {
+    m_slotInfo.clear(); // (asked again: a state may have been saved with a key since)
     m_note.clear();
     m_listen = -1;
     m_slotEdit = false;
@@ -731,6 +765,10 @@ void Menu::Describe(const Row &row, std::string &title, std::string &value, int 
         break;
     }
     default: break;
+    }
+    if ((row.kind == kRowSave || row.kind == kRowLoad || row.kind == kRowSlot) && m_config.slotInfo) {
+        // (what the slot holds, first: a player knows it without loading it)
+        rowDescription = SlotLine(m_slot) + ". " + rowDescription;
     }
 }
 
@@ -1096,12 +1134,12 @@ void Menu::ShowTab(int tab) {
 namespace {
     // An icon drawn at size x size, each pixel the average of those of the icon's it covers (a big icon drawn small
     // stays smooth), over what is there by its alpha
-    void DrawIcon(const Canvas &canvas, const MenuIcon &icon, float x, float y, float size) {
-        // (inside size x size, its own shape kept, in the middle)
-        const float scale = size / std::max(icon.width, icon.height);
+    // (a picture inside boxW x boxH, its own shape kept, in the middle; the icon's way of drawing, for a slot's picture too)
+    void DrawPicture(const Canvas &canvas, const MenuIcon &icon, float x, float y, float boxW, float boxH) {
+        const float scale = std::min(boxW / icon.width, boxH / icon.height);
         const int nw = std::max(1, static_cast<int>(std::round(icon.width * scale))), nh = std::max(1, static_cast<int>(std::round(icon.height * scale)));
-        x += std::round((size - nw) / 2);
-        y += std::round((size - nh) / 2);
+        x += std::round((boxW - nw) / 2);
+        y += std::round((boxH - nh) / 2);
         for (int py = 0; py < nh; py++) {
             const int ty = static_cast<int>(y) + py;
             if (ty < 0 || ty >= canvas.height) {
@@ -1138,6 +1176,9 @@ namespace {
                 under = 0xFF000000u | (ub << 16) | (ug << 8) | ur;
             }
         }
+    }
+    void DrawIcon(const Canvas &canvas, const MenuIcon &icon, float x, float y, float size) {
+        DrawPicture(canvas, icon, x, y, size, size);
     }
 } // namespace
 
@@ -1673,6 +1714,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
     const float listX = px + (crt ? 4 * u : 14 * u), listWidth = pw - paneWidth - (crt ? 8 * u : 28 * u);
     std::string title, value, description;
     int valueKind = kValuePlain; // (the pane shows the choices themselves)
+    const MenuSlotInfo *slotShown = nullptr; // (Save state, Load state or Slot chosen: the slot's picture in the pane)
     const Row *chosen = m_rows.empty() ? nullptr : &m_rows[static_cast<size_t>(std::clamp(m_selected, 0, static_cast<int>(m_rows.size()) - 1))];
     if (m_zone == kZoneBar && !m_bar.empty()) {
         // (the command row's item: what it does)
@@ -1682,6 +1724,13 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             description = m_slotEdit ? Tr("Left/Right: the slot before or the next. Any other button: done.")
                                      : i18n::TrFormat("The slot Save state and Load state use. {}, then Left/Right: another.",
                                                       {Tr(m_config.confirmName)});
+        }
+        if ((item.kind == kRowSlot || item.kind == kRowSave || item.kind == kRowLoad) && m_config.slotInfo) {
+            // (what the slot holds, first: a player knows it without loading it)
+            slotShown = &SlotInfo(m_slot);
+            if (item.kind == kRowSlot) {
+                description = SlotLine(m_slot) + ". " + description; // (Describe's said it, but that was replaced)
+            }
         } else if (item.kind == kRowBack) {
             description = m_page.empty() ? Tr("Back to the game.")
                                          : i18n::TrFormat("To the {} page (Left does the same).",
@@ -1927,6 +1976,13 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             }
             yy += 8 * u;
         }
+        if (slotShown && slotShown->picture.width > 0 && slotShown->picture.height > 0 &&
+            slotShown->picture.pixels.size() >= static_cast<size_t>(slotShown->picture.width) * slotShown->picture.height) {
+            // (the screen when it was saved, as wide as the pane and at most two-fifths of its height)
+            const float boxH = std::min(inner * slotShown->picture.height / slotShown->picture.width, (bottom - sy) * 0.4f);
+            DrawPicture(canvas, slotShown->picture, ix, yy, inner, boxH);
+            yy += boxH + 12 * u;
+        }
         // (a choice's names, the one chosen marked, the default said; those about the chosen one where they are many)
         std::vector<std::string> names;
         int now = 0, byDefault = -1;
@@ -2003,6 +2059,21 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         }
     } else if (belowLines) {
         const float by = bottom - belowHeight;
+        if (slotShown && slotShown->picture.width > 0 && slotShown->picture.height > 0 &&
+            slotShown->picture.pixels.size() >= static_cast<size_t>(slotShown->picture.width) * slotShown->picture.height) {
+            // (no pane beside the rows: the slot's picture above the description, at the right, over the rows' room;
+            // the rows are not what is chosen then)
+            const float room = by - top, gap = crt ? 2 * u : 10 * u;
+            float ph2 = std::round(room * 0.4f), pw2 = std::round(ph2 * slotShown->picture.width / slotShown->picture.height);
+            if (pw2 > pw * 0.6f) {
+                pw2 = std::round(pw * 0.6f);
+                ph2 = std::round(pw2 * slotShown->picture.height / slotShown->picture.width);
+            }
+            const float qx = px + pw - pw2 - gap - (crt ? 4 * u : 14 * u), qy = by - ph2 - gap;
+            const float edge = std::max(1.0f, std::round(2 * u));
+            canvas.Fill(qx - edge, qy - edge, pw2 + 2 * edge, ph2 + 2 * edge, look.line);
+            DrawPicture(canvas, slotShown->picture, qx, qy, pw2, ph2);
+        }
         canvas.Fill(px + 4 * u, by, pw - 8 * u, crt ? 2 * u : std::max(1.0f, std::round(u)), look.line);
         const std::vector<std::string> lines = type.Wrap(words(said), look.small, pw - (crt ? 16 : 40) * u);
         for (size_t l = 0; l < lines.size() && l < static_cast<size_t>(belowLines); l++) {

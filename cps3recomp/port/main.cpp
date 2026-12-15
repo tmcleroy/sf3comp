@@ -22,6 +22,7 @@
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/proxy.h"
 #include "../recomp-common/settings.h"
+#include "../recomp-common/state_slots.h"
 #include "../recomp-common/text.h"
 
 #include <SDL3/SDL_main.h> // (on Windows the game is a windowed program: its main is called from WinMain)
@@ -567,6 +568,7 @@ bool Port::Init(std::string &error) {
     SetMachine(machine.get());
     RegisterGame();
     RegisterPortFeatures();
+    menu.slotInfo = [this](int slot) { return recomp::slots::Read(StatePath(slot)); }; // (when, where, a picture: SaveState's)
     // (the custom soundtrack's "Dreamcast arranged" (its fourth choice) only with the Dreamcast's music there)
     if (!TheGame().dreamcastMusic.empty()) {
         menu.choiceAvailable = [this](const std::string &feature, int choice) {
@@ -2525,6 +2527,18 @@ bool Port::SaveState(const std::string &path, std::string &error) {
     if (!WriteFile(path, data.data(), data.size())) {
         error = "cannot write " + path;
         return false;
+    }
+    // (beside it, what the menu says of the slot: the two fighters, if a match is on, and the picture as the player sees it)
+    if (!opt.headless) {
+        const std::string where = TheGame().matchLabel ? TheGame().matchLabel() : std::string();
+        const int ticks = shotTicks;
+        shotTicks = 0; // (not a line said just now in the picture)
+        shooting = true;
+        std::vector<uint32_t> shown;
+        Shown(shown);
+        shooting = false;
+        shotTicks = ticks;
+        recomp::slots::Write(path, where, shown.data(), ShownWidth(), Video::kHeight, ShownWidth(), recomp::slots::Pixels::Abgr);
     }
     return true;
 }
