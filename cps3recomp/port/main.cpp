@@ -354,6 +354,12 @@ void RegisterPortFeatures() {
                                   "jitter (how much it wavers), the input delay, and the rollbacks of the last second (how many, "
                                   "and the most frames one went back).",
                                   kFeatureEnhanced});
+    // (each player's own, said in the hello; the host gives the sides from both: Netplay::GiveSides)
+    TheGame().features.push_back({"online_side", "Online", "Preferred side",
+                                  "The side you play in an online match, hosting or joining. If only one player picks a "
+                                  "side, they get it; if both pick the same one, it's chosen at random. With No preference "
+                                  "on both, the host is player 1. The host can still Swap sides during the match.",
+                                  0, {"No preference", "Player 1", "Player 2"}});
     // (the set's format: the host's, Netplay::BeginSet; a game that says who wins its matches, Game::matchResult)
     if (TheGame().matchResult) {
         TheGame().features.push_back({"online_first_to", "Online", "Set format",
@@ -3083,6 +3089,7 @@ void Port::HostFromMenu() {
     settings.port = Netplay::kDefaultPort;
     settings.name = LauncherName();
     settings.widescreen = FeatureSetting("widescreen"); // (solo: Netplay reads it again when someone comes)
+    settings.side = std::clamp(FeatureSetting("online_side"), 0, 2);
     settings.listed = !settings.name.empty();
     settings.renewCode.clear();
     settings.renewSecret.clear();
@@ -3646,6 +3653,7 @@ bool Port::StartOnline(std::string &error) {
     }
     // (what this machine says of itself to the other: its widescreen, and for an invitation the match's set)
     opt.net.widescreen = std::max(opt.net.widescreen, FeatureSetting("widescreen")); // (kept over a rematch that turned it off)
+    opt.net.side = std::clamp(FeatureSetting("online_side"), 0, 2); // (the side wanted: the host gives them, Netplay::GiveSides)
     opt.net.set.clear();
     if (TheGame().matchResult) {
         if (const Feature *feature = FindFeature("online_first_to")) {
@@ -3731,6 +3739,12 @@ void Port::Matched() {
     // (widescreen turned off for the match: said, so that the 4:3 picture is not taken for a fault)
     if (net->WidescreenOff()) {
         chat.push_back({recomp::i18n::Tr("Widescreen is off for this match: it is on only when every player has it on."), tick + kChatTicks, false});
+    }
+    // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random, Netplay::GiveSides)
+    if (const int wanted = net->SideWanted(); wanted && net->SidesByPreference() && net->SideOf(net->Local()) != wanted - 1) {
+        chat.push_back({recomp::i18n::Tr(wanted == 1 ? "Both players wanted player 1, so the sides were picked at random: you're player 2."
+                                                      : "Both players wanted player 2, so the sides were picked at random: you're player 1."),
+                        tick + kChatTicks, false});
     }
     rejoin.clear();
     onlinePickLog.clear();
@@ -4150,7 +4164,7 @@ std::string LauncherFeatureList() {
     static const char *const kInLauncher[] = {
         "window_size", "display_vsync", "display_borderless",                         // the window and how it is drawn
         "crt_output", "crt_display",                                                 // the arcade monitor's mode
-        "online_first_to",                                                            // set before hosting
+        "online_first_to", "online_side",                                             // set before hosting or joining
         "online_hide_names", "online_ping", "online_stats", "online_delay",           // how a match shows (the match's menu has none)
         // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)
         "socd", "arcade_timing", "skip_intro", "export_svg", "video_size", "video_replay", "scene_clip_length", "stages_preload",
