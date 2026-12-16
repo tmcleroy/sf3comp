@@ -1723,6 +1723,7 @@ int RunWindowed(Port &port) {
             continue;
         }
         if (port.menu.IsOpen() && !port.net) {
+            port.RewindCountdownDrop(); // (the menu opened: the countdown after rewind is dropped)
             // (online, the game goes on, the menu drawn on its picture: Port::Shown)
             // The game's picture as it was, with the menu over it: on the GPU (the menu, and what Shown puts over the
             // picture, an overlay of the menu's picture's size over the frame's picture made as large: NativeGpu::Overlay),
@@ -1791,6 +1792,13 @@ int RunWindowed(Port &port) {
         const bool redone = again;
         again = false;
         const bool ran = redone ? port.EarlyAgain() : port.Tick();
+        if (port.rewindResumed) {
+            // (the countdown after rewind over: as after the menu, the frame clock and the rates start again, so the game
+            // does not race to catch up)
+            port.rewindResumed = false;
+            nextFrame = SDL_GetTicksNS();
+            Arcade().Menu();
+        }
         if (redone && ran) {
             controlsRead = EarlyAmendedAll(controlsBefore, controlsRead, controlsHeld());
         } else if (ran) {

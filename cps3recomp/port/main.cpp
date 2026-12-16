@@ -167,6 +167,11 @@ void RegisterPortFeatures() {
                                   "on, the left trigger "
                                   "rewinds in place of the tag team battle's Tag. Not online.",
                                   0});
+    // (rewind_countdown: Port::Tick, after rewind; the stored value is the choice's number, its seconds Port::kRewindCountSeconds)
+    TheGame().features.push_back({"rewind_countdown", "Game", "Countdown after rewind",
+                                  "When you let go of rewind, the game waits this long with a countdown over it before it goes "
+                                  "on from there, so you are ready. Off: it goes on at once.",
+                                  0, {"Off", "1 second", "3 seconds", "5 seconds"}});
     TheGame().features.push_back({"practice_point", "Game", "Practice point",
                                   "] (a gamepad's left shoulder held half a second) keeps the game as it is that instant; "
                                   "Backspace (the shoulder tapped) puts it back, at once and as often as you like; Backslash "
@@ -1400,10 +1405,26 @@ bool Port::Tick() {
     // it somewhere, nor stopped (there the left trigger steps on)
     const bool rewinding = rewindHeld && RewindOn() && !paused && !FastForward() && !menu.IsOpen();
     if (rewinding != rewind.was) {
+        const bool letGo = !rewinding && rewind.was;
         rewind.was = rewinding;
         rewind.ticks = 0;
         if (!rewinding && shotSaid == recomp::i18n::Tr("REWINDING")) {
             shotTicks = 0; // (let go: the notice goes with it)
+        }
+        if (rewinding) {
+            RewindCountdownDrop(); // (held again: it goes further back, and a new countdown starts when it is let go)
+        } else if (letGo && rewind.went) {
+            // Let go after it did go back (not when there was nothing to go back to): the countdown
+            const int seconds = kRewindCountSeconds[std::clamp(FeatureValue("rewind_countdown"), 0, 3)];
+            if (seconds > 0 && RewindOn() && !FastForward() && !paused && !menu.IsOpen()) {
+                rewind.counting = true;
+                rewind.until = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+                rewind.seen = std::chrono::steady_clock::now();
+                rewind.countFrame = frame;
+            }
+        }
+        if (!rewinding) {
+            rewind.went = false;
         }
     }
     if (rewinding) {
@@ -1411,7 +1432,26 @@ bool Port::Tick() {
         if (rewind.ticks == 1 || rewind.ticks % 30 == 0) {
             Said("REWINDING");
         }
-        return RewindTick();
+        const bool went = RewindTick();
+        rewind.went = rewind.went || went;
+        return went;
+    }
+    if (rewind.counting) {
+        // The game waits, not a frame run nor a sound made, the rewound picture shown with the seconds left over it. It ends
+        // with the time, or with anything that moved the game (a state loaded, the practice point, a reset: the frame is not
+        // the one it was), stopped, or a gap in these ticks (the menu was open: it has its own way back)
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= rewind.until || frame != rewind.countFrame || paused || !RewindOn() || menu.IsOpen() ||
+            now - rewind.seen > std::chrono::milliseconds(250)) {
+            RewindCountdownDrop();
+            rewindResumed = true; // (the frontend starts the frame clock again, as after the menu)
+        } else {
+            rewind.seen = now;
+            const int left = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(rewind.until - now).count() + 999) / 1000;
+            SetHud({{0.5f, 0.5f, 0, std::string(recomp::i18n::Tr("RESUMING IN")) + " " + std::to_string(left)}});
+            machine->audio.clear();
+            return false;
+        }
     }
     if (FastForward()) {
         // The game's sources are taking the game somewhere: as fast as it goes, a slice at a time
@@ -2179,6 +2219,14 @@ bool Port::RewindOn() const {
 }
 bool Port::PracticeOn() const {
     return FeatureOn("practice_point") && !net && !opt.rollbackTest && !replay.playing;
+}
+
+// The countdown after rewind ended or cancelled: the readout it put up goes
+void Port::RewindCountdownDrop() {
+    if (rewind.counting) {
+        rewind.counting = false;
+        SetHud({});
+    }
 }
 
 void Port::Said(const char *what) {
