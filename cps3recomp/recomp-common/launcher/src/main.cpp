@@ -433,7 +433,17 @@ int main(int argc, char** argv) {
     int shot_frames = 0;
     bool running = true;
     while (running) {
-        bool idle = screenshot_prefix.empty() && !ui::animating() && !app.busy();
+        // In front, the launcher draws every vsync, moving or not: on a variable refresh screen (VRR, FreeSync,
+        // G-Sync) a launcher that rested between events took the screen down to its lowest rate when the mouse
+        // stopped and back up to its highest when it moved, and the screen flickered with each change. It rests
+        // (a frame each event, or each quarter second) only when it is not in front: behind a game, covered,
+        // hidden. On Android it always rests: a phone's screen changes rate without flicker, and the battery counts.
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window);
+        bool in_front = (flags & SDL_WINDOW_INPUT_FOCUS) && !(flags & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
+#ifdef __ANDROID__
+        in_front = false;
+#endif
+        bool idle = screenshot_prefix.empty() && !in_front && !ui::animating() && !app.busy();
         SDL_Event event;
         if (idle && SDL_WaitEventTimeout(&event, 250)) {
             back_is_escape(event);
