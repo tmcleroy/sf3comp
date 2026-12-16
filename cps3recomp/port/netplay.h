@@ -8,8 +8,8 @@
 // (rollback, as --rollback-test tries it: port.h, RollbackTest). Neither side is ahead of the other's controls by
 // more than kMostAhead frames: past that, it waits.
 //
-// --host [PORT] waits for the other player; --join ADDRESS[:PORT] goes to them. The host is player 1 (until it swaps
-// the sides: Swap). Before the
+// --host [PORT] waits for the other player; --join ADDRESS[:PORT] goes to them. The host is player 1 (unless Preferred side says
+// otherwise, or until it swaps the sides: Swap). Before the
 // first frame the two make sure they are the same game, and the joining side takes the host's board settings
 // (the settings memory) and the features that change play (Game and Board, and widescreen); the cheats and the rest of
 // the alternative modes, training, run-ahead and the like stay off. Every so often each sends the other a hash of
@@ -102,6 +102,9 @@ public:
         int port = kDefaultPort;
         int delay = kDefaultDelay;
         int widescreen = 0;  // (this machine's widescreen setting, 0 off: the match is widescreen only when both have it on)
+        // (this player's side wanted, Preferred side: 0 none, 1 player 1, 2 player 2. One who wants a side gets it; both
+        // wanting the same one, the host picks at random: Netplay::GiveSides)
+        int side = 0;
         std::string set;     // (hosting: the match's set, as the Set format's choice says it, "Casual", "FT3"...: for an invitation)
         std::string service = kService; // (--net-service URL; "off": none, the host's address only)
         std::string renewCode, renewSecret; // (hosting again after the other player left: the code they know, kept)
@@ -165,6 +168,15 @@ public:
     // (joining) the host's player has already pressed Start: the host was playing while it waited (--net-arcade)
     bool HostIn() const {
         return hostIn;
+    }
+    // The side this player wanted (Preferred side: 0 none, 1 player 1, 2 player 2), and whether the sides of this match
+    // were given by what each wanted: the host's welcome says so (an older host, or one playing while it waited, gives
+    // its own player 1)
+    int SideWanted() const {
+        return settings.side;
+    }
+    bool SidesByPreference() const {
+        return sidesByPreference;
     }
     // The time a packet takes there and back (ms; the frame's wait for it to be read taken off), and how long since the
     // other side was last heard
@@ -266,6 +278,10 @@ private:
     uint64_t began = 0, sent = 0;
     bool found = false; // (hosting: the other player has said hello)
     bool hostIn = false;
+    bool sidesByPreference = false; // (SidesByPreference: the host's, or as its welcome said)
+    bool firstSwapped = false;      // (the host plays player 2 from the first frame: the sides were given by preference)
+    int theirSide = 0;              // (hosting: the side the joining player wants, from its hello)
+    void GiveSides(int mine);       // (hosting: who plays which side, from both players' wishes)
     void Welcome(Port &port); // (hosting: the welcome, and the game as it is, for the one who has come)
     int joinPort = 0;
     void StartAt(int frames);

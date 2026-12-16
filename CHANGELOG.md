@@ -4,6 +4,9 @@
 
 Online, both players need this version.
 
+- **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the side you
+  play, hosting or joining. A player with a preference gets it; both wanting the same side, it is picked at random and
+  the chat says so; neither, the host is player 1 as before. The host can still Swap sides.
 - **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
   one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **Save states from a key or gamepad button, and what each slot holds**: Save state, Load state and the slot before and

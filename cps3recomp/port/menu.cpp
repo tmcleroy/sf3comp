@@ -33,7 +33,7 @@ namespace {
             return false; // (the board's operator settings: the launcher's Board card; the CRT: its Settings)
         }
         if (category == "Online") {
-            return name == "online_first_to"; // (beside Host a match; the rest: the launcher and the match's menu)
+            return name == "online_first_to" || name == "online_side"; // (beside Host a match; the rest: the launcher and the match's menu)
         }
         for (const char *one : {"socd", "arcade_timing", "skip_intro", "export_svg", "window_size", "display_vsync", "display_borderless",
                                 "video_size", "video_replay", "scene_clip_length", "stages_preload", "match_replays", "touch_movement", "training_mode"}) {
