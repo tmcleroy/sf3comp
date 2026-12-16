@@ -51,7 +51,7 @@ namespace {
     // The order a tab's rows come in: those most often changed first (the rest after them, as the game lists them)
     int MenuRank(const char *name) {
         static const char *const kOrder[] = {
-            "free_play", "run_ahead", "early_frame", "rewind", "practice_point", "rapid_fire", "play_as_gill",       // Game
+            "free_play", "run_ahead", "early_frame", "rewind", "rewind_countdown", "practice_point", "rapid_fire", "play_as_gill",       // Game
             "display_shader", "display_shape", "display_scaling", "widescreen", "widescreen_walls", "zoom",
             "display_bezel", "input_lag",                                                                         // Display
             "custom_soundtrack", "fight_music",                                                                   // Sound

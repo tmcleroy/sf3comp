@@ -22,6 +22,7 @@
 #include "zoom.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
@@ -274,7 +275,16 @@ struct Port {
         StateRing ring;
         bool was = false; // (rewinding the tick before)
         int ticks = 0;    // (how long it has been held, for the notice)
+        bool went = false; // (it went back at least once this hold: only then is there a countdown)
+        // The countdown after rewind (feature rewind_countdown): host-side only, in no state nor replay; until when, the last
+        // tick it was seen in (a gap means the menu was open) and the frame it began at (another one: the game was moved)
+        bool counting = false;
+        std::chrono::steady_clock::time_point until, seen;
+        uint64_t countFrame = 0;
     } rewind;
+    static constexpr int kRewindCountSeconds[4] = {0, 1, 3, 5}; // (the feature's choices: Off, 1, 3, 5 seconds)
+    bool rewindResumed = false;                                 // (the countdown just ended: the frame clock starts again)
+    void RewindCountdownDrop();
     bool rewindHeld = false; // (set by the window each tick; tests: 'w' switches it)
     bool RewindOn() const;
     void RewindKeep(const uint16_t *pressed); // (each frame, before it runs)
