@@ -63,9 +63,16 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra =
 // player is asked (`ask`) whether what the system's folders have is copied there; nothing is moved or written over.
 bool prepare_folders(bool ask);
 
+// The launcher's start, while its games' programs are asked for their features (App::App): the window's whole page a
+// "Loading games…" line, so the window shows at once (on Windows each program's first start is scanned, and a
+// collection's dozens took half a minute, with no window until they were done)
+void draw_loading_screen();
+
 class App {
 public:
-    App(SDL_Window* window);
+    // waiting: called again and again while the games' programs are asked for their features, on the main thread
+    // (the window drawn meanwhile: draw_loading_screen); none, for pictures, which wait without drawing
+    explicit App(SDL_Window* window, const std::function<void()>& waiting = {});
     ~App();
     // Window events the launcher handles itself (dropped files, a key or button being chosen); false: pass to ImGui.
     bool consume(const SDL_Event& event);
