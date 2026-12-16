@@ -159,6 +159,16 @@ void RegisterPortFeatures() {
                                   "where the input delay is 0. With VSync off only (with it on, the frame still waits for the "
                                   "screen).",
                                   0});
+    // (one_frame_less: Port::LessFrames, run with run-ahead's frames in Port::RunAhead)
+    TheGame().features.push_back({"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
+                                  "The board shows each frame's objects a frame after the game made them: it hands them over at the next "
+                                  "vertical blank. On, that next picture is shown as soon as the frame ends, by running the board a frame "
+                                  "on unseen, with the controls as they are held, and putting it back: a full frame (16.8 ms) less input "
+                                  "lag, and the game runs exactly as without it. In a fight a press shows three frames on (two with this), "
+                                  "so the picture is the board's next one; the little the game shows the very next frame (2nd Impact's "
+                                  "gauges, a Start between fights) comes when the board shows it. It takes about twice the processor. With "
+                                  "run-ahead, run-ahead's frames come after it. Online too, each player's own.",
+                                  0});
     // (rewind, practice_point: Port::RewindTick, PracticeSet; docs/FEATURES.md)
     TheGame().features.push_back({"rewind", "Game", "Rewind",
                                   "Hold R (a gamepad's left trigger) and the game runs backwards, three times as fast as play, "
@@ -2761,6 +2771,15 @@ int Port::RunsAhead() const {
     return RunsAheadMay() ? AheadFrames(FeatureValue("run_ahead"), autoAhead.Level(), Hideable()) : 0;
 }
 
+// One frame less: the board's next frame run unseen for its picture, as run-ahead's frames are (before them). The board
+// hands each frame's objects to the video at the next vertical blank (the vertical blank's interrupt starts the object
+// DMA, about 530 cycles into the frame), so the picture the board shows after the next frame is made from what this
+// frame left: the controls of the frame run unseen are not yet in it, and it is the board's next picture whatever they
+// are (in a fight; the input lag search, LagMeasure, finds 3 frames without it, 2 with it).
+int Port::LessFrames() const {
+    return FeatureOn("one_frame_less") && RunsAheadMay() ? 1 : 0;
+}
+
 bool Port::RunsAheadMay() const {
     // (nor while stopped, stepped a frame at a time or slowed: there the frame shown is the frame)
     return !FastForward() && !hurry && !paused && menu.FullSpeed() && !rewind.was &&
@@ -2875,9 +2894,11 @@ void Port::LagMeasure() {
     // (searched for the readout, and for run-ahead's cap (Hideable); the readout is shown only when its row is on: LagLine)
     const bool readout = FeatureOn("input_lag");
     const bool on = (readout || FeatureOn("run_ahead")) && !replay.playing && !opt.rollbackTest && !(net && connecting);
-    if (on != lag.wasOn) {
+    const bool less = FeatureOn("one_frame_less");
+    if (on != lag.wasOn || less != lag.wasLess) {
         lag = {};
         lag.wasOn = on;
+        lag.wasLess = less;
     }
     const Game &game = TheGame();
     if (!on || lag.tries >= Lag::kTries || frame < lag.nextAt || FastForward() || !game.fighting || !game.fighting()) {
@@ -2926,6 +2947,9 @@ void Port::LagMeasure() {
     machine->gpuPicture = gpu;
     machine->audio.resize(sound);
     memcpy(machine->players, held, sizeof(held));
+    if (found && less) {
+        found = std::max(1, found - 1); // (the picture shown is the board's next frame's: One frame less, LessFrames)
+    }
     if (found) {
         lag.game = lag.game ? std::min(lag.game, found) : found;
         lag.tries++;
@@ -2991,7 +3015,7 @@ std::string Port::LagLine() const {
 }
 
 void Port::RunAhead(void (*shown)(Port &port)) {
-    ranAhead = RunsAhead();
+    ranAhead = LessFrames() + RunsAhead();
     if (!ranAhead) {
         return;
     }
@@ -4157,6 +4181,15 @@ void Port::RunFrame() {
             }
             artScan->Frame(frame, scene.width, scene.height, scene.backdrop, layers);
         }
+    }
+    // (debugging aid, CPS3RECOMP_SHOWN_LOG=FILE: a line per frame with a hash of the picture shown, run-ahead's and One
+    // frame less's included: cps3recomp/tools/check_one_frame_less.sh)
+    static FILE *const shownLog = getenv("CPS3RECOMP_SHOWN_LOG") ? fopen(getenv("CPS3RECOMP_SHOWN_LOG"), "w") : nullptr;
+    if (shownLog) {
+        std::vector<uint32_t> shown;
+        Shown(shown);
+        fprintf(shownLog, "%llu %08lx\n", static_cast<unsigned long long>(frame),
+                crc32(0, reinterpret_cast<const Bytef *>(shown.data()), static_cast<uInt>(shown.size() * sizeof(uint32_t))));
     }
     if (opt.shotEvery && frame % opt.shotEvery == 0) {
         char shot[512];

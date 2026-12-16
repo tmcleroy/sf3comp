@@ -8,6 +8,10 @@ Online, both players need this version.
   Brazil, Oceania) makes the board the cartridge of that region, in all five games, from the same ROM sets. A region's
   board differs from another's only by one byte of its cartridge, so USA is the US game: its start-up warning, its
   screens and its words. Takes effect when the game is reset.
+- **One frame less (experimental)**: Game > Input latency has the option cps2recomp's fighting games have. The board
+  shows each frame's sprites a frame after the game made them; on, that picture is shown a frame sooner, a full frame
+  (16.8 ms) less input lag, and the game plays exactly the same. It takes about twice the processor. Works with
+  run-ahead and Early frame, and online, each player's own.
 - **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the side you
   play, hosting or joining. A player with a preference gets it; both wanting the same side, it is picked at random and
   the chat says so; neither, the host is player 1 as before. The host can still Swap sides.

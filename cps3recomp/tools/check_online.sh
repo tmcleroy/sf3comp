@@ -32,9 +32,13 @@
 # SIDES=HOST:JOIN: each side's Preferred side (online_side: 0 none, 1 player 1, 2 player 2): one who wants a side must get
 # it, both wanting the same one is picked at random; the two must agree on who is which, and play the same frames.
 #
+# HOST_FEATURES=A,B / JOIN_FEATURES=A,B: features of that side's own besides (one_frame_less, run_ahead=2, ...): the
+# match must play the same.
+#
 # WORK: where the files go (work/<id>/check unless said).
 #
-#   [ARCADE=1] [JOIN_ROM=<set>] [FIRST_TO=N] [SWAP=FRAME] [SIDES=H:J] [RESELECT=FRAME:FRAME] GAME=<id> check_online.sh [FRAMES]
+#   [ARCADE=1] [JOIN_ROM=<set>] [FIRST_TO=N] [SWAP=FRAME] [SIDES=H:J] [RESELECT=FRAME:FRAME] [HOST_FEATURES=..] [JOIN_FEATURES=..]
+#   GAME=<id> check_online.sh [FRAMES]
 #   (make GAME=<id> check-online: from the repository's top, after `make`; ROM=your set)
 set -eu
 GAME=${GAME:-sfiii3}
@@ -56,6 +60,9 @@ if [ -n "${SIDES:-}" ]; then
     case "$SIDES" in [012]:[012]) ;; *) echo "SIDES must be HOST:JOIN, each 0, 1 or 2"; exit 1 ;; esac
     host_set="${host_set:+$host_set,}online_side=${SIDES%%:*}" join_set="${join_set:+$join_set,}online_side=${SIDES#*:}"
 fi
+# (and each side's own, as cps2recomp's: HOST_FEATURES=one_frame_less, say, must leave the match the same)
+[ -n "${HOST_FEATURES:-}" ] && host_set="${host_set:+$host_set,}$HOST_FEATURES"
+[ -n "${JOIN_FEATURES:-}" ] && join_set="${join_set:+$join_set,}$JOIN_FEATURES"
 host_commands=() join_commands=()
 [ -n "${SWAP:-}" ] && host_commands+=(--net-command "$SWAP:swap=1")
 if [ -n "${RESELECT:-}" ]; then

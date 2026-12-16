@@ -401,6 +401,7 @@ struct Port {
         int game = 0, tries = 0;   // (0: not found yet)
         uint64_t nextAt = 0;
         bool wasOn = false;
+        bool wasLess = false;      // (One frame less when it was searched: the frames counted are the shown pictures')
         uint64_t pressedAt = 0;    // ns; 0: no press waiting to be shown
         double portMs = 0;
         int presses = 0;
@@ -568,6 +569,7 @@ struct Port {
     // the picture and what it was drawn from are that frame's there)
     void RunAhead(void (*shown)(Port &port) = nullptr);
     int RunsAhead() const;     // (the frames RunAhead runs ahead now: 0 when it does not)
+    int LessFrames() const;    // (... and before them, One frame less's: 1 when on, else 0)
     bool RunsAheadMay() const; // (nothing stops run-ahead: not paused, slowed, fast-forwarded, online, a mode that forbids it...)
     // Run-ahead's choice, Auto's level, and the game's own lag as the cap (auto_ahead.h). AutoAheadFrame, once a frame, is
     // told how long the frame's work took and chooses Auto's level for the frames from the next on.
