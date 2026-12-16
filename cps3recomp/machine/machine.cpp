@@ -63,10 +63,26 @@ Machine::Machine(const RomSet &rom)
         }
     };
     bytes(m_rom.bios, m_biosBytes);
+    if (m_rom.bios.size() > kRegionWord) {
+        m_ownRegion = static_cast<uint8>(m_rom.bios[kRegionWord]);
+    }
     bytes(m_rom.Opcodes(), m_programBytes);
     if (!m_rom.opcodes.empty()) {
         bytes(m_rom.program, m_programDataBytes);
     }
+}
+
+void Machine::SetRegion(uint8 region) {
+    if (m_rom.bios.size() <= kRegionWord || Region() == region) {
+        return;
+    }
+    // (the set is this machine's alone, Port::roms: the stage boards' sets are never given another region)
+    RomSet &rom = const_cast<RomSet &>(m_rom);
+    uint32 &word = rom.bios[kRegionWord];
+    const uint32 cipher = word ^ rom.biosRaw[kRegionWord];
+    word = (word & ~0xFFu) | region;
+    rom.biosRaw[kRegionWord] = word ^ cipher;
+    Put32(&m_biosBytes[kRegionWord * 4], word);
 }
 
 bool g_flashPlain = true;
