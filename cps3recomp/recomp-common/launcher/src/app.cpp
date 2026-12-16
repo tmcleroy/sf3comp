@@ -858,7 +858,28 @@ bool App::Slot::has_program() const {
     return program_here;
 }
 
-App::App(SDL_Window* window)
+void draw_loading_screen() {
+    const ui::Palette& p = ui::palette();
+    ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->Pos);
+    ImGui::SetNextWindowSize(viewport->Size);
+    ImGui::Begin("##loading", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNav);
+    ImGui::GetWindowDrawList()->AddRectFilled(viewport->Pos, viewport->Pos + viewport->Size, p.background);
+    const char* label = Tr("Loading games…");
+    ui::push_font(ui::Font::Semibold, ui::size::kBody);
+    const ImVec2 size = ImGui::CalcTextSize(label);
+    ui::pop_font();
+    const float spin = ui::px(30);  // (the spinner and its gap, as on the library's page)
+    const ImVec2 at = viewport->Pos + ImVec2((viewport->Size.x - spin - size.x) * 0.5f, (viewport->Size.y - size.y) * 0.5f);
+    ui::spinner(at + ImVec2(ui::px(10), size.y * 0.5f), ui::px(8), p.accent);
+    ImGui::SetCursorScreenPos(at + ImVec2(spin, 0));
+    ui::text(label, ui::Font::Semibold, ui::size::kBody, p.secondary);
+    ImGui::End();
+}
+
+App::App(SDL_Window* window, const std::function<void()>& waiting)
     : collection_(the_collection()),
       window_(window),
       folder_(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV)),
@@ -916,8 +937,12 @@ App::App(SDL_Window* window)
     // Each program is asked once, however many games, versions and mods share it: on Android the program is a
     // library opened in the launcher's own process, and two threads setting up the same library at once broke its
     // lists and stopped the launcher)
+    if (waiting) {
+        waiting();  // (Loading games… in the window before the programs are started, which takes a moment itself)
+    }
     {
         std::vector<std::thread> listing;
+        std::atomic<size_t> done{0};
         std::vector<size_t> asked_for;  // by slot: the slot whose program's answer it takes
         feature_lists_.assign(slots_.size(), std::string());
         asked_for.assign(slots_.size(), slots_.size());
@@ -932,8 +957,16 @@ App::App(SDL_Window* window)
             }
             if (asked_for[which] == slots_.size()) {
                 asked_for[which] = which;
-                listing.emplace_back([this, which] { feature_lists_[which] = GameProcess::output_of(slots_[which]->program(), {"--list-features"}); });
+                listing.emplace_back([this, which, &done] {
+                    feature_lists_[which] = GameProcess::output_of(slots_[which]->program(), {"--list-features"});
+                    done++;
+                });
             }
+        }
+        // (the window drawn meanwhile, the main thread's: it shows at once, and a system that marks a window that
+        // stops answering (Windows' "Not responding") finds it answering)
+        while (waiting && done.load() < listing.size()) {
+            waiting();
         }
         for (std::thread& one : listing) {
             one.join();
@@ -946,6 +979,9 @@ App::App(SDL_Window* window)
     }
     start_checks_ = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 2u, 8u));
     for (size_t which = 0; which < slots_.size(); which++) {
+        if (waiting) {
+            waiting();  // (Loading games… still drawn: a collection's dozens of games take a moment here too)
+        }
         Slot& one = *slots_[which];
         one.settings.load();
         // A collection's game that had a launcher of its own: where its file was and its Display switches, from
@@ -1930,11 +1966,12 @@ void App::use_game_file(size_t which, const std::string& path, bool starting, co
         set_file_version(one, "");  // (another file: the version is the one it is)
     }
     one.file_path = path;
-    // Remember where it is; the file itself is only ever read.
+    // Remember where it is; the file itself is only ever read. (Written only when it changed: at the start this is
+    // each game's set, and launcher.ini written again for each of a collection's dozens took seconds on Windows)
     if (!same) {
         prefs_.set(one.file_section, one.about->file_key, kept_file(path));
+        prefs_.save();
     }
-    prefs_.save();
     if (checked) {
         std::lock_guard<std::mutex> lock(mutex_);
         one.file = *checked;
