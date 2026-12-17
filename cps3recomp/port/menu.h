@@ -13,6 +13,7 @@
 
 #include "../recomp-common/menu.h"
 #include "../recomp-common/hotkey.h"
+#include "../recomp-common/shader_params.h"
 
 #include <cstdint>
 #include <functional>
@@ -98,6 +99,21 @@ public:
         std::function<void(int)> setValue;
     };
     std::function<ExtraRow()> extraRow;
+    // The shader drawing now's own settings (recomp-common/shader_params.h): a row each on the Display page's Shader settings
+    // page, after the game's rows, made anew each time the menu opens or is made again (Reconfigure). `value` and
+    // `setValue` take a row's place among them. Not given, or no rows: the page is not there
+    struct ShaderRows {
+        std::vector<recomp::shaders::Row> rows;
+        std::function<int(size_t)> value;
+        std::function<void(size_t, int)> setValue;
+    };
+    std::function<ShaderRows()> shaderRows;
+    // The rows made again while the menu is open (another shader drawing: Port::shaderRowsStale), where it is
+    void Reconfigure() {
+        if (m_menu.IsOpen() && !m_online) {
+            Configure(m_withStates);
+        }
+    }
     size_t Replay() const {
         return m_replay;
     }

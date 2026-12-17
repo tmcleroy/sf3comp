@@ -22,6 +22,7 @@
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/proxy.h"
 #include "../recomp-common/settings.h"
+#include "../recomp-common/shader_params.h"
 #include "../recomp-common/state_slots.h"
 #include "../recomp-common/text.h"
 
@@ -629,6 +630,34 @@ bool Port::Init(std::string &error) {
             return row;
         };
     }
+    // The Shader settings page's rows (recomp-common/shader_params.h): the shader drawing now's, made again when it changes
+    // (Menu::Reconfigure, never from inside a menu callback: it replaces the function being run)
+    menu.shaderRows = [this] {
+        Menu::ShaderRows made;
+        made.rows = recomp::shaders::RowsOf(shaderParameters);
+        made.rows.resize(std::min(made.rows.size(), shaderValues.size()));
+        auto rows = std::make_shared<std::vector<recomp::shaders::Row>>(made.rows);
+        shaderRowsStale = false;
+        made.value = [this, rows](size_t k) {
+            return k < rows->size() && k < shaderValues.size() ? (*rows)[k].steps.IndexOf(shaderValues[k]) : 0;
+        };
+        made.setValue = [this, rows](size_t k, int v) {
+            // (a row's value in the shader at once, and kept for it; none while the rows are for another shader)
+            if (shaderRowsStale || k >= rows->size() || k >= shaderValues.size() || k >= shaderParameters.size() || !setShaderParameter) {
+                return;
+            }
+            const recomp::shaders::Parameter &parameter = shaderParameters[k];
+            shaderValues[k] = (*rows)[k].steps.ValueAt(v);
+            setShaderParameter(parameter.name, shaderValues[k]);
+            if (!opt.settingsPath.empty()) {
+                recomp::Ini settings(opt.settingsPath);
+                settings.load();
+                recomp::shaders::Keep(settings, shaderKey, parameter, shaderValues[k]);
+                settings.save();
+            }
+        };
+        return made;
+    };
     if (TheGame().fighting) {
         menu.replaysPage = true;
         replay.folder = PlayerFolder().empty() ? "" : PlayerFolder() + "replays/"; // (online, the joining side's eepromPath goes)
@@ -733,6 +762,34 @@ std::filesystem::path Port::OwnShadersGame() const {
 std::filesystem::path Port::OwnShadersShared() const {
     const std::filesystem::path game = opt.settingsPath.empty() ? std::filesystem::path() : TextPath(opt.settingsPath).parent_path();
     return recomp::shaders::SharedFolder(game, InCollection() ? kCollectionName : GAME_NAME);
+}
+
+// The shader drawing now (its parameters; none: nullptr), `preset` its file: its settings as the player kept them, set in it
+void Port::ShaderLoaded(const std::vector<recomp::shaders::Parameter> *parameters, const std::string &preset) {
+    shaderParameters.clear();
+    shaderValues.clear();
+    shaderRowsStale = true;
+    if (!parameters) {
+        return;
+    }
+    if (!opt.shader.empty()) {
+        shaderKey = "file:" + recomp::shaders::Utf8(recomp::shaders::PathOf(opt.shader).filename());
+    } else if (FeatureValue("display_shader") == kYourOwnShader) {
+        shaderKey = "own:" + (ownShader.empty() ? recomp::shaders::Utf8(recomp::shaders::PathOf(preset).filename()) : ownShader);
+    } else {
+        shaderKey = recomp::shaders::Utf8(recomp::shaders::PathOf(preset).stem()); // (the built-in ones: "crt-lottes")
+    }
+    shaderParameters = *parameters;
+    recomp::Ini settings(opt.settingsPath);
+    if (!opt.settingsPath.empty()) {
+        settings.load();
+    }
+    shaderValues = recomp::shaders::Values(settings, shaderKey, shaderParameters);
+    for (size_t i = 0; i < shaderParameters.size(); i++) {
+        if (shaderValues[i] != shaderParameters[i].initial && setShaderParameter) {
+            setShaderParameter(shaderParameters[i].name, shaderValues[i]);
+        }
+    }
 }
 
 std::string Port::ShaderPreset(std::string *why) const {

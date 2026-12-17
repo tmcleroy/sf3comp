@@ -533,8 +533,15 @@ int RunWindowed(Port &port) {
     if (wantGpu && !presenter.UsesGpu() && !presenter.Shaded()) {
         fprintf(stderr, "no GPU device (%s): the picture goes through SDL's renderer\n", presentError.c_str());
     }
+    // (the shader's own settings, for the menu's Shader settings page: set in the shader drawing now)
+    port.setShaderParameter = [&presenter](const std::string &name, float value) {
+        if (presenter.Shaded()) {
+            presenter.Shader()->SetParameter(name, value);
+        }
+    };
     auto sayPresenter = [&]() {
-        if (presenter.Shaded() && getenv("CPS3RECOMP_SHADER_SHOT")) {
+        port.ShaderLoaded(presenter.Shaded() ? &presenter.Shader()->Parameters() : nullptr, preset);
+        if (presenter.Shaded() && (getenv("CPS3RECOMP_SHADER_SHOT") || getenv("CPS3RECOMP_WINDOW_SHOT"))) {
             presenter.Shader()->keepLast = true;
         }
         if (port.opt.stats || ArcadeResolution()) {
@@ -1511,6 +1518,9 @@ int RunWindowed(Port &port) {
             }
         }
         followShader();
+        if (port.shaderRowsStale && port.menu.IsOpen()) {
+            port.menu.Reconfigure(); // (another shader chosen in the open menu: its Shader settings rows, now it has done with the choice)
+        }
         if (!port.shaderProblem.empty()) {
             // (a preset that couldn't be drawn: that it wasn't at the bottom for a while, and why in the menu, now if it is
             // open, else when it next opens; and in the log)
@@ -1771,7 +1781,8 @@ int RunWindowed(Port &port) {
                 std::vector<uint32_t> pixels;
                 int w = 0, h = 0;
                 presenter.keepShown = true;
-                if (presenter.ReadShown(pixels, w, h)) {
+                // (a window drawn through a shader: what it showed last, kept by the shader)
+                if (presenter.Shaded() ? presenter.Shader()->ReadBack(pixels, w, h) : presenter.ReadShown(pixels, w, h)) {
                     const std::string spec = menuShot;
                     char path[600];
                     snprintf(path, sizeof(path), "%smenu%06llu.png", spec.substr(0, spec.rfind(':')).c_str(), static_cast<unsigned long long>(port.frame));

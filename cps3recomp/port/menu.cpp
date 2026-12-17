@@ -147,6 +147,8 @@ void Menu::Configure(bool withStates) {
     // (what fills the window beside the picture, a page of its own under Display: the features keep their names and their
     // Display category in the settings; only the menu's page for them is this one)
     config.pages.push_back({kBezelsPage, recomp::layout::kDisplay, "What fills the window beside the picture: bezels, the game's own pictures, or a blur of the game.", false});
+    // (the shader's own settings, a page under Display; with no shader it has no rows, and is not there)
+    config.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
     rows.actions = {
         {recomp::MenuRow::Action, kCoin, recomp::layout::kInsertCoin, "Puts a coin in the first slot."},
         {recomp::MenuRow::Action, kStart2, recomp::layout::kPlayer2Joins,
@@ -190,6 +192,14 @@ void Menu::Configure(bool withStates) {
         const bool beside = !strcmp(feature.name, "display_bezel") || !strncmp(feature.name, "side_art", 8);
         config.features.push_back({beside ? kBezelsPage : feature.category, feature.title, feature.description, {feature.choices.begin(), feature.choices.end()}});
     }
+    // (the shader's settings rows, after all the game's: a row from `shaderAt` on is theirs)
+    const size_t shaderAt = config.features.size();
+    ShaderRows shader = shaderRows ? shaderRows() : ShaderRows{};
+    auto shaderSteps = std::make_shared<std::vector<recomp::shaders::Row>>(std::move(shader.rows));
+    for (const recomp::shaders::Row &row : *shaderSteps) {
+        m_ids.push_back("");
+        config.features.push_back({recomp::shaders::kParametersPage, row.title, row.description, row.steps.labels});
+    }
     // (a row's feature, by its place in the game's: SIZE_MAX for a row that is none)
     const auto featureOf = [of, base](size_t row) { return row >= base && row - base < of->size() ? (*of)[row - base] : SIZE_MAX; };
     for (const cps3recomp::Command &command : game.commands) {
@@ -212,14 +222,23 @@ void Menu::Configure(bool withStates) {
     for (const ReplayRow &row : replays) {
         config.commands.push_back({"Replays", row.title, row.detail});
     }
-    config.value = [extraAt, featureOf, get = extra.value](size_t at) {
+    config.value = [extraAt, featureOf, get = extra.value, shaderAt, shaderValue = shader.value](size_t at) {
+        if (at >= shaderAt) {
+            return shaderValue ? shaderValue(at - shaderAt) : 0;
+        }
         const size_t feature = featureOf(at);
         if (at == extraAt) {
             return get ? get() : 0;
         }
         return feature == SIZE_MAX ? 0 : cps3recomp::FeatureSetting(cps3recomp::TheGame().features[feature].name);
     };
-    config.setValue = [extraAt, featureOf, set = extra.setValue](size_t at, int value) {
+    config.setValue = [extraAt, featureOf, set = extra.setValue, shaderAt, shaderSet = shader.setValue](size_t at, int value) {
+        if (at >= shaderAt) {
+            if (shaderSet) {
+                shaderSet(at - shaderAt, value);
+            }
+            return;
+        }
         if (at == extraAt) {
             if (set) {
                 set(value);
@@ -251,7 +270,10 @@ void Menu::Configure(bool withStates) {
                 }
             }
         }
-        config.offered = [offered, extraAt, featureOf](size_t at, int choice) {
+        config.offered = [offered, extraAt, featureOf, shaderAt](size_t at, int choice) {
+            if (at >= shaderAt) {
+                return true;
+            }
             const size_t feature = featureOf(at);
             if (at == extraAt) {
                 return true;
@@ -270,7 +292,11 @@ void Menu::Configure(bool withStates) {
         recomp::Ini preset("");
         recomp::SetPreset(preset, list, "enhanced");
         std::vector<int> defaults = recomp::FeatureValues(preset, list);
-        config.defaultValue = [defaults = std::move(defaults), featureOf](size_t row) {
+        config.defaultValue = [defaults = std::move(defaults), featureOf, shaderAt, shaderSteps](size_t row) {
+            if (row >= shaderAt) {
+                // (a Shader settings row: the shader's own value)
+                return row - shaderAt < shaderSteps->size() ? (*shaderSteps)[row - shaderAt].steps.initial : 0;
+            }
             const size_t feature = featureOf(row);
             return feature < defaults.size() ? defaults[feature] : 0;
         };

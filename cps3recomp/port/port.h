@@ -424,6 +424,17 @@ struct Port {
     std::filesystem::path OwnShadersGame() const;
     std::filesystem::path OwnShadersShared() const;
     std::string shaderProblem;
+    // The shader's own settings (the menu's Shader settings page, recomp-common/shader_params.h): kept for each shader in
+    // settings.ini by its key (the Shader's choice, "crt-lottes"; Your own's preset, "own:" and its name; --shader's file,
+    // "file:" and its name). The frontend gives each shader loaded (ShaderLoaded; none: nullptr, the presenter closed) and
+    // the way to set a value in it (setShaderParameter); the menu's rows are made from them. shaderRowsStale: the rows to
+    // be made again for another shader, once the menu has done with what it is doing (never from inside its callbacks)
+    void ShaderLoaded(const std::vector<recomp::shaders::Parameter> *parameters, const std::string &preset);
+    std::function<void(const std::string &, float)> setShaderParameter;
+    bool shaderRowsStale = false;
+    std::vector<recomp::shaders::Parameter> shaderParameters;
+    std::vector<float> shaderValues; // (each one's value now, in shaderParameters' order)
+    std::string shaderKey;
     // The FPS counter (the Display page's fps_counter): the frames handed to the screen each second, counted over the
     // last half second (FrameShown: the frontend's, as each is)
     void FrameShown(uint64_t ns);
