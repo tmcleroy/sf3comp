@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0-beta.1
 
-Online, both players need this version.
+**The US game and every other region, a frame less input lag, arcade timing measured on a real board, a preferred side
+online, and the shader's own settings while you play.** Online, both players need this version.
 
 - **The US game, and every other region**: the Board page's new **Region** row (Japan, Asia, Europe, USA, Hispanic,
   Brazil, Oceania) makes the board the cartridge of that region, in all five games, from the same ROM sets. A region's
@@ -17,7 +18,7 @@ Online, both players need this version.
   the chat says so; neither, the host is player 1 as before. The host can still Swap sides.
 - **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
   curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
-  its own, and Default puts a row back to the shader's value
+  its own, and Default puts a row back to the shader's value.
 - **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
   one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **Save states from a key or gamepad button, and what each slot holds**: Save state, Load state and the slot before and
@@ -41,8 +42,16 @@ Online, both players need this version.
   the launcher opens, with the update check, and switched off with it.
 - **Set up buttons during an online match**: the match's own menu (Esc) has it now, on its Match tab. It changes only
   your own buttons, at once, and the match goes on meanwhile (a tag team battle waits).
+- **Countdown after rewind**: a Game option after Rewind (Off, 1, 3 or 5 seconds). Let go of rewind and the game waits
+  with "RESUMING IN N" over the rewound picture before it goes on; holding rewind again cancels it. Off by default, never
+  online.
+- **Launcher: the window shows at once**, with "Loading games…" while the games are asked what they have. On Windows,
+  where Defender scans each program the first time it runs, it could take half a minute to show.
 
 ### Fixed
+
+- **The launcher flickered on variable refresh (VRR) screens**: it slowed to 4 frames a second while the mouse was still
+  and sped up when it moved. It now draws at the screen's rate while it is the front window.
 
 - **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
   forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
