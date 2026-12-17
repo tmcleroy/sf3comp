@@ -125,7 +125,7 @@ namespace {
         if (name == "rewind" || name == "practice_point") {
             return Share::Own; // (each player's own, and nothing online: Port::RewindOn)
         }
-        if (name == "run_ahead" || name == "early_frame" || name == "input_lag") {
+        if (name == "run_ahead" || name == "early_frame" || name == "one_frame_less" || name == "input_lag") {
             return Share::Own; // (each player's own picture/latency; never changes the match's game state)
         }
         if (name == "custom_colours") {

@@ -47,6 +47,25 @@ build reads Auto as Off; `--features run_ahead=N` is N frames and `run_ahead=aut
 - Checks: `tools/ci_smoke.sh` runs the controller, the cap and the setting on made-up numbers;
   `cps3recomp/tools/check_run_ahead.sh ROMSET [FRAMES]` compares every frame's hash with run-ahead on and off.
 
+## One frame less
+
+`one_frame_less` (`Port::LessFrames`, run in `Port::RunAhead` before run-ahead's frames; as cps2recomp's and
+neogecomp's) is on the Input latency page, off by default, each player's own online, and left out of replays' settings.
+
+- **Why there is a frame.** The game finishes a frame's object lists in sprite RAM, and its vertical blank interrupt
+  starts the object DMA about 530 cycles into the next frame (`CPS3RECOMP_TRACE_DMA`); the board draws the picture
+  from that list at that frame's end. So every finished frame waits a frame before it is drawn.
+- **What it does.** As each shown frame ends, the board is kept, run a frame on with the controls as they are held (its
+  sound dropped), and its picture shown; then it is put back, as run-ahead's frames are (it is run-ahead's code, a frame
+  before run-ahead's own). In a fight a press first shows three frames on in all three games, so the frame run unseen
+  is the board's next picture, pixel for pixel. What a game shows the very next frame (a Start on the screens between
+  fights; a few pixels of 2nd Impact's gauges after some presses) is a guess there, and comes when the board shows it.
+  The input lag search counts the frames shown (2, not 3), so run-ahead's cap is one less with it on, and the two
+  together never pass the game's lag.
+- **Not** while run-ahead may not run (paused, slowed, fast forward, a mode with a spare machine, the menu open).
+- Check: `cps3recomp/tools/check_one_frame_less.sh ROMSET [FRAMES]` (`GAME=`): the state hash the same with it on and
+  off, and every picture shown with it on the next frame's with it off, but where the controls changed that frame.
+
 ## Rewind and the practice point
 
 Two switches on the Game tab of the in-game menu, off unless chosen, in every game
