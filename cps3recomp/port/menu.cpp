@@ -33,7 +33,7 @@ namespace {
             return false; // (the board's operator settings: the launcher's Board card; the CRT: its Settings)
         }
         if (category == "Online") {
-            return name == "online_first_to"; // (beside Host a match; the rest: the launcher and the match's menu)
+            return name == "online_first_to" || name == "online_side"; // (beside Host a match; the rest: the launcher and the match's menu)
         }
         for (const char *one : {"socd", "arcade_timing", "skip_intro", "export_svg", "window_size", "display_vsync", "display_borderless",
                                 "video_size", "video_replay", "scene_clip_length", "stages_preload", "match_replays", "touch_movement", "training_mode"}) {
@@ -51,7 +51,7 @@ namespace {
     // The order a tab's rows come in: those most often changed first (the rest after them, as the game lists them)
     int MenuRank(const char *name) {
         static const char *const kOrder[] = {
-            "free_play", "run_ahead", "early_frame", "rewind", "practice_point", "rapid_fire", "play_as_gill",       // Game
+            "free_play", "run_ahead", "early_frame", "one_frame_less", "rewind", "rewind_countdown", "practice_point", "rapid_fire", "play_as_gill",       // Game
             "display_shader", "display_shape", "display_scaling", "widescreen", "widescreen_walls", "zoom",
             "display_bezel", "input_lag",                                                                         // Display
             "custom_soundtrack", "fight_music",                                                                   // Sound

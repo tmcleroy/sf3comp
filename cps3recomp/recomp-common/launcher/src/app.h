@@ -63,9 +63,16 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra =
 // player is asked (`ask`) whether what the system's folders have is copied there; nothing is moved or written over.
 bool prepare_folders(bool ask);
 
+// The launcher's start, while its games' programs are asked for their features (App::App): the window's whole page a
+// "Loading games…" line, so the window shows at once (on Windows each program's first start is scanned, and a
+// collection's dozens took half a minute, with no window until they were done)
+void draw_loading_screen();
+
 class App {
 public:
-    App(SDL_Window* window);
+    // waiting: called again and again while the games' programs are asked for their features, on the main thread
+    // (the window drawn meanwhile: draw_loading_screen); none, for pictures, which wait without drawing
+    explicit App(SDL_Window* window, const std::function<void()>& waiting = {});
     ~App();
     // Window events the launcher handles itself (dropped files, a key or button being chosen); false: pass to ImGui.
     bool consume(const SDL_Event& event);
@@ -697,6 +704,29 @@ private:
     std::vector<std::string> room_answered_;
     std::set<std::string> games_shown_; // (the players whose whole games list is open on the Online page)
     std::vector<std::string> room_chimed_;  // (the invitations that have been chimed for)
+    // Challenges (a service whose players say `asks`): Invite asks, and no game starts until the player asked accepts.
+    // This player's challenge waiting for an answer (`to` empty: none), with what starts the game once it is accepted
+    struct Ask {
+        std::string to, name, game;
+        size_t which = 0;
+        Uint64 since = 0;
+    } ask_;
+    // A challenge this player accepted, or theirs crossed with this player's: joined as soon as the asker's game
+    // invites (`from` empty: none)
+    struct Accepted {
+        std::string from, name, game;
+        Uint64 at = 0;
+    } accepted_;
+    std::future<bool> accept_fetch_;
+    std::string room_note_;  // (what became of a challenge, said for a while on the Online page)
+    Uint64 room_note_at_ = 0;
+    Uint64 input_at_ = 0;    // (the last key, button or mouse press: no input for kAwayAfter, and the player is away)
+    void challenge(size_t which, const launcher::RoomPlayer& player);
+    void accept_challenge(size_t which, const launcher::Invitation& invitation);
+    void follow_challenges();
+    bool room_away() const;
+    std::string challenge_said(const launcher::RoomPlayer& player) const;
+    void challenge_card(float width);
 #ifdef LAUNCHER_UPDATE_REPO
     std::unique_ptr<launcher::Updater> updater_;
 #ifdef LAUNCHER_MESSAGES_URL

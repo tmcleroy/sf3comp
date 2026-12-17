@@ -29,9 +29,16 @@
 # RESELECT=FRAME:FRAME: the host, then the joining side, ask to pick characters again (--net-command FRAME:reselect=1):
 # both must start the board again on the same frame (the replay without the events is then not tried).
 #
+# SIDES=HOST:JOIN: each side's Preferred side (online_side: 0 none, 1 player 1, 2 player 2): one who wants a side must get
+# it, both wanting the same one is picked at random; the two must agree on who is which, and play the same frames.
+#
+# HOST_FEATURES=A,B / JOIN_FEATURES=A,B: features of that side's own besides (one_frame_less, run_ahead=2, ...): the
+# match must play the same.
+#
 # WORK: where the files go (work/<id>/check unless said).
 #
-#   [ARCADE=1] [JOIN_ROM=<set>] [FIRST_TO=N] [SWAP=FRAME] [RESELECT=FRAME:FRAME] GAME=<id> check_online.sh [FRAMES]
+#   [ARCADE=1] [JOIN_ROM=<set>] [FIRST_TO=N] [SWAP=FRAME] [SIDES=H:J] [RESELECT=FRAME:FRAME] [HOST_FEATURES=..] [JOIN_FEATURES=..]
+#   GAME=<id> check_online.sh [FRAMES]
 #   (make GAME=<id> check-online: from the repository's top, after `make`; ROM=your set)
 set -eu
 GAME=${GAME:-sfiii3}
@@ -49,6 +56,13 @@ if [ -n "$first_to" ]; then
     host_set="online_first_to=$choice" join_set="online_first_to=$(( (choice + 1) % 4 ))"
     case "$first_to" in 0) format=Casual ;; *) format=FT$first_to ;; esac
 fi
+if [ -n "${SIDES:-}" ]; then
+    case "$SIDES" in [012]:[012]) ;; *) echo "SIDES must be HOST:JOIN, each 0, 1 or 2"; exit 1 ;; esac
+    host_set="${host_set:+$host_set,}online_side=${SIDES%%:*}" join_set="${join_set:+$join_set,}online_side=${SIDES#*:}"
+fi
+# (and each side's own, as cps2recomp's: HOST_FEATURES=one_frame_less, say, must leave the match the same)
+[ -n "${HOST_FEATURES:-}" ] && host_set="${host_set:+$host_set,}$HOST_FEATURES"
+[ -n "${JOIN_FEATURES:-}" ] && join_set="${join_set:+$join_set,}$JOIN_FEATURES"
 host_commands=() join_commands=()
 [ -n "${SWAP:-}" ] && host_commands+=(--net-command "$SWAP:swap=1")
 if [ -n "${RESELECT:-}" ]; then
@@ -116,6 +130,23 @@ if [ -n "$first_to" ]; then
     else
         echo "FAILED: the two sides counted the set differently"
         status=1
+    fi
+fi
+if [ -n "${SIDES:-}" ]; then
+    hp=$(sed -n 's/^online: the match is on: you are player \([12]\).*/\1/p' "$work/online-host.err" | head -1)
+    jp=$(sed -n 's/^online: the match is on: you are player \([12]\).*/\1/p' "$work/online-join.err" | head -1)
+    want_h=${SIDES%%:*} want_j=${SIDES#*:}
+    if [ -z "$hp" ] || [ -z "$jp" ] || [ "$hp" = "$jp" ]; then
+        echo "FAILED: the sides: the host is player '$hp', the joining side '$jp'"
+        status=1
+    elif [ "$want_h" != 0 ] && [ "$want_h" != "$want_j" ] && [ "$hp" != "$want_h" ]; then
+        echo "FAILED: the host wanted player $want_h and is player $hp"
+        status=1
+    elif [ "$want_j" != 0 ] && [ "$want_h" != "$want_j" ] && [ "$jp" != "$want_j" ]; then
+        echo "FAILED: the joining side wanted player $want_j and is player $jp"
+        status=1
+    else
+        echo "ok: sides by preference ($SIDES): the host is player $hp, the joining side player $jp"
     fi
 fi
 if [ -n "${SWAP:-}" ]; then

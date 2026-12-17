@@ -30,6 +30,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -411,7 +412,45 @@ int main(int argc, char** argv) {
 
     ui::set_dark(system_dark());
     ui::apply_style(content_scale(window));
-    App app(window);
+    // The window shown before the games' programs are asked for their features (App::App), with "Loading games…"
+    // drawn while they answer: a collection's dozens of programs took half a minute on Windows, where each one's first
+    // start is scanned, and the window was not there until they were done. (Pictures: nothing shown, nothing drawn.)
+    bool closed_while_loading = false;
+    std::function<void()> waiting;
+    if (screenshot_prefix.empty()) {
+        SDL_ShowWindow(window);
+        Uint64 drawn = SDL_GetTicksNS();
+        bool drawn_once = false;
+        waiting = [&] {
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                    closed_while_loading = true;
+                }
+                ImGui_ImplSDL3_ProcessEvent(&event);
+            }
+            if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
+                SDL_Delay(50);  // (nothing to draw; VSync would not wait)
+                return;
+            }
+            // (about 30 a second, whatever the refresh: each picture waits for VSync, and the start's work between
+            // two calls is a few milliseconds a game)
+            const Uint64 now = SDL_GetTicksNS();
+            if (now - drawn < 33000000 && drawn_once) {
+                return;
+            }
+            drawn_once = true;
+            ui::begin_frame(static_cast<float>(now - drawn) / 1e9f);
+            drawn = now;
+            ImGui_ImplSDLRenderer3_NewFrame();
+            ImGui_ImplSDL3_NewFrame();
+            ImGui::NewFrame();
+            draw_loading_screen();
+            render(renderer);
+            SDL_RenderPresent(renderer);  // (VSync: one a refresh)
+        };
+    }
+    App app(window, waiting);
     if (!page_id.empty()) {
         app.set_page(page_id);
     }
@@ -431,9 +470,19 @@ int main(int argc, char** argv) {
     Uint64 previous = SDL_GetTicksNS();
     int shot_page = 0;
     int shot_frames = 0;
-    bool running = true;
+    bool running = !closed_while_loading;
     while (running) {
-        bool idle = screenshot_prefix.empty() && !ui::animating() && !app.busy();
+        // In front, the launcher draws every vsync, moving or not: on a variable refresh screen (VRR, FreeSync,
+        // G-Sync) a launcher that rested between events took the screen down to its lowest rate when the mouse
+        // stopped and back up to its highest when it moved, and the screen flickered with each change. It rests
+        // (a frame each event, or each quarter second) only when it is not in front: behind a game, covered,
+        // hidden. On Android it always rests: a phone's screen changes rate without flicker, and the battery counts.
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window);
+        bool in_front = (flags & SDL_WINDOW_INPUT_FOCUS) && !(flags & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
+#ifdef __ANDROID__
+        in_front = false;
+#endif
+        bool idle = screenshot_prefix.empty() && !in_front && !ui::animating() && !app.busy();
         SDL_Event event;
         if (idle && SDL_WaitEventTimeout(&event, 250)) {
             back_is_escape(event);

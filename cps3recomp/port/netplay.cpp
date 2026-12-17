@@ -30,6 +30,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <random>
 #include <filesystem>
 #include <thread>
 
@@ -124,7 +125,7 @@ namespace {
         if (name == "rewind" || name == "practice_point") {
             return Share::Own; // (each player's own, and nothing online: Port::RewindOn)
         }
-        if (name == "run_ahead" || name == "early_frame" || name == "input_lag") {
+        if (name == "run_ahead" || name == "early_frame" || name == "one_frame_less" || name == "input_lag") {
             return Share::Own; // (each player's own picture/latency; never changes the match's game state)
         }
         if (name == "custom_colours") {
@@ -493,8 +494,10 @@ void Netplay::Welcome(Port &port) {
     chunks = static_cast<uint32_t>((state.size() + kChunk - 1) / kChunk);
     welcome.U32(static_cast<uint32_t>(stateSize));
     welcome.U32(static_cast<uint32_t>(state.size()));
-    // (flags: 1, this side's player is already in the game, which was played while it waited)
-    welcome.U8(port.cameIn ? 1 : 0);
+    // (flags: 1, this side's player is already in the game, which was played while it waited; 2, the sides are given by
+    // what each player wants (Preferred side), not when the host's player is already in the game it played while it
+    // waited (--net-arcade: player 1 there, as ever); 4, the host is player 2 from the first frame)
+    welcome.U8(static_cast<uint8_t>((port.cameIn ? 1 : 0) | (sidesByPreference ? 2 : 0) | (firstSwapped ? 4 : 0)));
     // (this side's set: the other side says so when it has another region's)
     welcome.Text(SetName(port));
     welcome.Text(settings.name);
@@ -522,8 +525,9 @@ bool Netplay::Begin(Port &port, std::string &error) {
         hello.U32(build);
         hello.Text(RECOMP_VERSION);
         hello.Text(settings.name);
-        // (... and its flags: 2, widescreen on: the match is widescreen only when both have it on)
-        hello.U8(static_cast<uint8_t>((settings.widescreen ? 2 : 0)));
+        // (... and its flags: 2, widescreen on: the match is widescreen only when both have it on; 8 and 16, the side
+        // this player wants, Preferred side: 8 player 1, 16 player 2, for the host to give)
+        hello.U8(static_cast<uint8_t>((settings.widescreen ? 2 : 0) | ((std::clamp(settings.side, 0, 2) & 3) << 3)));
         greeting = hello.out;
         // A match's code (K7Q-M2X: six letters and digits), or the host's address
         joinCode = CodeOf(settings.address);
@@ -899,7 +903,7 @@ int Netplay::Waiting(Port &port, std::string &error) {
                 const uint32_t theirs = in.U32();
                 const std::string version = in.Text();
                 const std::string name = in.Text();
-                const int theirFlags = in.U8(); // (2: widescreen)
+                const int theirFlags = in.U8(); // (2: widescreen; 8/16: side wanted)
                 std::string why;
                 if (protocol == kProtocol && version != RECOMP_VERSION) {
                     why = "The other player has version " + version + " and this one " RECOMP_VERSION ": both need the same version.";
@@ -936,7 +940,14 @@ int Netplay::Waiting(Port &port, std::string &error) {
                     peer = from;
                     found = true;
                     theirName = name;
+                    theirSide = (theirFlags >> 3) & 3;
+                    if (theirSide > 2) theirSide = 0;
                     chunksHad = 0;
+                    sidesByPreference = !(settings.arcade && port.cameIn);
+                    firstSwapped = false;
+                    if (sidesByPreference) {
+                        GiveSides(settings.solo ? FeatureSetting("online_side") : settings.side);
+                    }
                     Welcome(port);
                     fprintf(stderr, "online: the other player is here\n");
                 }
@@ -956,7 +967,7 @@ int Netplay::Waiting(Port &port, std::string &error) {
         }
         if (got >= 0) {
             lastHeard = now;
-            fprintf(stderr, "online: the match is on: you are player 1 (%d frame%s of delay)\n", delay, delay == 1 ? "" : "s");
+            fprintf(stderr, "online: the match is on: you are player %d (%d frame%s of delay)\n", SideOf(0) + 1, delay, delay == 1 ? "" : "s");
             return 1;
         }
         if (found && now - lastHeard > 5000) {
@@ -1073,7 +1084,7 @@ int Netplay::Waiting(Port &port, std::string &error) {
                 raw.erase(raw.begin(), raw.begin() + (program.at - raw.data()));
                 port.PutBackState(raw);
                 lastHeard = now;
-                fprintf(stderr, "online: the match is on: you are player 2 (%d frame%s of delay)\n", delay, delay == 1 ? "" : "s");
+                fprintf(stderr, "online: the match is on: you are player %d (%d frame%s of delay)\n", SideOf(1) + 1, delay, delay == 1 ? "" : "s");
                 return 1;
             }
             continue;
@@ -1126,7 +1137,10 @@ int Netplay::Waiting(Port &port, std::string &error) {
             error = "The host's welcome did not make sense.";
             return -1;
         }
-        hostIn = (in.U8() & 1) != 0;
+        const int welcomeFlags = in.U8();
+        hostIn = (welcomeFlags & 1) != 0;
+        sidesByPreference = (welcomeFlags & 2) != 0;
+        firstSwapped = sidesByPreference && (welcomeFlags & 4) != 0; // (the host plays player 2: this side, player 1)
         // (the host's set: where this side's is another region's, the match is played as the host's)
         const std::string hostSet = in.Text();
         theirName = in.Text();
@@ -1228,8 +1242,27 @@ void Netplay::NoteSwap(int machine, uint64_t at, const std::string &text) {
     }
 }
 
+// A match of two: each player's Preferred side. One who wants a side gets it; both wanting the same one, it is picked
+// at random; neither wanting one, the host is player 1 as ever. `mine` is the host's wish, theirSide the joining player's
+void Netplay::GiveSides(int mine) {
+    const int theirs = theirSide;
+    bool swap = false;
+    if (mine && theirs && mine == theirs) {
+        swap = (std::random_device()() & 1) != 0;
+    } else if (mine) {
+        swap = mine == 2;
+    } else if (theirs) {
+        swap = theirs == 1;
+    }
+    firstSwapped = swap;
+    if (mine || theirs) {
+        fprintf(stderr, "online: sides by preference (the host's %d, the other's %d; 0 none)%s: the host is player %d\n", mine, theirs,
+                mine && mine == theirs ? ", the same: picked at random" : "", swap ? 2 : 1);
+    }
+}
+
 int Netplay::SideOf(int machine, uint64_t at) const {
-    bool swapped = false;
+    bool swapped = firstSwapped;
     for (auto it = swaps.begin(); it != swaps.end() && it->first <= at; ++it) {
         swapped = !swapped;
     }

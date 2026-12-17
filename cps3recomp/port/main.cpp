@@ -160,6 +160,16 @@ void RegisterPortFeatures() {
                                   "where the input delay is 0. With VSync off only (with it on, the frame still waits for the "
                                   "screen).",
                                   0});
+    // (one_frame_less: Port::LessFrames, run with run-ahead's frames in Port::RunAhead)
+    TheGame().features.push_back({"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
+                                  "The board shows each frame's objects a frame after the game made them: it hands them over at the next "
+                                  "vertical blank. On, that next picture is shown as soon as the frame ends, by running the board a frame "
+                                  "on unseen, with the controls as they are held, and putting it back: a full frame (16.8 ms) less input "
+                                  "lag, and the game runs exactly as without it. In a fight a press shows three frames on (two with this), "
+                                  "so the picture is the board's next one; the little the game shows the very next frame (2nd Impact's "
+                                  "gauges, a Start between fights) comes when the board shows it. It takes about twice the processor. With "
+                                  "run-ahead, run-ahead's frames come after it. Online too, each player's own.",
+                                  0});
     // (rewind, practice_point: Port::RewindTick, PracticeSet; docs/FEATURES.md)
     TheGame().features.push_back({"rewind", "Game", "Rewind",
                                   "Hold R (a gamepad's left trigger) and the game runs backwards, three times as fast as play, "
@@ -168,6 +178,11 @@ void RegisterPortFeatures() {
                                   "on, the left trigger "
                                   "rewinds in place of the tag team battle's Tag. Not online.",
                                   0});
+    // (rewind_countdown: Port::Tick, after rewind; the stored value is the choice's number, its seconds Port::kRewindCountSeconds)
+    TheGame().features.push_back({"rewind_countdown", "Game", "Countdown after rewind",
+                                  "When you let go of rewind, the game waits this long with a countdown over it before it goes "
+                                  "on from there, so you are ready. Off: it goes on at once.",
+                                  0, {"Off", "1 second", "3 seconds", "5 seconds"}});
     TheGame().features.push_back({"practice_point", "Game", "Practice point",
                                   "] (a gamepad's left shoulder held half a second) keeps the game as it is that instant; "
                                   "Backspace (the shoulder tapped) puts it back, at once and as often as you like; Backslash "
@@ -355,6 +370,12 @@ void RegisterPortFeatures() {
                                   "jitter (how much it wavers), the input delay, and the rollbacks of the last second (how many, "
                                   "and the most frames one went back).",
                                   kFeatureEnhanced});
+    // (each player's own, said in the hello; the host gives the sides from both: Netplay::GiveSides)
+    TheGame().features.push_back({"online_side", "Online", "Preferred side",
+                                  "The side you play in an online match, hosting or joining. If only one player picks a "
+                                  "side, they get it; if both pick the same one, it's chosen at random. With No preference "
+                                  "on both, the host is player 1. The host can still Swap sides during the match.",
+                                  0, {"No preference", "Player 1", "Player 2"}});
     // (the set's format: the host's, Netplay::BeginSet; a game that says who wins its matches, Game::matchResult)
     if (TheGame().matchResult) {
         TheGame().features.push_back({"online_first_to", "Online", "Set format",
@@ -1451,10 +1472,26 @@ bool Port::Tick() {
     // it somewhere, nor stopped (there the left trigger steps on)
     const bool rewinding = rewindHeld && RewindOn() && !paused && !FastForward() && !menu.IsOpen();
     if (rewinding != rewind.was) {
+        const bool letGo = !rewinding && rewind.was;
         rewind.was = rewinding;
         rewind.ticks = 0;
         if (!rewinding && shotSaid == recomp::i18n::Tr("REWINDING")) {
             shotTicks = 0; // (let go: the notice goes with it)
+        }
+        if (rewinding) {
+            RewindCountdownDrop(); // (held again: it goes further back, and a new countdown starts when it is let go)
+        } else if (letGo && rewind.went) {
+            // Let go after it did go back (not when there was nothing to go back to): the countdown
+            const int seconds = kRewindCountSeconds[std::clamp(FeatureValue("rewind_countdown"), 0, 3)];
+            if (seconds > 0 && RewindOn() && !FastForward() && !paused && !menu.IsOpen()) {
+                rewind.counting = true;
+                rewind.until = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+                rewind.seen = std::chrono::steady_clock::now();
+                rewind.countFrame = frame;
+            }
+        }
+        if (!rewinding) {
+            rewind.went = false;
         }
     }
     if (rewinding) {
@@ -1462,7 +1499,26 @@ bool Port::Tick() {
         if (rewind.ticks == 1 || rewind.ticks % 30 == 0) {
             Said("REWINDING");
         }
-        return RewindTick();
+        const bool went = RewindTick();
+        rewind.went = rewind.went || went;
+        return went;
+    }
+    if (rewind.counting) {
+        // The game waits, not a frame run nor a sound made, the rewound picture shown with the seconds left over it. It ends
+        // with the time, or with anything that moved the game (a state loaded, the practice point, a reset: the frame is not
+        // the one it was), stopped, or a gap in these ticks (the menu was open: it has its own way back)
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= rewind.until || frame != rewind.countFrame || paused || !RewindOn() || menu.IsOpen() ||
+            now - rewind.seen > std::chrono::milliseconds(250)) {
+            RewindCountdownDrop();
+            rewindResumed = true; // (the frontend starts the frame clock again, as after the menu)
+        } else {
+            rewind.seen = now;
+            const int left = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(rewind.until - now).count() + 999) / 1000;
+            SetHud({{0.5f, 0.5f, 0, std::string(recomp::i18n::Tr("RESUMING IN")) + " " + std::to_string(left)}});
+            machine->audio.clear();
+            return false;
+        }
     }
     if (FastForward()) {
         // The game's sources are taking the game somewhere: as fast as it goes, a slice at a time
@@ -2232,6 +2288,14 @@ bool Port::PracticeOn() const {
     return FeatureOn("practice_point") && !net && !opt.rollbackTest && !replay.playing;
 }
 
+// The countdown after rewind ended or cancelled: the readout it put up goes
+void Port::RewindCountdownDrop() {
+    if (rewind.counting) {
+        rewind.counting = false;
+        SetHud({});
+    }
+}
+
 void Port::Said(const char *what) {
     shotSaid = recomp::i18n::Tr(what);
     shotTicks = kSpeedTicks;
@@ -2764,6 +2828,15 @@ int Port::RunsAhead() const {
     return RunsAheadMay() ? AheadFrames(FeatureValue("run_ahead"), autoAhead.Level(), Hideable()) : 0;
 }
 
+// One frame less: the board's next frame run unseen for its picture, as run-ahead's frames are (before them). The board
+// hands each frame's objects to the video at the next vertical blank (the vertical blank's interrupt starts the object
+// DMA, about 530 cycles into the frame), so the picture the board shows after the next frame is made from what this
+// frame left: the controls of the frame run unseen are not yet in it, and it is the board's next picture whatever they
+// are (in a fight; the input lag search, LagMeasure, finds 3 frames without it, 2 with it).
+int Port::LessFrames() const {
+    return FeatureOn("one_frame_less") && RunsAheadMay() ? 1 : 0;
+}
+
 bool Port::RunsAheadMay() const {
     // (nor while stopped, stepped a frame at a time or slowed: there the frame shown is the frame)
     return !FastForward() && !hurry && !paused && menu.FullSpeed() && !rewind.was &&
@@ -2878,9 +2951,11 @@ void Port::LagMeasure() {
     // (searched for the readout, and for run-ahead's cap (Hideable); the readout is shown only when its row is on: LagLine)
     const bool readout = FeatureOn("input_lag");
     const bool on = (readout || FeatureOn("run_ahead")) && !replay.playing && !opt.rollbackTest && !(net && connecting);
-    if (on != lag.wasOn) {
+    const bool less = FeatureOn("one_frame_less");
+    if (on != lag.wasOn || less != lag.wasLess) {
         lag = {};
         lag.wasOn = on;
+        lag.wasLess = less;
     }
     const Game &game = TheGame();
     if (!on || lag.tries >= Lag::kTries || frame < lag.nextAt || FastForward() || !game.fighting || !game.fighting()) {
@@ -2929,6 +3004,9 @@ void Port::LagMeasure() {
     machine->gpuPicture = gpu;
     machine->audio.resize(sound);
     memcpy(machine->players, held, sizeof(held));
+    if (found && less) {
+        found = std::max(1, found - 1); // (the picture shown is the board's next frame's: One frame less, LessFrames)
+    }
     if (found) {
         lag.game = lag.game ? std::min(lag.game, found) : found;
         lag.tries++;
@@ -2994,7 +3072,7 @@ std::string Port::LagLine() const {
 }
 
 void Port::RunAhead(void (*shown)(Port &port)) {
-    ranAhead = RunsAhead();
+    ranAhead = LessFrames() + RunsAhead();
     if (!ranAhead) {
         return;
     }
@@ -3140,6 +3218,7 @@ void Port::HostFromMenu() {
     settings.port = Netplay::kDefaultPort;
     settings.name = LauncherName();
     settings.widescreen = FeatureSetting("widescreen"); // (solo: Netplay reads it again when someone comes)
+    settings.side = std::clamp(FeatureSetting("online_side"), 0, 2);
     settings.listed = !settings.name.empty();
     settings.renewCode.clear();
     settings.renewSecret.clear();
@@ -3703,6 +3782,7 @@ bool Port::StartOnline(std::string &error) {
     }
     // (what this machine says of itself to the other: its widescreen, and for an invitation the match's set)
     opt.net.widescreen = std::max(opt.net.widescreen, FeatureSetting("widescreen")); // (kept over a rematch that turned it off)
+    opt.net.side = std::clamp(FeatureSetting("online_side"), 0, 2); // (the side wanted: the host gives them, Netplay::GiveSides)
     opt.net.set.clear();
     if (TheGame().matchResult) {
         if (const Feature *feature = FindFeature("online_first_to")) {
@@ -3788,6 +3868,12 @@ void Port::Matched() {
     // (widescreen turned off for the match: said, so that the 4:3 picture is not taken for a fault)
     if (net->WidescreenOff()) {
         chat.push_back({recomp::i18n::Tr("Widescreen is off for this match: it is on only when every player has it on."), tick + kChatTicks, false});
+    }
+    // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random, Netplay::GiveSides)
+    if (const int wanted = net->SideWanted(); wanted && net->SidesByPreference() && net->SideOf(net->Local()) != wanted - 1) {
+        chat.push_back({recomp::i18n::Tr(wanted == 1 ? "Both players wanted player 1, so the sides were picked at random: you're player 2."
+                                                      : "Both players wanted player 2, so the sides were picked at random: you're player 1."),
+                        tick + kChatTicks, false});
     }
     rejoin.clear();
     onlinePickLog.clear();
@@ -4153,6 +4239,15 @@ void Port::RunFrame() {
             artScan->Frame(frame, scene.width, scene.height, scene.backdrop, layers);
         }
     }
+    // (debugging aid, CPS3RECOMP_SHOWN_LOG=FILE: a line per frame with a hash of the picture shown, run-ahead's and One
+    // frame less's included: cps3recomp/tools/check_one_frame_less.sh)
+    static FILE *const shownLog = getenv("CPS3RECOMP_SHOWN_LOG") ? fopen(getenv("CPS3RECOMP_SHOWN_LOG"), "w") : nullptr;
+    if (shownLog) {
+        std::vector<uint32_t> shown;
+        Shown(shown);
+        fprintf(shownLog, "%llu %08lx\n", static_cast<unsigned long long>(frame),
+                crc32(0, reinterpret_cast<const Bytef *>(shown.data()), static_cast<uInt>(shown.size() * sizeof(uint32_t))));
+    }
     if (opt.shotEvery && frame % opt.shotEvery == 0) {
         char shot[512];
         snprintf(shot, sizeof(shot), "%s%06llu.png", opt.shotPrefix.c_str(), static_cast<unsigned long long>(frame));
@@ -4207,7 +4302,7 @@ std::string LauncherFeatureList() {
     static const char *const kInLauncher[] = {
         "window_size", "display_vsync", "display_borderless",                         // the window and how it is drawn
         "crt_output", "crt_display",                                                 // the arcade monitor's mode
-        "online_first_to",                                                            // set before hosting
+        "online_first_to", "online_side",                                             // set before hosting or joining
         "online_hide_names", "online_ping", "online_stats", "online_delay",           // how a match shows (the match's menu has none)
         // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)
         "socd", "arcade_timing", "skip_intro", "export_svg", "video_size", "video_replay", "scene_clip_length", "stages_preload",

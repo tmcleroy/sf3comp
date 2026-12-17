@@ -64,6 +64,9 @@ namespace {
 // Before the board's first frame (after switching on or a reset): the settings chosen, written in
 void BoardBeforeFrame(Machine &m) {
     SetSound(m); // (through the start-up)
+    // (every frame, not only the first: what is read from the cartridge as the game goes on, online and after a
+    // state is loaded, is then the region chosen too)
+    m.board.SetRegion(static_cast<uint8_t>(FeatureValue("board_region") ? FeatureValue("board_region") : m.board.OwnRegion()));
     if (m.frame != 0) {
         return;
     }
@@ -101,6 +104,11 @@ void BoardBeforeFrame(Machine &m) {
 }
 
 void RegisterBoard(Game &game) {
+    game.features.push_back({"board_region", "Board", "Region",
+                             "The cartridge's region: the US game, say, from the same set (a region's board differs from "
+                             "another's only by one byte of its cartridge). The words the game shows and the warning at "
+                             "start-up follow it. Takes effect when the game is reset.",
+                             0, {"As the board is set", "Japan", "Asia", "Europe", "USA", "Hispanic", "Brazil", "Oceania"}});
     game.features.push_back({"board_difficulty", "Board", "Difficulty", "How hard the computer plays (the board's 1 to 8). Takes effect when the game is reset.",
                              0, {"As the board is set", "1 (easiest)", "2", "3", "4", "5", "6", "7", "8 (hardest)"}});
     game.features.push_back({"board_damage", "Board", "Damage level", "How much a hit takes (the board's 1 to 4). Takes effect when the game is reset.",

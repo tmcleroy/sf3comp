@@ -22,6 +22,7 @@
 #include "zoom.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
@@ -274,7 +275,16 @@ struct Port {
         StateRing ring;
         bool was = false; // (rewinding the tick before)
         int ticks = 0;    // (how long it has been held, for the notice)
+        bool went = false; // (it went back at least once this hold: only then is there a countdown)
+        // The countdown after rewind (feature rewind_countdown): host-side only, in no state nor replay; until when, the last
+        // tick it was seen in (a gap means the menu was open) and the frame it began at (another one: the game was moved)
+        bool counting = false;
+        std::chrono::steady_clock::time_point until, seen;
+        uint64_t countFrame = 0;
     } rewind;
+    static constexpr int kRewindCountSeconds[4] = {0, 1, 3, 5}; // (the feature's choices: Off, 1, 3, 5 seconds)
+    bool rewindResumed = false;                                 // (the countdown just ended: the frame clock starts again)
+    void RewindCountdownDrop();
     bool rewindHeld = false; // (set by the window each tick; tests: 'w' switches it)
     bool RewindOn() const;
     void RewindKeep(const uint16_t *pressed); // (each frame, before it runs)
@@ -391,6 +401,7 @@ struct Port {
         int game = 0, tries = 0;   // (0: not found yet)
         uint64_t nextAt = 0;
         bool wasOn = false;
+        bool wasLess = false;      // (One frame less when it was searched: the frames counted are the shown pictures')
         uint64_t pressedAt = 0;    // ns; 0: no press waiting to be shown
         double portMs = 0;
         int presses = 0;
@@ -569,6 +580,7 @@ struct Port {
     // the picture and what it was drawn from are that frame's there)
     void RunAhead(void (*shown)(Port &port) = nullptr);
     int RunsAhead() const;     // (the frames RunAhead runs ahead now: 0 when it does not)
+    int LessFrames() const;    // (... and before them, One frame less's: 1 when on, else 0)
     bool RunsAheadMay() const; // (nothing stops run-ahead: not paused, slowed, fast-forwarded, online, a mode that forbids it...)
     // Run-ahead's choice, Auto's level, and the game's own lag as the cap (auto_ahead.h). AutoAheadFrame, once a frame, is
     // told how long the frame's work took and chooses Auto's level for the frames from the next on.

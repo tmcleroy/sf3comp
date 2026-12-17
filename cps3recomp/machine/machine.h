@@ -94,6 +94,17 @@ public:
     const uint8 *BiosBytes() const {
         return m_biosBytes.data();
     }
+    // The cartridge's region: the low byte of its ROM's word at 0x1FEC8 (1 Japan, 2 Asia, 3 Europe, 4 USA, 5 Hispanic,
+    // 6 Brazil, 7 Oceania). A region's cartridge differs from another's only there: the CD's and the SIMMs' data are
+    // the same in every region (MAME's cps3.cpp), so the US game is the set's with this byte 4. OwnRegion is the
+    // set's own; SetRegion writes the byte in, the enciphered word too (as the CPU reads it, and as the raw reads see it)
+    uint8 OwnRegion() const {
+        return m_ownRegion;
+    }
+    uint8 Region() const {
+        return static_cast<uint8>(m_rom.bios[kRegionWord]);
+    }
+    void SetRegion(uint8 region);
     const uint8 *ProgramBytes() const {
         return m_programBytes.data();
     }
@@ -298,6 +309,8 @@ public:
 
 private:
     const RomSet &m_rom;
+    static constexpr uint32 kRegionWord = 0x1FEC8 / 4;
+    uint8 m_ownRegion = 0;
     std::vector<uint8> m_biosBytes, m_programBytes, m_programDataBytes;
     void UpdateFlashPlain();
     SH2 m_cpu;
