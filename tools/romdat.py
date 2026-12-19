@@ -10,8 +10,9 @@
 # themselves in a folder of ROM sets (4rd Strike is not in MAME). A clone names its parent (cloneof, romof), and a file
 # it shares with the parent names the parent's file (merge), as MAME's list does; but a NO CD set shares no file with its
 # CD parent, so it is a set of its own here, and the parent is left out (it would be a set of no files).
-#   tools/romdat.py [--roms FOLDER]   write dat/sf3comp.dat (FOLDER: where 4rd Strike's set is, ../cps3-roms)
-#   tools/romdat.py --check           only say whether it is as the games list their sets, needing no MAME and no set (CI)
+#   tools/romdat.py [--roms FOLDER]             write dat/sf3comp.dat (FOLDER: where 4rd Strike's set is, ../cps3-roms)
+#   tools/romdat.py --out PATH [--version VER]  write the dat for VER (default: VERSION) to PATH, needing no MAME or ROMs
+#   tools/romdat.py --check                     only say whether it is as the games list their sets, needing no MAME and no set (CI)
 import glob
 import hashlib
 import os
@@ -129,7 +130,12 @@ def esc(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def build(check, roms):
+def default_version():
+    with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def build(check, roms, version):
     found = sets()
     listed = {} if check else mame(set(found) | {s["parent"] for s in found.values() if s["parent"]})
     # (and the parents MAME names that game.cfg does not)
@@ -203,6 +209,7 @@ def build(check, roms):
              "<!-- Made by tools/romdat.py from games/*/game.cfg: change that, not this. -->",
              "<datafile>", "\t<header>", "\t\t<name>sf3comp</name>",
              "\t\t<description>sf3comp: the ROM sets its games play, and the files it reads of each</description>",
+             "\t\t<version>%s</version>" % esc(version),
              "\t\t<author>tmcleroy</author>",
              "\t\t<homepage>%s</homepage>" % HOME, "\t\t<url>%s</url>" % HOME, "\t</header>"]
     for name in sorted(found):
@@ -240,7 +247,16 @@ def main():
     roms = os.path.join(ROOT, "..", "cps3-roms")
     if "--roms" in args:
         roms = args[args.index("--roms") + 1]
-    text, count = build(check, roms)
+    out = args[args.index("--out") + 1] if "--out" in args else None
+    version = args[args.index("--version") + 1] if "--version" in args else default_version()
+    text, count = build(check or bool(out), roms, version)
+    if out:
+        parent = os.path.dirname(os.path.abspath(out))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(text)
+        return
     if check:
         try:
             with open(OUT, encoding="utf-8") as f:

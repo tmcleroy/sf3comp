@@ -23,6 +23,9 @@ cat <<EOF
 An unofficial native port of Capcom's three Street Fighter III arcade games (CPS-3): 3rd Strike, New Generation and
 2nd Impact, in one launcher. **No game is included: you need your own ROM sets**
 ([which ones](https://github.com/tmcleroy/sf3comp#what-you-need)).
+Each download includes \`sf3comp.dat\` for this version, for a ROM manager (**clrmamepro**, **ROMVault**) to check and
+rebuild your sets; see [MAME's guide to ROM sets](https://docs.mamedev.org/usingmame/aboutromsets.html) for how split,
+merged and non-merged sets work and why files may be missing.
 
 ## Download
 
