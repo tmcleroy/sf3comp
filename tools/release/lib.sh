@@ -74,6 +74,7 @@ add_notices() {
     mkdir -p "$1/licenses"
     cp "$ROOT/LICENSE" "$1/LICENSE.txt"
     cp "$ROOT/THIRD_PARTY_NOTICES.md" "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$1/"
+    python3 "$ROOT/tools/romdat.py" --version "$VERSION" --out "$1/sf3comp.dat"
     sdl_source
     cp "$DEPS/SDL3-$SDL_VERSION/LICENSE.txt" "$1/licenses/SDL3.txt"
     # (the launcher's downloads: in this build's _deps, or where the build was told they are)
