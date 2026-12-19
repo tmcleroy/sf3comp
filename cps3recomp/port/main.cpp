@@ -13,6 +13,7 @@
 #include "image_files.h"
 #include "present.h"
 #include "port.h"
+#include "state_file.h"
 #include "dreamcast.h"
 #include "i18n.h"
 #include "../runtime/recomp.h"
@@ -2645,7 +2646,8 @@ bool Port::SaveState(const std::string &path, std::string &error) {
     if (TheGame().state) {
         TheGame().state(ar);
     }
-    if (!WriteFile(path, data.data(), data.size())) {
+    std::vector<uint8_t> packed;
+    if (!PackState(data, packed) || !WriteFile(path, packed.data(), packed.size())) {
         error = "cannot write " + path;
         return false;
     }
@@ -2666,7 +2668,7 @@ bool Port::SaveState(const std::string &path, std::string &error) {
 
 bool Port::LoadState(const std::string &path, std::string &error) {
     std::vector<uint8_t> data;
-    if (!ReadFile(path, data)) {
+    if (!ReadFile(path, data) || !UnpackState(data)) {
         error = "cannot read " + path;
         return false;
     }
