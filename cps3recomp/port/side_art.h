@@ -207,7 +207,7 @@ inline std::string OwnSideArtStamp(const std::string &folder) {
     for (const char *name : {"left.png", "right.png", "split.png"}) {
         std::error_code e;
         const auto when = std::filesystem::last_write_time(SideArtPath(folder) / name, e);
-        stamp += e ? std::string("-") : std::to_string(when.time_since_epoch().count());
+        stamp += e ? std::string("-") : std::to_string(static_cast<long long>(when.time_since_epoch().count()));
         stamp += ' ';
     }
     return stamp;
