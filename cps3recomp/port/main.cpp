@@ -315,6 +315,12 @@ void RegisterPortFeatures() {
             "Cover: the cover the launcher shows for the game, on both sides; or Two covers: its next cover on the right, where it has "
             "more than one.";
         TheGame().features.push_back({"side_art_picture", "Display", "Side art picture", about.c_str(), 0, pictures, ids});
+        // (its folder, where the player's own left.png, right.png and split.png go: Port::SideArtFolder)
+        TheGame().commands.push_back({"side_art_show_folder", "Display", "Show side art folder",
+                                      "Opens side-art beside your saves in your file manager. Put your own left.png, right.png "
+                                      "or split.png there to show it in place of the cover or the game's pictures: it shows as "
+                                      "soon as it is there.",
+                                      nullptr});
     }
 #endif
     // (display_shader: Port::ShaderPreset, shading.h; the presets are in shaders/ beside the program, kShaderPresets.
@@ -1156,6 +1162,15 @@ void Port::RunCommand(size_t index) {
     }
     if (index < commands.size() && !strcmp(commands[index].name, "scene_clip")) {
         SceneClip();
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "side_art_show_folder")) {
+        const std::string folder = SideArtFolder();
+        std::error_code error;
+        std::filesystem::create_directories(std::filesystem::path(std::u8string(folder.begin(), folder.end())), error);
+        OpenFolder(folder);
+        sideArtWatch = true;
+        sideArtOwnStamp = OwnSideArtStamp(folder);
         return;
     }
     if (index < commands.size() && !strcmp(commands[index].name, "scene_show_folder")) {

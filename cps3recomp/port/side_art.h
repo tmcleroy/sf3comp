@@ -200,6 +200,19 @@ inline std::filesystem::path SideArtPath(const std::string &folder) {
     return std::filesystem::path(std::u8string(folder.begin(), folder.end()));
 }
 
+// The player's own pictures as they are now (left.png, right.png, split.png: each one's time, or none), to see one
+// put in the folder or changed after Show side art folder opened it, and show it at once
+inline std::string OwnSideArtStamp(const std::string &folder) {
+    std::string stamp;
+    for (const char *name : {"left.png", "right.png", "split.png"}) {
+        std::error_code e;
+        const auto when = std::filesystem::last_write_time(SideArtPath(folder) / name, e);
+        stamp += e ? std::string("-") : std::to_string(when.time_since_epoch().count());
+        stamp += ' ';
+    }
+    return stamp;
+}
+
 // Whether the folder has pictures made for this plan (side-art.txt's first line its key)
 inline bool SideArtMade(const std::string &folder, const SideArtPlan &plan) {
     std::ifstream in(SideArtPath(folder) / "side-art.txt");

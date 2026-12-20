@@ -172,6 +172,10 @@ struct Port {
     // The Display page's Side art (side_art.h): its pictures, made only by the launcher, and the folder
     SideArt sideArt;
     bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
+    // (after Show side art folder: the player's own pictures looked at every 30th time, shown as soon as one is put there)
+    bool sideArtWatch = false;
+    unsigned sideArtWatchPolls = 0;
+    std::string sideArtOwnStamp;
     static const char *SideArtLines(); // (game.cfg's side_art lines; "": the game has no pictures, only its cover)
     std::string SideArtFolder() const; // (side-art/ beside the saves)
     void SideArtFrame(); // (a picture's time, with Side art on: loaded, chosen; frontend_sdl.cpp)
