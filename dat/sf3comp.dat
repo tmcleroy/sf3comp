@@ -10,6 +10,113 @@
 		<homepage>https://github.com/tmcleroy/sf3comp</homepage>
 		<url>https://github.com/tmcleroy/sf3comp</url>
 	</header>
+	<game name="jojoba">
+		<description>JoJo's Bizarre Adventure (Europe 991015, NO CD)</description>
+		<year>1999</year>
+		<manufacturer>Capcom</manufacturer>
+		<rom name="jojoba-simm1.0" size="2097152" crc="b3cc516d" sha1="cac67a5bf9d01af226be377e2b1b8ed4ea7fd164"/>
+		<rom name="jojoba-simm1.1" size="2097152" crc="dab4bdc7" sha1="47283071de152a0b2b96d3f3fc22537677c35d3f"/>
+		<rom name="jojoba-simm1.2" size="2097152" crc="a6a4bf48" sha1="1684663252894538de4855eee336ffc031142ba9"/>
+		<rom name="jojoba-simm1.3" size="2097152" crc="731229ee" sha1="2171ffa115752b0dcc1695f4a5d0557237a73db8"/>
+		<rom name="jojoba-simm2.0" size="2097152" crc="535f2eba" sha1="167bec0dccfc2f91cb10cb1e2631ee619b3eb9fe"/>
+		<rom name="jojoba-simm2.1" size="2097152" crc="01dd3a01" sha1="08c462219796baa3ec28d78d038a18187cd838bb"/>
+		<rom name="jojoba-simm2.2" size="2097152" crc="61432672" sha1="d0416a75d395926041f90a3d34edb96a080acfd6"/>
+		<rom name="jojoba-simm2.3" size="2097152" crc="acdc9aca" sha1="89f77ddd6286709182a676fd9bd6c333a3b16271"/>
+		<rom name="jojoba-simm3.0" size="2097152" crc="4d16e111" sha1="f198007375be65e89856d64ee2b3857a18b4eab8"/>
+		<rom name="jojoba-simm3.1" size="2097152" crc="9b3406d3" sha1="54e90cd334d13e2c74305c6b87ebce1365ef3d59"/>
+		<rom name="jojoba-simm3.2" size="2097152" crc="f2414997" sha1="fb89d5784250538ad17fd527267b513afb6eca20"/>
+		<rom name="jojoba-simm3.3" size="2097152" crc="954b9c7d" sha1="0d64d97167d4e669d7e4f3a388f9d5ec1e18ed42"/>
+		<rom name="jojoba-simm3.4" size="2097152" crc="625adc1d" sha1="533d62759ecece10c711d99bfca403e5cba279b5"/>
+		<rom name="jojoba-simm3.5" size="2097152" crc="20a70bb4" sha1="3bd8376304ffc974fb8031eac8bebff27969538c"/>
+		<rom name="jojoba-simm3.6" size="2097152" crc="a10ec5af" sha1="9b403260e8fbdacaa5369ab79fc05855cc6a6bdb"/>
+		<rom name="jojoba-simm3.7" size="2097152" crc="0bd0de7a" sha1="1debecda5f282f2a1dd17e887e522a4d00c5dc9d"/>
+		<rom name="jojoba-simm4.0" size="2097152" crc="6ea14adc" sha1="696b2ec66f3c197817a60f507a1b4c78db37f488"/>
+		<rom name="jojoba-simm4.1" size="2097152" crc="8f4c42fb" sha1="363d769b0b066ce139125426d2da6dfa15d1eb28"/>
+		<rom name="jojoba-simm4.2" size="2097152" crc="ef0586d1" sha1="8fcc350da20e3e59fa76fa14e10f2c47233ba9dc"/>
+		<rom name="jojoba-simm4.3" size="2097152" crc="93ccc470" sha1="5d267679e61c0fb592ad5f696d3c06ec1746d0b3"/>
+		<rom name="jojoba-simm4.4" size="2097152" crc="3d9ec7d2" sha1="665b867bab928be183c2006527e55f9b8ec4a271"/>
+		<rom name="jojoba-simm4.5" size="2097152" crc="03e66850" sha1="8478662dc9db20d9a186d315a883bd1cbb5e5000"/>
+		<rom name="jojoba-simm4.6" size="2097152" crc="01606ac3" sha1="ccc74edeca6abdd86fc1cf42ececa1ea393b3261"/>
+		<rom name="jojoba-simm4.7" size="2097152" crc="36392b87" sha1="e62080c8461775c1e180400dfb44414679fd0fc1"/>
+		<rom name="jojoba-simm5.0" size="2097152" crc="2ef8c60c" sha1="dea87a73a11b8edd27c3c9c5ab2af295cb5508f9"/>
+		<rom name="jojoba-simm5.1" size="2097152" crc="cf7d7ca6" sha1="b347707b1e5bc71d28b282273f893592e5f9e333"/>
+		<rom name="jojoba-simm5.2" size="2097152" crc="b7815bfa" sha1="0b5a3a2ffe1b3c0ca765dcedc297e78e5928302b"/>
+		<rom name="jojoba-simm5.3" size="2097152" crc="9bfec049" sha1="62cc9a1920047863205544b77344ee18f310f084"/>
+		<rom name="jojoba-simm5.4" size="2097152" crc="d167536b" sha1="e2637d3486f168ce44e0a00413d38960cb86db4c"/>
+		<rom name="jojoba-simm5.5" size="2097152" crc="55e7a042" sha1="c18bda61fa005d9174a27b7b7d324004262a4525"/>
+		<rom name="jojoba-simm5.6" size="2097152" crc="4fb32906" sha1="3a5965b3197517932c8aa4c07a6ea6a190a338d7"/>
+		<rom name="jojoba-simm5.7" size="2097152" crc="8c8be520" sha1="c461f3f76a83592b36b29afb316679a7c8972404"/>
+	</game>
+	<game name="jojoban" cloneof="jojoba" romof="jojoba">
+		<description>JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 991015, NO CD)</description>
+		<year>1999</year>
+		<manufacturer>Capcom</manufacturer>
+		<rom name="jojoba_japan_nocd.29f400.u2" size="524288" crc="4dab19f5" sha1="ba07190e7662937fc267f07285c51e99a45c061e"/>
+		<rom name="jojoba-simm1.0" merge="jojoba-simm1.0" size="2097152" crc="b3cc516d" sha1="cac67a5bf9d01af226be377e2b1b8ed4ea7fd164"/>
+		<rom name="jojoba-simm1.1" merge="jojoba-simm1.1" size="2097152" crc="dab4bdc7" sha1="47283071de152a0b2b96d3f3fc22537677c35d3f"/>
+		<rom name="jojoba-simm1.2" merge="jojoba-simm1.2" size="2097152" crc="a6a4bf48" sha1="1684663252894538de4855eee336ffc031142ba9"/>
+		<rom name="jojoba-simm1.3" merge="jojoba-simm1.3" size="2097152" crc="731229ee" sha1="2171ffa115752b0dcc1695f4a5d0557237a73db8"/>
+		<rom name="jojoba-simm2.0" merge="jojoba-simm2.0" size="2097152" crc="535f2eba" sha1="167bec0dccfc2f91cb10cb1e2631ee619b3eb9fe"/>
+		<rom name="jojoba-simm2.1" merge="jojoba-simm2.1" size="2097152" crc="01dd3a01" sha1="08c462219796baa3ec28d78d038a18187cd838bb"/>
+		<rom name="jojoba-simm2.2" merge="jojoba-simm2.2" size="2097152" crc="61432672" sha1="d0416a75d395926041f90a3d34edb96a080acfd6"/>
+		<rom name="jojoba-simm2.3" merge="jojoba-simm2.3" size="2097152" crc="acdc9aca" sha1="89f77ddd6286709182a676fd9bd6c333a3b16271"/>
+		<rom name="jojoba-simm3.0" merge="jojoba-simm3.0" size="2097152" crc="4d16e111" sha1="f198007375be65e89856d64ee2b3857a18b4eab8"/>
+		<rom name="jojoba-simm3.1" merge="jojoba-simm3.1" size="2097152" crc="9b3406d3" sha1="54e90cd334d13e2c74305c6b87ebce1365ef3d59"/>
+		<rom name="jojoba-simm3.2" merge="jojoba-simm3.2" size="2097152" crc="f2414997" sha1="fb89d5784250538ad17fd527267b513afb6eca20"/>
+		<rom name="jojoba-simm3.3" merge="jojoba-simm3.3" size="2097152" crc="954b9c7d" sha1="0d64d97167d4e669d7e4f3a388f9d5ec1e18ed42"/>
+		<rom name="jojoba-simm3.4" merge="jojoba-simm3.4" size="2097152" crc="625adc1d" sha1="533d62759ecece10c711d99bfca403e5cba279b5"/>
+		<rom name="jojoba-simm3.5" merge="jojoba-simm3.5" size="2097152" crc="20a70bb4" sha1="3bd8376304ffc974fb8031eac8bebff27969538c"/>
+		<rom name="jojoba-simm3.6" merge="jojoba-simm3.6" size="2097152" crc="a10ec5af" sha1="9b403260e8fbdacaa5369ab79fc05855cc6a6bdb"/>
+		<rom name="jojoba-simm3.7" merge="jojoba-simm3.7" size="2097152" crc="0bd0de7a" sha1="1debecda5f282f2a1dd17e887e522a4d00c5dc9d"/>
+		<rom name="jojoba-simm4.0" merge="jojoba-simm4.0" size="2097152" crc="6ea14adc" sha1="696b2ec66f3c197817a60f507a1b4c78db37f488"/>
+		<rom name="jojoba-simm4.1" merge="jojoba-simm4.1" size="2097152" crc="8f4c42fb" sha1="363d769b0b066ce139125426d2da6dfa15d1eb28"/>
+		<rom name="jojoba-simm4.2" merge="jojoba-simm4.2" size="2097152" crc="ef0586d1" sha1="8fcc350da20e3e59fa76fa14e10f2c47233ba9dc"/>
+		<rom name="jojoba-simm4.3" merge="jojoba-simm4.3" size="2097152" crc="93ccc470" sha1="5d267679e61c0fb592ad5f696d3c06ec1746d0b3"/>
+		<rom name="jojoba-simm4.4" merge="jojoba-simm4.4" size="2097152" crc="3d9ec7d2" sha1="665b867bab928be183c2006527e55f9b8ec4a271"/>
+		<rom name="jojoba-simm4.5" merge="jojoba-simm4.5" size="2097152" crc="03e66850" sha1="8478662dc9db20d9a186d315a883bd1cbb5e5000"/>
+		<rom name="jojoba-simm4.6" merge="jojoba-simm4.6" size="2097152" crc="01606ac3" sha1="ccc74edeca6abdd86fc1cf42ececa1ea393b3261"/>
+		<rom name="jojoba-simm4.7" merge="jojoba-simm4.7" size="2097152" crc="36392b87" sha1="e62080c8461775c1e180400dfb44414679fd0fc1"/>
+		<rom name="jojoba-simm5.0" merge="jojoba-simm5.0" size="2097152" crc="2ef8c60c" sha1="dea87a73a11b8edd27c3c9c5ab2af295cb5508f9"/>
+		<rom name="jojoba-simm5.1" merge="jojoba-simm5.1" size="2097152" crc="cf7d7ca6" sha1="b347707b1e5bc71d28b282273f893592e5f9e333"/>
+		<rom name="jojoba-simm5.2" merge="jojoba-simm5.2" size="2097152" crc="b7815bfa" sha1="0b5a3a2ffe1b3c0ca765dcedc297e78e5928302b"/>
+		<rom name="jojoba-simm5.3" merge="jojoba-simm5.3" size="2097152" crc="9bfec049" sha1="62cc9a1920047863205544b77344ee18f310f084"/>
+		<rom name="jojoba-simm5.4" merge="jojoba-simm5.4" size="2097152" crc="d167536b" sha1="e2637d3486f168ce44e0a00413d38960cb86db4c"/>
+		<rom name="jojoba-simm5.5" merge="jojoba-simm5.5" size="2097152" crc="55e7a042" sha1="c18bda61fa005d9174a27b7b7d324004262a4525"/>
+		<rom name="jojoba-simm5.6" merge="jojoba-simm5.6" size="2097152" crc="4fb32906" sha1="3a5965b3197517932c8aa4c07a6ea6a190a338d7"/>
+		<rom name="jojoba-simm5.7" merge="jojoba-simm5.7" size="2097152" crc="8c8be520" sha1="c461f3f76a83592b36b29afb316679a7c8972404"/>
+	</game>
+	<game name="jojon">
+		<description>JoJo's Venture (Asia 990128, NO CD)</description>
+		<year>1998</year>
+		<manufacturer>Capcom</manufacturer>
+		<rom name="jojo_asia_nocd.29f400.u2" size="524288" crc="05b4f953" sha1="c746c7bb5359acc9adced817cb4870b1912eaefd"/>
+		<rom name="jojo-simm1.0" size="2097152" crc="9516948b" sha1="4d7e6c1eb7d1bebff2a5069bcd186070a9105474"/>
+		<rom name="jojo-simm1.1" size="2097152" crc="a847848d" sha1="4df70309395f1d2a2e8f85bc34e17453d4a76f81"/>
+		<rom name="jojo-simm1.2" size="2097152" crc="853e8846" sha1="d120b7e2de9502e3261e8dd101f97589b2ed1c38"/>
+		<rom name="jojo-simm1.3" size="2097152" crc="c04fe00e" sha1="d09409b77460d19b56aaaf4a64356f3d37a1ee41"/>
+		<rom name="jojo-simm2.0" size="2097152" crc="e1a4b3c8" sha1="5dc298431644e1ca470aaab752a7d74f2f9dc7a1"/>
+		<rom name="jojo-simm2.1" size="2097152" crc="189cef95" sha1="ebe42a019358461557f69fb17d65d84d0f733415"/>
+		<rom name="jojo-simm2.2" size="2097152" crc="47db5ec6" sha1="e80271e4013e4391c2cc4229ff1fbd4a2b7c6f04"/>
+		<rom name="jojo-simm2.3" size="2097152" crc="e3d3a155" sha1="75e9b5da93dd8894cf70fa4dac56f3958be4c766"/>
+		<rom name="jojo-simm3.0" size="2097152" crc="de7fc9c1" sha1="662b85a990b04c855773506c936317e62fab4a05"/>
+		<rom name="jojo-simm3.1" size="2097152" crc="43d053d3" sha1="54ff0e9c164e0d1649522c330ccc7e5d79e0bc85"/>
+		<rom name="jojo-simm3.2" size="2097152" crc="2ffd7fa5" sha1="9018c8e2b286a333ba606208e90caa764951ea3f"/>
+		<rom name="jojo-simm3.3" size="2097152" crc="4da4985b" sha1="2552b1730a21ce17d58b69a79ad212a6a5829439"/>
+		<rom name="jojo-simm3.4" size="2097152" crc="fde98d72" sha1="654563e12d033e8656dc74a268a08b15b171470d"/>
+		<rom name="jojo-simm3.5" size="2097152" crc="edb2a266" sha1="19ebada8422c7f4bf70d0c9ad42b84268967b316"/>
+		<rom name="jojo-simm3.6" size="2097152" crc="be7cf319" sha1="7893f5907992e6b903b2683980bba6d3d003bb06"/>
+		<rom name="jojo-simm3.7" size="2097152" crc="56fe1a9f" sha1="01741fe1256f4e682f687e94040f4e8bbb8bedb2"/>
+		<rom name="jojo-simm4.0" size="2097152" crc="c4e7bf68" sha1="a4d1ddea58a3d42db82a63a5e974cbf38d9b792a"/>
+		<rom name="jojo-simm4.1" size="2097152" crc="b62b2719" sha1="cb577b89e9e14fda67715716fefd47a782d518ab"/>
+		<rom name="jojo-simm4.2" size="2097152" crc="18d15809" sha1="2b406cd1aaa4799a436213dcaa65473eacb4c6d7"/>
+		<rom name="jojo-simm4.3" size="2097152" crc="9af0ad79" sha1="075ee048e17b50188876f25d7a6571d6ace84d7d"/>
+		<rom name="jojo-simm4.4" size="2097152" crc="4124c1f0" sha1="e4946a8029adc5d0bacead8d766521b4ccd1722b"/>
+		<rom name="jojo-simm4.5" size="2097152" crc="5e001fd1" sha1="6457a39f336381b46e587aa2f5f719810ee5bcf9"/>
+		<rom name="jojo-simm4.6" size="2097152" crc="9affa23b" sha1="e3d77e777c47277d841a9dadc1dd6e3157706a2e"/>
+		<rom name="jojo-simm4.7" size="2097152" crc="2511572a" sha1="725adcf71bcee5c8bb839d2d1c5e3456b8c6886b"/>
+		<rom name="jojo-simm5.0" size="2097152" crc="797615fc" sha1="29874be9f1da5515c90f5d601aa5924c263f8feb"/>
+		<rom name="jojo-simm5.1" size="2097152" crc="734fd162" sha1="16cdfac74d18a6c2216afb1ce6afbd7f15297c32"/>
+	</game>
 	<game name="redearthn">
 		<description>Red Earth (Asia 961121, NO CD)</description>
 		<year>1996</year>
