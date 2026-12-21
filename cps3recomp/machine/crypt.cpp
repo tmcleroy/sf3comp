@@ -250,9 +250,11 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
 } // namespace
 
 // The strictest test first (long runs of filler, many samples at each low address half); less where a program has
-// little filler (New Generation's 8 MB; a cartridge's ROM alone)
+// little filler (New Generation's 8 MB; a cartridge's ROM alone). Then only long runs: a program with many short runs
+// of repeated data whose halves are alike (tables of 0x0101..., 0x0303...: Red Earth's) has one of them among nearly
+// every low address half's samples, and step 1 then fits none; its runs of 256 words or more are nearly all filler.
 bool RecoverKeys(const std::vector<CipherRegion> &regions, CipherKey &key, std::string &error) {
-    static constexpr size_t kTries[][2] = {{16, 6}, {8, 4}, {4, 3}};
+    static constexpr size_t kTries[][2] = {{16, 6}, {8, 4}, {4, 3}, {256, 4}, {1024, 3}};
     for (const auto &[runLeast, samplesLeast] : kTries) {
         if (RecoverKeysWith(regions, key, error, runLeast, samplesLeast)) {
             error.clear();
