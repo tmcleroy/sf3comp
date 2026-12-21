@@ -10,6 +10,34 @@
 		<homepage>https://github.com/tmcleroy/sf3comp</homepage>
 		<url>https://github.com/tmcleroy/sf3comp</url>
 	</header>
+	<game name="redearthn">
+		<description>Red Earth (Asia 961121, NO CD)</description>
+		<year>1996</year>
+		<manufacturer>Capcom</manufacturer>
+		<rom name="redearth_asia_nocd.29f400.u2" size="524288" crc="7a4f0851" sha1="660ca716960ec761038e5ad4de636be13b0dddd8"/>
+		<rom name="redearth-simm1.0" size="2097152" crc="cad468f8" sha1="b3aa4f7d3fae84e8821417ccde9528d3eda2b7a6"/>
+		<rom name="redearth-simm1.1" size="2097152" crc="e9721d89" sha1="5c63d10bdbce52d50b6dde14d4a0f1369383d656"/>
+		<rom name="redearth-simm1.2" size="2097152" crc="2889ec98" sha1="a94310eb4777f908d87e9d90969db8504b4140ff"/>
+		<rom name="redearth-simm1.3" size="2097152" crc="5a6cd148" sha1="d65c6e8378a91828474a16a3bbcd13c4b3b15f13"/>
+		<rom name="redearth-simm3.0" size="2097152" crc="83350cc5" sha1="922b1abf80a4a89f35279b66311a7369d3965bd0"/>
+		<rom name="redearth-simm3.1" size="2097152" crc="56734de6" sha1="75699fa6efe5bec335e4b02e15b3c45726b68fa8"/>
+		<rom name="redearth-simm3.2" size="2097152" crc="800ea0f1" sha1="33871ab56dc1cd24441389d53e43fb8e43b149d9"/>
+		<rom name="redearth-simm3.3" size="2097152" crc="97e9146c" sha1="ab7744709615081440bee72f4080d6fd5b938668"/>
+		<rom name="redearth-simm3.4" size="2097152" crc="0cb1d648" sha1="7042a590c2b7ec55323062127e254da3cdc790a1"/>
+		<rom name="redearth-simm3.5" size="2097152" crc="7a1099f0" sha1="c6a92ec86eb24485f1db530e0e78f647e8432231"/>
+		<rom name="redearth-simm3.6" size="2097152" crc="aeff8f54" sha1="fd760e237c2e5fb2da45e32a1c12fd3defb4c3e4"/>
+		<rom name="redearth-simm3.7" size="2097152" crc="f770acd0" sha1="4b3ccb6f91568f95f04ede6c574144918d131201"/>
+		<rom name="redearth-simm4.0" size="2097152" crc="301e56f2" sha1="4847d971bff70a2aeed4599e1201c7ec9677da60"/>
+		<rom name="redearth-simm4.1" size="2097152" crc="2048e103" sha1="b21f95b05cd99749bd3f25cc71b2671c2026847b"/>
+		<rom name="redearth-simm4.2" size="2097152" crc="c9433455" sha1="63a269d76bac332c2e991d0f6a20c35e0e88680a"/>
+		<rom name="redearth-simm4.3" size="2097152" crc="c02171a8" sha1="2e9228729b27a6113d9f2e42af310a834979f714"/>
+		<rom name="redearth-simm4.4" size="2097152" crc="2ddbf276" sha1="b232baaa8edc8db18f8a3bdcc2d38fe984a94a34"/>
+		<rom name="redearth-simm4.5" size="2097152" crc="fea820a6" sha1="55ee8ef95751f5a509fb126513e1b2a70a3414e5"/>
+		<rom name="redearth-simm4.6" size="2097152" crc="c7528df1" sha1="aa312f80c2d7759d18d1aa8d416cf932b2850824"/>
+		<rom name="redearth-simm4.7" size="2097152" crc="2449cf3b" sha1="c60d8042136d74e547f668ad787cae529c42eed9"/>
+		<rom name="redearth-simm5.0" size="2097152" crc="424451b9" sha1="250fb92254c9e7ff5bc8dbeea5872f8a771dc9bd"/>
+		<rom name="redearth-simm5.1" size="2097152" crc="9b8cb56b" sha1="2ff1081dc99bb7c2f1e036f4c112137c96b83d23"/>
+	</game>
 	<game name="sfiii2n">
 		<description>Street Fighter III 2nd Impact: Giant Attack (Asia 970930, NO CD)</description>
 		<year>1997</year>
