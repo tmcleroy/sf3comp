@@ -8,6 +8,7 @@
 #include "state.h"
 #include "system.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace cps3recomp {
@@ -35,12 +36,14 @@ namespace {
     // run: Tessa at level 1 296, Hydron 320) and going down with each hit. A player's grows with the level, so a
     // fighter's full health is what the round began with
     constexpr uint32_t kHealth[2] = {0x0206A840, 0x0206AAC0};
-    // The round's clock, a word of BCD (0x0199 as a round begins; 199, 188, 177... in the pictures)
+    // The round's clock, a word of BCD (0x0199 as a round against a boss begins, 0x0099 in a fight between two players:
+    // 199, 188, 177... and 99, 79, 57 in the pictures)
     constexpr uint32_t kClock = 0x02060700;
 
     // What the cheats keep (in save states): each fighter's health as its round began
     struct {
         uint16_t full[2];
+        uint16_t clock; // (the round's clock as it began)
     } g = {};
 
     // The settings EEPROM's bytes, as the board's test menu keeps them (the game's bytes high first in each word; the
@@ -97,8 +100,9 @@ namespace {
             }
         }
         const uint16_t clock = Ram16(kClock);
-        if (FeatureOn("infinite_time") && inRound && clock > 0 && clock < 0x0199) {
-            SetRam16(kClock, 0x0199);
+        g.clock = inRound ? std::max(g.clock, clock) : 0;
+        if (FeatureOn("infinite_time") && inRound && clock > 0 && clock < g.clock) {
+            SetRam16(kClock, g.clock);
         }
     }
 
