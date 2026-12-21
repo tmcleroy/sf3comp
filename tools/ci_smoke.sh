@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Tommy McLeroy. Part of sf3comp; its shape is cps2recomp's tools/ci_smoke.sh.
 # Builds and starts what needs no game, with no window: every game's program with no translated code (it would run a
 # ROM set in the interpreter; here it only lists its features) and the collection's launcher, which draws its pages
-# to pictures (cps3recomp/tools/collection.sh), and 3rd Strike's own launcher (the build of one game: cmake
+# to pictures (cps3recomp/tools/collection.sh), and 3rd Strike's own launcher (the games' build folder's GAME: cmake
 # -DGAME=<id>). Used by CI and before a pull request. BUILD= the build folder (build/ci unless said); with
 # SKIP_BUILD=1 nothing is built and the programs in BIN= (an unpacked release's folder, say; BUILD unless said) are
 # only started.
@@ -17,7 +17,7 @@ if [ "${SKIP_BUILD:-}" != 1 ]; then
     fi
     # shellcheck disable=SC2086
     (cd "$ROOT" && B="$B" GB="$B/games" sh cps3recomp/tools/collection.sh ${CMAKE_ARGS:-})
-    cmake --build "$B/games/sfiii3" --target launcher
+    cmake --build "$B/games/games" --target launcher # (3rd Strike's own: the folder's GAME, the first game)
 fi
 # (the SOCD cleaner's choices, cps3recomp/port/socd.h; where there is a compiler: not Windows's runner)
 if command -v c++ >/dev/null 2>&1; then
@@ -58,7 +58,7 @@ for game in $GAMES; do
 done
 echo "ok: the launcher starts, draws its pages ($pages) and makes no folder for a game never played"
 # (a game's own launcher, where it was built)
-ONE="$B/games/sfiii3/sfiii3-launcher$EXE"
+ONE="$B/games/games/sfiii3-launcher$EXE"
 if [ -f "$ONE" ]; then
     env SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy "SFIII3_HOME=$OUT/home-sfiii3" \
         "$ONE" --screenshot "$OUT/one"

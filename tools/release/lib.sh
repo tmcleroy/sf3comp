@@ -47,8 +47,8 @@ sdl_static() {
         cmake --build "$DEPS/sdl-$name-build" --target install >/dev/null
     fi
 }
-# Every game's program and the launcher, in $1 (each game built in $1/games/<id>, the launcher in $1/launcher; the
-# rest: more arguments for CMake)
+# Every game's program and the launcher, in $1 (the games built together in $1/games/games, each program in
+# $1/games/<id>, the launcher in $1/launcher; the rest: more arguments for CMake)
 build_programs() {
     build=$1; shift
     for game in $GAMES; do
