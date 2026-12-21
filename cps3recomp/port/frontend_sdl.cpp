@@ -290,6 +290,12 @@ void Port::SideArtFrame() {
         }
         sideArt.Load(SideArtFolder());
     }
+    if (sideArtWatch && ++sideArtWatchPolls % 30 == 0) {
+        if (std::string stamp = OwnSideArtStamp(SideArtFolder()); stamp != sideArtOwnStamp) {
+            sideArtOwnStamp = std::move(stamp);
+            sideArt.Load(SideArtFolder());
+        }
+    }
     if (!cover) {
         sideArtNoCover = false;
     } else if (!sideArt.HasCover() && !sideArtNoCover) {

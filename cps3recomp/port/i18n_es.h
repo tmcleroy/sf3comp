@@ -67,6 +67,8 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"Saves the same for each frame from now, for as long as Clip length says, each layer's frames in a folder of their own (this row again, or Ctrl+F12, stops sooner). The game goes on as it does.", "Guarda lo mismo para cada frame desde ahora, durante lo que diga Duración del clip, los frames de cada capa en una carpeta propia (esta fila otra vez, o Ctrl+F12, lo para antes). El juego sigue como siempre."},
     {"Clip length", "Duración del clip"},
     {"How long Record clip records for.", "Cuánto graba Grabar clip."},
+    {"Show side art folder", "Mostrar carpeta de arte lateral"},
+    {"Opens side-art beside your saves in your file manager. Put your own left.png, right.png or split.png there to show it in place of the cover or the game's pictures: it shows as soon as it is there.", "Abre side-art junto a tus partidas guardadas en tu gestor de archivos. Pon ahí tu propio left.png, right.png o split.png para mostrarlo en lugar de la portada o de las imágenes del juego: se muestra en cuanto está ahí."},
     {"Show scenes folder", "Mostrar carpeta de escenas"},
     {"Opens exports/scenes beside your saves, where Save scene and Record clip write, in your file manager.", "Abre exports/scenes junto a tus partidas guardadas, donde escriben Guardar escena y Grabar clip, en tu gestor de archivos."},
     {"Stop recording", "Parar la grabación"},
