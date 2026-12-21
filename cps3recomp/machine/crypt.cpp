@@ -72,17 +72,19 @@ void Decipher(uint32_t *words, size_t count, uint32_t base, const CipherKey &key
 namespace {
 bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, std::string &error, size_t runLeast, size_t samplesLeast) {
     // The samples: (block, mask) by low address half, from runs of 16 or more words whose halves are alike (and
-    // which are not all one word: an unwritten flash reads as 0xFFFFFFFF, stored as it is)
+    // which are not all one word: an unwritten flash reads as 0xFFFFFFFF, stored as it is). An unwritten word ends a
+    // run: a program whose filler goes on to its SIMM's end (Red Earth's, which has no second program SIMM) would else
+    // take the missing SIMM's 8 MB for more of it, and those samples fit no keys)
     std::map<uint16_t, std::vector<std::pair<uint16_t, uint16_t>>> byLow;
     for (const CipherRegion &region : regions) {
         const uint32_t *w = region.words;
         for (size_t i = 0; i < region.count;) {
-            if ((w[i] >> 16) != (w[i] & 0xFFFF)) {
+            if ((w[i] >> 16) != (w[i] & 0xFFFF) || w[i] == 0xFFFFFFFF) {
                 i++;
                 continue;
             }
             size_t j = i;
-            while (j < region.count && (w[j] >> 16) == (w[j] & 0xFFFF)) {
+            while (j < region.count && (w[j] >> 16) == (w[j] & 0xFFFF) && w[j] != 0xFFFFFFFF) {
                 j++;
             }
             if (j - i >= runLeast && w[i] != w[i + 1]) {
@@ -153,8 +155,12 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
         for (const auto &[answer, count] : votes) {
             most = std::max(most, count);
         }
-        fprintf(stderr, "keys: runs of %zu, samples of %zu: %d places tried, %zu answers, the most votes %d\n", runLeast, samplesLeast, tried,
-                votes.size(), most);
+        size_t samples = 0;
+        for (const auto &[low, list] : byLow) {
+            samples += list.size();
+        }
+        fprintf(stderr, "keys: runs of %zu, samples of %zu: %zu samples, %d places tried, %zu answers, the most votes %d\n", runLeast,
+                samplesLeast, samples, tried, votes.size(), most);
     }
     if (votes.empty()) {
         error = "the program has too little filler to find its cipher's keys (is it the right set?)";

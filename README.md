@@ -21,7 +21,7 @@ stages and music from New Generation and Second Impact.
 **[Get started →](#getting-started)**
 
 **No game files are included.** You need your own arcade ROM sets: `sfiii3nr1` (3rd Strike), `sfiiin` (New
-Generation) and `sfiii2n` (2nd Impact), any of them; `sfiii3n` too for 3rd Strike's later revision, and `sfiii4n` for 4rd Strike ([what you need](#what-you-need)). This project cannot help you get them.
+Generation) and `sfiii2n` (2nd Impact), any of them; `sfiii3n` too for 3rd Strike's later revision, `sfiii4n` for 4rd Strike, and `redearthn` for Red Earth ([what you need](#what-you-need)). This project cannot help you get them.
 
 ## What sf3comp does that I haven't found in any other 3rd Strike port
 ### I'm aware there are other 3rd strike decomp/recomp projects, this is what I believe makes mine unique
@@ -37,6 +37,7 @@ Generation) and `sfiii2n` (2nd Impact), any of them; `sfiii3n` too for 3rd Strik
 - **Arcade timing:** the CPU slows down where the real board's bus, cache and pipeline do. 3rd Strike's work in a frame ends within 2% of a real CPS-3 board's on all 19 stages compared, against Coin-Op Collection's published measurements.
 - **Modes the board never had:** tag team battle (including two against two for four players), ring out, and endless battle on stages that scroll one into the next.
 - **The whole trilogy:** New Generation and 2nd Impact are fully playable in the same app, each with training mode, widescreen and rollback online. I recomped them to add their stages to 3rd strike and ended up making both games playable as well.
+- **Red Earth** (Warzard), Capcom's first CPS-3 game, in the same app: free play, its board settings, side art, a custom soundtrack and rollback online versus.
 - **Match replays:** every match is kept, and you can take control from any moment of a replay.
 
 
