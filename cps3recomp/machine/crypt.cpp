@@ -99,10 +99,11 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
     }
 
     // Step 1, for up to 1000 places (each a search of 65536, so spread over the processor's cores; the answers kept in
-    // the places' order, so the result is the same however many there are)
+    // the places' order, so the result is the same however many there are); every place where bits may be left unknown
+    // (few of them know enough, and those are anywhere)
     std::vector<const std::pair<const uint16_t, std::vector<std::pair<uint16_t, uint16_t>>> *> places;
     for (const auto &entry : byLow) {
-        if (entry.second.size() >= samplesLeast && places.size() < 1000) {
+        if (entry.second.size() >= samplesLeast && (places.size() < 1000 || unknownMost > 0)) {
             places.push_back(&entry);
         }
     }
