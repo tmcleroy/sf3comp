@@ -11,6 +11,9 @@
 
 namespace cps3recomp {
 
+void MusicBeforeFrame(Machine &machine); // (music.cpp)
+void RegisterMusic(Game &game);
+
 namespace {
     // The credits: 0 at the title; 1 and 2 after one and two coins (--hold coin1 at frames 1400 and 1450, RAM at 1600);
     // held at 2, character select says PRESS START for player 2 with no coin put in
@@ -71,6 +74,7 @@ namespace {
                 SetFastForward(false);
             }
         }
+        MusicBeforeFrame(m);
         if (FeatureOn("free_play") && Ram8(kCredits) < 2) {
             SetRam8(kCredits, 2); // (two: a second player can always join)
         }
@@ -107,6 +111,7 @@ void RegisterGame() {
                              0, {"As the board is set", "Yes", "No"}});
     game.features.push_back({"board_demo_sound", "Board", "Demo sound", "Whether the attract mode plays sound. Takes effect when the game is reset.",
                              0, {"As the board is set", "On", "Off"}});
+    RegisterMusic(game);
     game.beforeFrame = BeforeFrame;
     game.credits = kCredits;
 }
