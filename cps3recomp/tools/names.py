@@ -80,7 +80,7 @@ class Names:
 
 
 def for_game(game=None):
-    return Names(table_path(game or os.environ.get("GAME", "sfiii3")))
+    return Names(table_path(game or os.environ.get("GAME") or gamecfg.first_game()))
 
 
 def fetch(games):

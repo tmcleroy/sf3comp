@@ -7,6 +7,8 @@
   gamecfg.py --header OUT [GAME]   write a C header with every value as a GAME_<KEY> string macro
   gamecfg.py --collection OUT GAME...   write the collection launcher's table of games (games.h, for launcher/src/description.cpp)
   gamecfg.py --games               print every game's id, in the collection's order
+  gamecfg.py --first               print the first of them (the default game where GAME is not given)
+  gamecfg.py --app KEY             print one value of collection.cfg (the collection: the app every game is in)
 """
 
 import os
@@ -17,10 +19,9 @@ import sys
 ROOT = os.getcwd() if os.path.isdir("games") else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def load(game=None):
-    game = game or os.environ.get("GAME", "sfiii3")
+def read(path):
     cfg = {}
-    with open(os.path.join(ROOT, "games", game, "game.cfg")) as f:
+    with open(path) as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#") or "=" not in line:
@@ -32,10 +33,25 @@ def load(game=None):
     return cfg
 
 
+def load(game=None):
+    game = game or os.environ.get("GAME") or first_game()
+    return read(os.path.join(ROOT, "games", game, "game.cfg"))
+
+
+def games():
+    """Every game's id, in the collection's order."""
+    return sorted((g for g in sorted(os.listdir(os.path.join(ROOT, "games")))
+                   if os.path.isfile(os.path.join(ROOT, "games", g, "game.cfg"))), key=collection_order)
+
+
+def first_game():
+    return games()[0]
+
+
 # What the collection's launcher is told of each game (launcher/src/description.cpp, GameInfo), in its order
 COLLECTION_KEYS = ["id", "name", "rom_set", "rom_parent", "rom_name", "bios", "simm1", "simm2", "simm3", "simm4", "simm5", "simm6",
                    "program_enciphered", "launcher_extra_sets", "guests", "display", "launcher_name",
-                   "cover"]
+                   "cover", "genre", "released"]
 
 
 def collection_order(game):
@@ -71,8 +87,13 @@ def main():
         write_if_changed(args[1], "\n".join(lines) + "\n")
         return
     if args and args[0] == "--games":
-        print(" ".join(sorted((g for g in sorted(os.listdir(os.path.join(ROOT, "games")))
-                               if os.path.isfile(os.path.join(ROOT, "games", g, "game.cfg"))), key=collection_order)))
+        print(" ".join(games()))
+        return
+    if args and args[0] == "--first":
+        print(first_game())
+        return
+    if len(args) >= 2 and args[0] == "--app":
+        print(read(os.path.join(ROOT, "collection.cfg")).get(args[1], ""))
         return
     if len(args) >= 2 and args[0] == "--header":
         cfg = load(args[2] if len(args) > 2 else None)

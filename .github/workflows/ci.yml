@@ -40,6 +40,7 @@ jobs:
       - run: tools/audit.sh
       - run: bash cps3recomp/tools/sync-common.sh --check
       - run: tools/romdat.py --check # (and dat/sf3comp.dat, for ROM managers)
+      - run: cps3recomp/tools/check_core_names.py # (the toolkit names no game: each game's facts are in games/<id>/)
 
   # Whether anything but words changed (the README, docs/, a changelog): the builds are skipped when not
   changes:

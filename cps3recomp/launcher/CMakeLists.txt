@@ -12,7 +12,7 @@
 # and what it says of other sets it uses (game.cfg, launcher_extra_sets):  EXTRA_SETS_WORDS
 # The collection's launcher, for every game (tools/collection.sh configures this folder by itself): COLLECTION=ON and
 # GAMES (their ids; the table of them, games.h, is written from their game.cfg files by tools/gamecfg.py
-# --collection); GAME_NAME and the rest then name the collection, and GAME_VERSION is its version (VERSION's unless
+# --collection); GAME_NAME and the rest then name the collection (the repository's collection.cfg; COLLECTION_SUBTITLE its line under the name), and GAME_VERSION is its version (VERSION's unless
 # said). With UPDATE_REPO (owner/name on GitHub) it updates itself from that repository's releases
 # (recomp-common/launcher/src/update.h; tools/release/lib.sh writes each system's manifest).
 cmake_minimum_required(VERSION 3.20)
@@ -61,6 +61,8 @@ if(COLLECTION)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GAME_CFGS} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/gamecfg.py)
     target_include_directories(launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/collection")
+    # (the line under the collection's name: collection.cfg's subtitle)
+    target_compile_definitions(launcher PRIVATE LAUNCHER_COLLECTION_SUBTITLE="${COLLECTION_SUBTITLE}")
 else()
     target_compile_definitions(launcher PRIVATE
         LAUNCHER_ROM_SET="${ROM_SET}" LAUNCHER_ROM_PARENT="${ROM_PARENT}" LAUNCHER_ROM_NAME="${ROM_NAME}"

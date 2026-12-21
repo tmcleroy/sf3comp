@@ -235,7 +235,7 @@ namespace {
     std::filesystem::path PlacementFile() {
         std::error_code error;
         const std::filesystem::path folder = std::filesystem::temp_directory_path(error);
-        return error ? std::filesystem::path() : folder / "sf3comp-multi-window.txt";
+        return error ? std::filesystem::path() : folder / (std::string(port::kCollectionExe) + "-multi-window.txt");
     }
     void KeepPlacement(SDL_Window *window) {
         const std::filesystem::path file = PlacementFile();

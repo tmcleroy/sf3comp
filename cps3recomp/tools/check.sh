@@ -15,7 +15,7 @@ set -uo pipefail
 ROM=${1:?usage: check.sh ROMSET [FRAMES] [CHECK_FRAMES]}
 FRAMES=${2:-3000}
 CHECK_FRAMES=${3:-1500}
-GAME=${GAME:-sfiii3}
+GAME=${GAME:-$(python3 "$(dirname "$0")/gamecfg.py" --first)}
 TOP=$(cd "$(dirname "$0")/../.." && pwd)
 BIN="$TOP/build/$GAME/$GAME-headless"
 OUT="$TOP/work/$GAME/check"

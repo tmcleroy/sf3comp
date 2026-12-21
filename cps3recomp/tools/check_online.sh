@@ -41,7 +41,7 @@
 #   GAME=<id> check_online.sh [FRAMES]
 #   (make GAME=<id> check-online: from the repository's top, after `make`; ROM=your set)
 set -eu
-GAME=${GAME:-sfiii3}
+GAME=${GAME:-$(python3 "$(dirname "$0")/gamecfg.py" --first)}
 ROM=${ROM:?the ROM set: ROM=path}
 JOIN_ROM=${JOIN_ROM:-$ROM}
 frames=${1:-3000}

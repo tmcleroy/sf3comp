@@ -39,7 +39,7 @@ void ToSystemLog() {
         while ((got = read(pipes[0], buffer, sizeof buffer)) > 0) {
             for (ssize_t i = 0; i < got; i++) {
                 if (buffer[i] == '\n') {
-                    __android_log_write(ANDROID_LOG_INFO, "sf3comp", line.c_str());
+                    __android_log_write(ANDROID_LOG_INFO, port::kCollectionExe, line.c_str());
                     line.clear();
                 } else {
                     line += buffer[i];
@@ -54,7 +54,7 @@ void ToSystemLog() {
 void StartOnAndroid() {
     if (const char *folder = getenv("RECOMP_FOLDER"); folder && *folder) {
         if (chdir(folder) != 0) {
-            __android_log_print(ANDROID_LOG_WARN, "sf3comp", "no folder %s", folder);
+            __android_log_print(ANDROID_LOG_WARN, port::kCollectionExe, "no folder %s", folder);
         }
     }
     // (not freopen: the standard output's descriptor is the system's, and fdsan stops a process that closes it)

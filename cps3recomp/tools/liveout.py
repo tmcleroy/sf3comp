@@ -4,7 +4,7 @@
 """For a routine about to be rewritten by hand (runtime/lift.h, docs/READABLE.md): who calls it, and which
 of the registers (r0-r14 and T) its callers read after it returns.
 
-  liveout.py DUMP ADDRESS[@RETURN,...]...     DUMP: the deciphered program SIMMs (sfiii3-headless ROM --frames 1 --dump DIR: DIR/program.bin)
+  liveout.py DUMP ADDRESS[@RETURN,...]...     DUMP: the deciphered program SIMMs (<id>-headless ROM --frames 1 --dump DIR: DIR/program.bin)
 
   liveout.py DUMP ">ADDRESS"                  what the code from there on reads (for calling the rest of a routine)
 

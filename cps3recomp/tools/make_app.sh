@@ -13,12 +13,12 @@ set -e
 CFG="python3 $(dirname "$0")/gamecfg.py"
 if [ "${1:-}" = "--collection" ]; then
     B=${B:-build/collection}
-    NAME="SF3comp"
-    APP_ID=io.github.tmcleroy.sf3comp
-    LAUNCHER=sf3comp-launcher
+    NAME=$($CFG --app name)
+    APP_ID=$($CFG --app app_id)
+    LAUNCHER=$($CFG --app exe)-launcher
     PROGRAMS=$(for g in $($CFG --games); do [ -f "$B/$g" ] && echo "$g"; done)
 else
-    GAME=${1:-sfiii3}
+    GAME=${1:-$($CFG --first)}
     B=${B:-build/$GAME}
     NAME=$($CFG name "$GAME")
     APP_ID=$($CFG app_id "$GAME")
