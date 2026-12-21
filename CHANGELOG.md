@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the
+  collection's own looked in the wrong place, so a game would have begun anew. It now finds it, and where the game has
+  been played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
+
 ## 0.5.0-beta.1
 
 **The US game and every other region, a frame less input lag, arcade timing measured on a real board, a preferred side

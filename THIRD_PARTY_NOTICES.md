@@ -144,3 +144,9 @@ Nothing from any game or board is in this repository: no ROM or part of one, no 
 nothing made from a game's ROMs. Code translated from a game is made on the machine of someone who has its ROM set,
 and is never part of this repository; a release's program does hold it, and whether a release is given to others is
 the owner's decision.
+
+### Korean fonts
+
+The launcher uses [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors.
+The in-game menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo.
+Both fonts use the SIL Open Font License 1.1. See `cps3recomp/recomp-common/launcher/GowunDodum-OFL.txt` and `cps3recomp/recomp-common/Galmuri-OFL.txt`.
