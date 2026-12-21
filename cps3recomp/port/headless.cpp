@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
     // groups are the stage and which the fighters)
     uint64_t groupsAt = ~0ull, ramAt = ~0ull;
     std::vector<std::pair<uint32_t, uint8_t>> pokes;
-    std::string eepromPath;
+    std::string eepromPath, eepromOut;
     uint64_t traceFirst = 1, traceLast = 0;
     uint32_t traceLow = 0, traceHigh = 0;
     std::string tracePath;
@@ -167,6 +167,9 @@ int main(int argc, char **argv) {
             i++;
         } else if (a == "--eeprom") {
             eepromPath = v; // (the settings EEPROM to start with: 128 bytes, its words big-endian)
+            i++;
+        } else if (a == "--eeprom-out") {
+            eepromOut = v; // (the settings EEPROM as the run leaves it, the same way: what the test menu saved, say)
             i++;
         } else if (a == "--hash") {
             hash = true;
@@ -396,6 +399,18 @@ int main(int argc, char **argv) {
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     fprintf(stderr, "%llu frames in %.2f s (%.1f fps), PC %08X\n", static_cast<unsigned long long>(frames), seconds, frames / seconds, m.Cpu().PC);
+    if (!eepromOut.empty()) {
+        if (FILE *f = fopen(eepromOut.c_str(), "wb")) {
+            uint8_t b[128];
+            for (int n = 0; n < 32; n++) {
+                for (int k = 0; k < 4; k++) {
+                    b[n * 4 + k] = static_cast<uint8_t>(m.eeprom[n] >> (24 - 8 * k));
+                }
+            }
+            fwrite(b, 1, sizeof(b), f);
+            fclose(f);
+        }
+    }
     if (!wavPath.empty()) {
         WriteWav(wavPath.c_str(), audio, Pcm::kRate);
     }
