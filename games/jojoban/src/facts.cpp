@@ -16,6 +16,9 @@ const Facts &TheFacts() {
         .credits = 0x020713A8,
         .settings = kBoardSettings,
         .settingCount = kBoardSettingCount,
+        // (the sound driver's: read in RAM at the title (frame 4000), the records' pointers inside the sound data, 0x74 apart, and the
+        // table's entries counted in the deciphered program)
+        .soundData = 0x0205DB80, .tracks = 0x0205CC20, .songs = 62,
     };
     return facts;
 }

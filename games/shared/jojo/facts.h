@@ -26,6 +26,10 @@ struct Facts {
     uint32_t credits; // byte: the credits (a coin, two coins: 1, 2)
     const Setting *settings;
     int settingCount;
+    // The sound driver (music.cpp): where the address of its sound data is kept (a long), where its 16 music track
+    // records start (0x74 bytes each, the effects' 16 after them), and how many songs the data's table has
+    uint32_t soundData, tracks;
+    uint16_t songs;
 };
 
 const Facts &TheFacts();

@@ -12,6 +12,9 @@
 
 namespace cps3recomp {
 
+void MusicBeforeFrame(Machine &machine); // (music.cpp)
+void RegisterMusic(Game &game);
+
 namespace {
     bool g_skipping = false; // (follows the frame number alone: nothing a save state need hold)
 
@@ -56,6 +59,7 @@ namespace {
                 SetFastForward(false);
             }
         }
+        MusicBeforeFrame(m);
         if (FeatureOn("free_play") && Ram8(facts.credits) < 2) {
             SetRam8(facts.credits, 2); // (two: a second player can always join)
         }
@@ -83,6 +87,7 @@ void RegisterGame() {
         }
         game.features.push_back(feature);
     }
+    RegisterMusic(game);
     game.beforeFrame = BeforeFrame;
     game.credits = facts.credits;
 }
