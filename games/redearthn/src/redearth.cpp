@@ -18,6 +18,10 @@ namespace {
     // The credits: 0 at the title; 1 and 2 after one and two coins (--hold coin1 at frames 1400 and 1450, RAM at 1600);
     // held at 2, character select says PRESS START for player 2 with no coin put in
     constexpr uint32_t kCredits = 0x02000A10;
+    // Each player's word, 0xFFFF once that player has come in (Start at the title or at character select) and on
+    // through the game; 0 before. Seen in RAM at frame 1200 of runs with player 1's Start, player 2's, both (player 2's
+    // at character select) and neither; the word after them says which (1, 2, 3) until the fight
+    constexpr uint32_t kJoined[2] = {0x02067808, 0x0206780A};
     // The board's start-up ends here: its memory checks, the version screen (frame 150), the region's warning (350-450)
     // and Capcom's logo (550-650); black at 700, the opening's planet from 750 on
     constexpr uint64_t kOpening = 720;
@@ -114,6 +118,7 @@ void RegisterGame() {
     RegisterMusic(game);
     game.beforeFrame = BeforeFrame;
     game.credits = kCredits;
+    game.joined = [](int p) { return Ram8(kJoined[p]) == 0xFF; };
 }
 
 } // namespace cps3recomp
