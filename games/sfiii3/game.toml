@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "sfiii3"
+title = "Street Fighter III 3rd Strike"
+titles = ["Street Fighter III 3rd Strike: Fight for the Future", "Street Fighter III 3rd Strike Definitive"]
+series = ["Street Fighter III"]
+released = "1999-05"
+developer = ["Capcom"]
+board = "cps3"
+genre = "fighting"
+subgenre = ["2d-versus"]
+players = { max = 2, simultaneous = true, coop = false, versus = true }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 6 }
+status = "beta"
+features = ["online", "rollback", "training", "widescreen", "soundtrack", "side-art", "replays", "modes", "hit-boxes", "colour-editor", "model-viewer", "stages", "guest-stages", "crt", "save-states"]

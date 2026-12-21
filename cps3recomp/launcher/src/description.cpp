@@ -36,7 +36,7 @@ struct GameInfo {
     // read through the cipher ("0": not)
     const char *bios, *simm1, *simm2, *simm3, *simm4, *simm5, *simm6, *program_enciphered;
     // What a launcher of the game's own says of the other sets it uses beside its own (game.cfg's
-    // launcher_extra_sets: the definitive version's stages, games/sfiii3; empty: none)
+    // launcher_extra_sets: a game whose stages come from other games' sets, say; empty: none)
     const char *extra_sets_words;
     // Other games whose sets it can use beside its own (game.cfg's guests: their ids; empty: none). In a collection,
     // the set chosen for each is given to it (--guest ID=PATH); else the game looks for it beside its own. None is
@@ -52,6 +52,9 @@ struct GameInfo {
     // The game's covers for the Library (Pictures > Cover): flyers' file names in libretro's MAME thumbnails, at the
     // collection's covers_url (game.cfg's cover lines, || between them; empty: none, the title screen instead)
     const char *cover;
+    // The Library's Genre filter and its sorts by date (game.cfg's genre, and released: the board's own year,
+    // YYYY[-MM[-DD]]; empty: not known)
+    const char *genre, *released;
 };
 
 // (the words made for each game, kept for as long as the launcher runs: the descriptions point into them)
@@ -225,10 +228,10 @@ launcher::Description describe_game(const GameInfo& game) {
     d.file_filter = {"ROM set (zip or 7z)", "zip;7z"};
     d.file_key = "rom";
     d.check = [game](const std::string& path) { return check_rom_set(game, path); };
-    // (the custom soundtrack's "Dreamcast arranged", its fourth choice (3rd Strike's: port/main.cpp), only with the
-    // Dreamcast's music there: copied already into the game's folder (16 stages, three rounds each: games/sfiii3's
-    // music.cpp), or a disc image beside the ROM set or in the game's folder, where the game looks for one
-    // (Port::DreamcastThere). Asked while drawing: looked again every two seconds at most)
+    // (the custom soundtrack's "Dreamcast arranged", its fourth choice (a game with Game::dreamcastMusic: port/main.cpp),
+    // only with the Dreamcast's music there: copied already into the game's folder (its soundtrack.ini is written once
+    // every file is: Port::DreamcastFolder), or a disc image beside the ROM set or in the game's folder, where the game
+    // looks for one (Port::DreamcastThere). Asked while drawing: looked again every two seconds at most)
     d.choice_shown = [](const std::string& feature, int choice, const std::string& file, const std::filesystem::path& folder) {
         if (feature != "custom_soundtrack" || choice != 3) {
             return true;
@@ -244,16 +247,8 @@ launcher::Description describe_game(const GameInfo& game) {
         if (known != seen.end() && now - known->second.at < std::chrono::seconds(2)) {
             return known->second.there;
         }
-        constexpr int kDreamcastFiles = 48;
-        int copied = 0;
         std::error_code error;
-        for (std::filesystem::directory_iterator each(folder / "dreamcast", error); !error && each != std::filesystem::directory_iterator();
-             each.increment(error)) {
-            std::string ending = each->path().extension().string();
-            std::transform(ending.begin(), ending.end(), ending.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
-            copied += ending == ".adx";
-        }
-        const bool there = copied >= kDreamcastFiles ||
+        const bool there = std::filesystem::is_regular_file(folder / "dreamcast" / "soundtrack.ini", error) ||
                            (!file.empty() && port::DiscImageIn(port::FolderOfRomPath(file))) ||
                            port::DiscImageIn(port::DiscPathText(folder));
         seen[key] = {now, there};
@@ -378,7 +373,9 @@ const GameInfo* game_of_id(const std::string& id) {
 const launcher::Collection& launcher::describe_collection() {
     static const Collection about = [] {
         Collection c;
-        c.subtitle = "Street Fighter III, the three arcade games, native";
+        c.subtitle = LAUNCHER_COLLECTION_SUBTITLE;
+        // (a set's name for the words below: the first game's, the one the collection is led by)
+        static const std::string example = kGames[0].rom_set;
 #ifdef __ANDROID__
         // (Android: the sets are chosen with the system's picker and copied into the app's folder: recomp-common's
         // launcher, App::choose_folder)
@@ -387,24 +384,27 @@ const launcher::Collection& launcher::describe_collection() {
                   "While playing, Back or the screen's Menu button, or Guide (or Start and Select together) on a gamepad, "
                   "opens the in-game menu.";
         c.find_title = "Add your sets";
-        c.find_detail = "Choose the ROM sets, as many as you like at once, by the set's name (sfiii3nr1.zip or sfiii3nr1.7z, say). Each goes to its game.";
+        static const std::string detail = "Choose the ROM sets, as many as you like at once, by the set's name (" + example + ".zip or " + example +
+                                          ".7z, say). Each goes to its game.";
+        c.find_detail = detail.c_str();
 #else
         c.intro = "Each game needs your own copy of it: its arcade ROM set. Show the launcher the folder you keep them in, or drop a set "
                   "(or the folder) on this window. The sets stay where they are: the launcher only reads them.\n\n"
                   "While playing, Esc or F1 on the keyboard, or Guide (or Start and Select together) on a gamepad, "
                   "opens the in-game menu.";
         c.find_title = "Look in a folder";
-        c.find_detail = "Finds each game's ROM set in a folder of them, and in the folders inside it, by the set's name (sfiii3nr1.zip or .7z, say).";
+        static const std::string detail = "Finds each game's ROM set in a folder of them, and in the folders inside it, by the set's name (" + example +
+                                          ".zip or .7z, say).";
+        c.find_detail = detail.c_str();
 #endif
         for (const GameInfo& game : kGames) {
             // (each game's folder is named by its name, as its own launcher's was: what a player had before the
             // collection, its settings, saves and the ROM set chosen, is still its own)
             c.games.push_back({game.id, *game.launcher_name ? game.launcher_name : game.name, game.id, "", describe_game(game), nullptr, game.name});
-            // (the Library's Genre filter and its sorts by date: the boards' own years)
-            c.games.back().genre = "Fighting";
+            // (the Library's Genre filter and its sorts by date: the boards' own years, game.cfg's genre and released)
+            c.games.back().genre = *game.genre ? game.genre : nullptr;
             c.games.back().cover_name = *game.cover ? game.cover : nullptr;
-            const std::string id = game.id;
-            c.games.back().released = id == "sfiiin" ? "1997-02" : id == "sfiii2n" ? "1997-10" : id == "sfiii3" ? "1999-05" : id == "sfiii4n" ? "2013" : nullptr;
+            c.games.back().released = *game.released ? game.released : nullptr;
         }
         // (the Library's link above its filters: the source)
         c.repo_url = "https://github.com/tmcleroy/sf3comp";
@@ -457,7 +457,7 @@ const launcher::Collection& launcher::describe_collection() {
 
 #else
 
-// (a game whose sources use other sets beside its own says so: the definitive version's stages, games/sfiii3)
+// (a game whose sources use other sets beside its own says so: game.cfg's launcher_extra_sets)
 #ifndef LAUNCHER_EXTRA_SETS_WORDS
 #define LAUNCHER_EXTRA_SETS_WORDS ""
 #endif

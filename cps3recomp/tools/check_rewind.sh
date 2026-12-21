@@ -15,12 +15,12 @@
 # EXTRA=ARGS: given to every run too (EXTRA="--features stage=22", with sfiiin's set beside ROMSET: on New Generation's
 # first stage, whose stage board rewind keeps beside each state).
 #
-#   cps3recomp/tools/check_rewind.sh ROMSET [FRAMES] [FROM]   (from the top of the repository, after a build; GAME=sfiii3)
+#   cps3recomp/tools/check_rewind.sh ROMSET [FRAMES] [FROM]   (from the top of the repository, after a build; GAME=<id>, the first game unless said)
 set -eu
 ROM=${1:?usage: check_rewind.sh ROMSET [FRAMES] [FROM]}
 frames=${2:-6000}
 from=${3:-$((frames / 2))}
-GAME=${GAME:-sfiii3}
+GAME=${GAME:-$(python3 "$(dirname "$0")/gamecfg.py" --first)}
 TOP=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$TOP/build/$GAME/$GAME}
 work=${OUT:-$TOP/work/$GAME/check} # (OUT=DIR: its files there)

@@ -162,7 +162,7 @@ shake and offsets, all of RAM below the stage's head and the low RAM (handed who
 long (none) or late (its stage's frame runs at 0.10-0.12 of the frame).
 
 Proved with `sfiii3-headless --stage-cfg games/sfiii2n/game.cfg --stage-rom sfiii2n.zip` (an experiment in
-port/headless.cpp): Ken and Oro fought 3rd Strike's fight on 2nd Impact's harbour stage, its camera following.
+port/headless.cpp, taken out when the toolkit was separated from the games: it is in commit 7065341 and before): Ken and Oro fought 3rd Strike's fight on 2nd Impact's harbour stage, its camera following.
 
 ## Facts it stands on
 

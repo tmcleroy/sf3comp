@@ -12,11 +12,11 @@
 # The input lag search's numbers are printed for both (3 and 2 frames in 3rd Strike), from two runs more with its
 # readout on (drawn in the picture, it is left out of the two above).
 #
-#   cps3recomp/tools/check_one_frame_less.sh ROMSET [FRAMES]   (from the top of the repository, after a build; GAME=sfiii3)
+#   cps3recomp/tools/check_one_frame_less.sh ROMSET [FRAMES]   (from the top of the repository, after a build; GAME=<id>, the first game unless said)
 set -eu
 ROM=${1:?usage: check_one_frame_less.sh ROMSET [FRAMES]}
 frames=${2:-3600}
-GAME=${GAME:-sfiii3}
+GAME=${GAME:-$(python3 "$(dirname "$0")/gamecfg.py" --first)}
 TOP=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$TOP/build/$GAME/$GAME}
 work=${OUT:-$TOP/work/$GAME/check} # (OUT=DIR: its files there)

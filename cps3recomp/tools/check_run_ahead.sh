@@ -10,11 +10,11 @@
 #   3. Auto as it chooses, by the time the frames take here.
 # A difference is something run-ahead leaves changed that the state does not hold. The lag found is printed.
 #
-#   cps3recomp/tools/check_run_ahead.sh ROMSET [FRAMES]   (from the top of the repository, after a build; GAME=sfiii3)
+#   cps3recomp/tools/check_run_ahead.sh ROMSET [FRAMES]   (from the top of the repository, after a build; GAME=<id>, the first game unless said)
 set -eu
 ROM=${1:?usage: check_run_ahead.sh ROMSET [FRAMES]}
 frames=${2:-6000}
-GAME=${GAME:-sfiii3}
+GAME=${GAME:-$(python3 "$(dirname "$0")/gamecfg.py" --first)}
 TOP=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$TOP/build/$GAME/$GAME}
 work=${OUT:-$TOP/work/$GAME/check} # (OUT=DIR: its files there)

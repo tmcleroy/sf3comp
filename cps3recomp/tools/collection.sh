@@ -5,7 +5,8 @@
 # The collection: one launcher for every game in games/ (recomp-common's launcher with LAUNCHER_COLLECTION;
 # launcher/src/description.cpp), in build/collection/ with each game's program beside it. Each game is built first,
 # as `cmake -DGAME=<id>` builds it (in build/<id>: its translated code from work/<id>/gen, or none), then the
-# launcher. Run from the repository's top; arguments are given to every CMake configure.
+# launcher. Run from the repository's top; arguments are given to every CMake configure. The collection's name, app id
+# and the like are the repository's collection.cfg.
 #   B=folder           where the launcher and the programs go (build/collection)
 #   GB=folder          where each game is built, in a folder named by its id (build)
 #   SKIP_GAMES=1       build no game: take the programs that are in GB as they are (one that is not there is left
@@ -16,12 +17,13 @@ set -eu
 B=${B:-build/collection}
 GB=${GB:-build}
 ids=$(python3 cps3recomp/tools/gamecfg.py --games)
+app() { python3 cps3recomp/tools/gamecfg.py --app "$1"; }
 games=""
 mkdir -p "$B"
 for id in $ids; do
     games="$games${games:+;}$id"
     if [ -z "${SKIP_GAMES:-}" ]; then
-        cmake -S . -B "$GB/$id" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$id" "$@" | grep "sf3comp:" || true
+        cmake -S . -B "$GB/$id" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$id" "$@" | grep "$(app exe):" || true
         cmake --build "$GB/$id" --target "$id"
     fi
     for exe in "$GB/$id/$id" "$GB/$id/$id.exe"; do
@@ -33,8 +35,8 @@ for id in $ids; do
     done
 done
 cmake -S cps3recomp/launcher -B "$B/launcher" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$(cd "$B" && pwd)" \
-    -DCOLLECTION=ON -DGAMES="$games" -DGAME_NAME="SF3comp" -DGAME_EXE=sf3comp -DAPP_ID=io.github.tmcleroy.sf3comp \
-    -DHOME_ENV=SF3COMP_HOME -DDISCLAIMER="Not affiliated with Capcom." -DGAME_VERSION="${VERSION:-}" \
+    -DCOLLECTION=ON -DGAMES="$games" -DGAME_NAME="$(app name)" -DGAME_EXE="$(app exe)" -DAPP_ID="$(app app_id)" \
+    -DHOME_ENV="$(app home_env)" -DDISCLAIMER="$(app disclaimer)" -DCOLLECTION_SUBTITLE="$(app subtitle)" -DGAME_VERSION="${VERSION:-}" \
     -DUPDATE_REPO="${UPDATE_REPO:-}" "$@" > /dev/null
 cmake --build "$B/launcher" --target launcher
-echo "built $B/sf3comp-launcher ($ids)"
+echo "built $B/$(app exe)-launcher ($ids)"

@@ -17,7 +17,7 @@ set -euo pipefail
 ROM=${1:?usage: translate.sh ROMSET [FRAMES] [SEEDS]}
 FRAMES=${2:-6000}
 SEEDS=${3:-"1 2 3"}
-GAME=${GAME:-sfiii3}
+GAME=${GAME:-$(python3 "$(dirname "$0")/gamecfg.py" --first)}
 TOP=$(cd "$(dirname "$0")/../.." && pwd)
 BUILD="$TOP/build/$GAME"
 WORK="$TOP/work/$GAME"
@@ -61,13 +61,15 @@ fi
 "$GAME_BIN" "$ROM" --block-code "$LIST" "$WORK/blocks.txt"
 echo "block list: $(grep -vc '^#' "$LIST") blocks"
 
-# (a stage game's code is linked into 3rd Strike's program beside 3rd Strike's own: its names prefixed, its tables
-# registered by name; its own headless build finds them the same way)
-case "$GAME" in
-    sfiii3) PREFIX_ARGS="" ;;
-    sfiiin) PREFIX_ARGS="--prefix sfiiin --index-base 10000" ;;
-    sfiii2n) PREFIX_ARGS="--prefix sfiii2n --index-base 20000" ;;
-    *) PREFIX_ARGS="--prefix $GAME --index-base 30000" ;;
+# (a stage game's code is linked into another game's program beside that game's own (its stage_games): its names
+# prefixed, its tables registered by name; its own headless build finds them the same way. game.cfg's
+# `translate_prefix`: NAME INDEX-BASE, or none for a game whose code is linked into no other's; not given: the game's
+# id and 30000)
+PREFIX=$(sed -n 's/^translate_prefix *= *//p' "$TOP/games/$GAME/game.cfg")
+case "$PREFIX" in
+    none) PREFIX_ARGS="" ;;
+    "") PREFIX_ARGS="--prefix $GAME --index-base 30000" ;;
+    *) PREFIX_ARGS="--prefix ${PREFIX%% *} --index-base ${PREFIX##* }" ;;
 esac
 # (the routines' names in comments, where their table has been fetched: tools/names.py fetch)
 NAMES_ARGS=""

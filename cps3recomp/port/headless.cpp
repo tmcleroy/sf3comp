@@ -53,52 +53,6 @@ namespace {
     };
 } // namespace
 
-namespace {
-    std::map<std::string, std::string> ReadCfg(const std::string &path) {
-        std::map<std::string, std::string> cfg;
-        FILE *f = fopen(path.c_str(), "r");
-        char line[4096];
-        while (f && fgets(line, sizeof(line), f)) {
-            std::string text = line;
-            if (text.empty() || text[0] == '#' || text.find('=') == std::string::npos) {
-                continue;
-            }
-            auto trim = [](std::string t) {
-                t.erase(0, t.find_first_not_of(" \t\r\n"));
-                t.erase(t.find_last_not_of(" \t\r\n") + 1);
-                return t;
-            };
-            const size_t eq = text.find('=');
-            cfg[trim(text.substr(0, eq))] = trim(text.substr(eq + 1));
-        }
-        if (f) {
-            fclose(f);
-        }
-        return cfg;
-    }
-    // An object of the stage: a tilemap's lines, or an object with a stage's colours (palettes 0x80 and up: seen in 3rd
-    // Strike and 2nd Impact; the fighters' are below, their shadows 0 with blending)
-    // Where a stage game keeps what the experiment holds (found in RAM traces: games/sfiii3/DEFINITIVE.md)
-    struct StageGame {
-        const char *set;
-        uint32_t camera[3], edge[2];  // the camera's middle (and copies), its left edge (none: 0)
-        uint32_t rightAt, leftAt;     // the stage's ends, if the game keeps them (else right, left)
-        int right, left;
-        uint32_t clock[2], life[4], stage;
-    };
-    const StageGame kStageGames[] = {
-        {"sfiii2n", {0x020221CC, 0x020221D4, 0x020221E4}, {0, 0}, 0x02022218, 0x0202221C, 0, 0, {0x02010167, 0x02023EF5},
-         {0x0200E5A3, 0x0200E5A5, 0x0200E9AF, 0x0200E9B1}, 0x020142E7},
-        {"sfiiin", {0x0201BE7C, 0x0201BE84, 0x0201BE94}, {0x0201BE6E, 0x0201BEF0}, 0, 0, 748, 272, {0x0200EB33, 0x0201DB15},
-         {0x0200D603, 0x0200D605, 0x0201DB09, 0}, 0},
-    };
-
-    bool StageObject(const machine::Machine &m, uint32_t object) {
-        const uint32_t *list = m.SpriteList();
-        return (list[object * 4 + 2] & 3) == 0 || (list[object * 4] & 0x1FF) >= 0x80;
-    }
-} // namespace
-
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "usage: %s ROMSET [--frames N] [--shot FRAME:file.png] [--shots EVERY:prefix] [--hold FIRST-LAST:BUTTONS] [--hash]\n", argv[0]);
@@ -113,10 +67,6 @@ int main(int argc, char **argv) {
     // (--groups FRAME:prefix: at that frame, a picture of each group of the object list alone, for finding which
     // groups are the stage and which the fighters)
     uint64_t groupsAt = ~0ull, ramAt = ~0ull;
-    // (--stage-cfg games/<id>/game.cfg --stage-rom SET: an experiment for the definitive version: that game run beside
-    // this one, its camera following this one's, and the pictures made of its stage with this game's fighters over it)
-    std::string stageCfg, stageRom;
-    int stageNumber = -1;
     std::vector<std::pair<uint32_t, uint8_t>> pokes;
     std::string eepromPath;
     uint64_t traceFirst = 1, traceLast = 0;
@@ -189,15 +139,6 @@ int main(int argc, char **argv) {
                 ramAt = strtoull(v, nullptr, 10);
                 ramPath = colon + 1;
             }
-            i++;
-        } else if (a == "--stage-cfg") {
-            stageCfg = v;
-            i++;
-        } else if (a == "--stage-number") {
-            stageNumber = atoi(v);
-            i++;
-        } else if (a == "--stage-rom") {
-            stageRom = v;
             i++;
         } else if (a == "--trace") {
             // FIRST-LAST:LOW-HIGH:file (frames; hex offsets in main RAM): those bytes after each of those frames
@@ -363,52 +304,6 @@ int main(int argc, char **argv) {
     }
     Renderer renderer;
     Pcm pcm(m);
-    std::unique_ptr<RomSet> stageSet;
-    std::unique_ptr<machine::Machine> stage;
-    Renderer stageRenderer;
-    bool stageFought = false;
-    uint8_t stageLife = 0;
-    const StageGame *stageGame = nullptr;
-    if (!stageCfg.empty()) {
-        const auto cfg = ReadCfg(stageCfg);
-        RomList stageList;
-        stageList.set = cfg.count("rom_set") ? cfg.at("rom_set") : "";
-        stageList.parent = cfg.count("rom_parent") ? cfg.at("rom_parent") : "";
-        stageList.bios = ParseRomFiles(cfg.count("bios") ? cfg.at("bios").c_str() : "");
-        for (int n = 1; n <= 6; n++) {
-            const std::string key = "simm" + std::to_string(n);
-            stageList.simm[n] = ParseRomFiles(cfg.count(key) ? cfg.at(key).c_str() : "");
-        }
-        stageList.programEnciphered = !cfg.count("program_enciphered") || cfg.at("program_enciphered") != "0";
-        stageSet = std::make_unique<RomSet>();
-        if (!LoadRomSet(stageRom, stageList, *stageSet, error)) {
-            fprintf(stderr, "the stage's set: %s\n", error.c_str());
-            return 1;
-        }
-        for (const StageGame &g : kStageGames) {
-            if (stageList.set == g.set) {
-                stageGame = &g;
-            }
-        }
-        if (!stageGame) {
-            fprintf(stderr, "no stage facts for %s\n", stageList.set.c_str());
-            return 1;
-        }
-        stage = std::make_unique<machine::Machine>(*stageSet);
-        stage->Reset();
-        if (!dumpDir.empty()) {
-            // (the stage game's program too, as its CPU fetches its instructions (<set>.program.bin) and reads its data
-            // (<set>.data.bin): never committed)
-            const auto write = [&](const char *kind, const uint8_t *bytes) {
-                if (FILE *f = fopen((dumpDir + "/" + stageList.set + kind).c_str(), "wb")) {
-                    fwrite(bytes, 1, stageSet->program.size() * 4, f);
-                    fclose(f);
-                }
-            };
-            write(".program.bin", stage->ProgramBytes());
-            write(".data.bin", stage->ProgramDataBytes());
-        }
-    }
     std::vector<int16_t> audio;
     std::vector<uint32_t> pixels;
     int width = 0, height = 0;
@@ -427,76 +322,13 @@ int main(int argc, char **argv) {
             m.mainRam[address] = value;
         }
         m.RunFrame();
-        if (stage) {
-            // (the same made-up play takes it into a fight; its camera then follows this game's, from one stage's ends to
-            // the other's: words at 0x020221CC/D4/E4 and ends at 0x02022218 in 2nd Impact, 0x02026CA8/B0/C0 and 0x02026CF4
-            // in 3rd Strike)
-            // (its fight kept going: no clock, nobody hurt; once in it, nobody touches the controls; its camera following
-            // this game's from one stage's ends to the other's)
-            const StageGame &g = *stageGame;
-            uint8_t *theirRam = stage->mainRam;
-            const bool fighting = theirRam[g.clock[0] & 0x7FFFF] > 0 && theirRam[g.clock[0] & 0x7FFFF] <= 99 && theirRam[g.life[0] & 0x7FFFF] > 0;
-            if (fighting && !stageFought) {
-                stageFought = true;
-                stageLife = theirRam[g.life[0] & 0x7FFFF];
-            }
-            stage->inputs = stageFought ? 0xFFFFFFFFu : ~inputs;
-            stage->extra = stageFought ? 0xFFFFFFFFu : ~extra;
-            if (stageFought) {
-                for (const uint32_t at : g.clock) {
-                    if (at) {
-                        theirRam[at & 0x7FFFF] = 99;
-                    }
-                }
-                for (const uint32_t at : g.life) {
-                    if (at) {
-                        theirRam[at & 0x7FFFF] = stageLife;
-                    }
-                }
-            }
-            if (g.stage && stageNumber >= 0 && !stageFought) {
-                theirRam[g.stage & 0x7FFFF] = static_cast<uint8_t>(stageNumber);
-            }
-            auto word = [](uint8_t *ram, uint32_t at) { return static_cast<int16_t>((ram[at & 0x7FFFF] << 8) | ram[(at + 1) & 0x7FFFF]); };
-            auto setWord = [](uint8_t *ram, uint32_t at, int v) {
-                ram[at & 0x7FFFF] = static_cast<uint8_t>(v >> 8);
-                ram[(at + 1) & 0x7FFFF] = static_cast<uint8_t>(v);
-            };
-            const int camera = word(m.mainRam, 0x02026CB0), right = word(m.mainRam, 0x02026CF4), left = word(m.mainRam, 0x02026CF8);
-            const int theirRight = g.rightAt ? word(theirRam, g.rightAt) : g.right, theirLeft = g.leftAt ? word(theirRam, g.leftAt) : g.left;
-            if (stageFought && right > left && theirRight > theirLeft) {
-                const int theirs = theirLeft + (camera - left) * (theirRight - theirLeft) / (right - left);
-                for (const uint32_t at : g.camera) {
-                    if (at) {
-                        setWord(theirRam, at, theirs);
-                    }
-                }
-                for (const uint32_t at : g.edge) {
-                    if (at) {
-                        setWord(theirRam, at, theirs - 192);
-                    }
-                }
-            }
-            stage->RunFrame();
-        }
         if (getenv("CPS3RECOMP_TRACE_PC")) {
             fprintf(stderr, "frame %llu PC %08X PR %08X SR %03X pending %u/%u ext %u\n", static_cast<unsigned long long>(frame), m.Cpu().PC, m.Cpu().PR, m.Cpu().SR.u32,
                     m.Cpu().INTC.pending.level, m.Cpu().m_intrFlags.pending, m.Cpu().INTC.externalLevel);
         }
         pcm.EndFrame(wavPath.empty() ? nullptr : &audio);
         const bool shot = shots.count(frame) || (shotsEvery && frame % shotsEvery == 0);
-        if ((shot || hash) && stage) {
-            stageRenderer.drawGroup = [](void *b, uint16_t, uint32_t object) { return StageObject(*static_cast<machine::Machine *>(b), object); };
-            stageRenderer.drawGroupContext = stage.get();
-            stageRenderer.text = false;
-            stageRenderer.Draw(*stage, pixels, width, height);
-            renderer.drawGroup = [](void *b, uint16_t, uint32_t object) { return !StageObject(*static_cast<machine::Machine *>(b), object); };
-            renderer.drawGroupContext = &m;
-            renderer.overlay = true;
-            renderer.Draw(m, pixels, width, height);
-            renderer.overlay = false;
-            renderer.drawGroup = nullptr;
-        } else if (shot || hash) {
+        if (shot || hash) {
             renderer.Draw(m, pixels, width, height);
         }
         if (shot) {
