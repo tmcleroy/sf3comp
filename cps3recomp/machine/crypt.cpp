@@ -70,22 +70,21 @@ void Decipher(uint32_t *words, size_t count, uint32_t base, const CipherKey &key
 //    the right key1.lo makes them all agree.
 // A filler of ones instead of zeros spoils some L of step 1; the most common answer over many L wins.
 namespace {
-// unknownMost: how many of key2.hi's bits a place's samples may leave unknown (their blocks close together: their
-// differences then never reach some bits); each value they may have is an answer of its own, voted on with the rest
-bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, std::string &error, size_t runLeast, size_t samplesLeast,
-                     int unknownMost) {
+bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, std::string &error, size_t runLeast, size_t samplesLeast) {
     // The samples: (block, mask) by low address half, from runs of 16 or more words whose halves are alike (and
-    // which are not all one word: an unwritten flash reads as 0xFFFFFFFF, stored as it is)
+    // which are not all one word: an unwritten flash reads as 0xFFFFFFFF, stored as it is). An unwritten word ends a
+    // run: a program whose filler goes on to its SIMM's end (Red Earth's, which has no second program SIMM) would else
+    // take the missing SIMM's 8 MB for more of it, and those samples fit no keys)
     std::map<uint16_t, std::vector<std::pair<uint16_t, uint16_t>>> byLow;
     for (const CipherRegion &region : regions) {
         const uint32_t *w = region.words;
         for (size_t i = 0; i < region.count;) {
-            if ((w[i] >> 16) != (w[i] & 0xFFFF)) {
+            if ((w[i] >> 16) != (w[i] & 0xFFFF) || w[i] == 0xFFFFFFFF) {
                 i++;
                 continue;
             }
             size_t j = i;
-            while (j < region.count && (w[j] >> 16) == (w[j] & 0xFFFF)) {
+            while (j < region.count && (w[j] >> 16) == (w[j] & 0xFFFF) && w[j] != 0xFFFFFFFF) {
                 j++;
             }
             if (j - i >= runLeast && w[i] != w[i + 1]) {
@@ -99,11 +98,10 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
     }
 
     // Step 1, for up to 1000 places (each a search of 65536, so spread over the processor's cores; the answers kept in
-    // the places' order, so the result is the same however many there are); every place where bits may be left unknown
-    // (few of them know enough, and those are anywhere)
+    // the places' order, so the result is the same however many there are)
     std::vector<const std::pair<const uint16_t, std::vector<std::pair<uint16_t, uint16_t>>> *> places;
     for (const auto &entry : byLow) {
-        if (entry.second.size() >= samplesLeast && (places.size() < 1000 || unknownMost > 0)) {
+        if (entry.second.size() >= samplesLeast && places.size() < 1000) {
             places.push_back(&entry);
         }
     }
@@ -125,19 +123,11 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
                     bits = static_cast<uint16_t>((bits & ~which) | (difference & which));
                     known |= which;
                 }
-                const uint16_t unknown = static_cast<uint16_t>(~known);
-                if (!fits || __builtin_popcount(unknown) > unknownMost) {
+                if (!fits || known != 0xFFFF) {
                     continue;
                 }
-                // (each value of the unknown bits: none when every bit is known)
-                for (uint16_t free = 0;; free = static_cast<uint16_t>((free - unknown) & unknown)) {
-                    const uint16_t all = static_cast<uint16_t>((bits & known) | free);
-                    const uint16_t c = samples[0].second ^ f0 ^ (s0 & all);
-                    perPlace[p].push_back({low, static_cast<uint16_t>(y), all, static_cast<uint16_t>(c ^ low)});
-                    if (free == unknown) {
-                        break;
-                    }
-                }
+                const uint16_t c = samples[0].second ^ f0 ^ (s0 & bits);
+                perPlace[p].push_back({low, static_cast<uint16_t>(y), bits, static_cast<uint16_t>(c ^ low)});
             }
         }
     };
@@ -165,8 +155,12 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
         for (const auto &[answer, count] : votes) {
             most = std::max(most, count);
         }
-        fprintf(stderr, "keys: runs of %zu, samples of %zu: %d places tried, %zu answers, the most votes %d\n", runLeast, samplesLeast, tried,
-                votes.size(), most);
+        size_t samples = 0;
+        for (const auto &[low, list] : byLow) {
+            samples += list.size();
+        }
+        fprintf(stderr, "keys: runs of %zu, samples of %zu: %zu samples, %d places tried, %zu answers, the most votes %d\n", runLeast,
+                samplesLeast, samples, tried, votes.size(), most);
     }
     if (votes.empty()) {
         error = "the program has too little filler to find its cipher's keys (is it the right set?)";
@@ -262,15 +256,11 @@ bool RecoverKeysWith(const std::vector<CipherRegion> &regions, CipherKey &key, s
 } // namespace
 
 // The strictest test first (long runs of filler, many samples at each low address half); less where a program has
-// little filler (New Generation's 8 MB; a cartridge's ROM alone). Then only long runs: a program with many short runs
-// of repeated data whose halves are alike (tables of 0x0101..., 0x0303...: Red Earth's) has one of them among nearly
-// every low address half's samples, and step 1 then fits none; its runs of 256 words or more are nearly all filler,
-// but they lie in a few neighbouring 64 KB blocks, so a place's samples leave some of key2.hi's bits unknown.
+// little filler (New Generation's 8 MB; a cartridge's ROM alone)
 bool RecoverKeys(const std::vector<CipherRegion> &regions, CipherKey &key, std::string &error) {
-    // (a try: runs of at least, samples at a low address half at least, key2.hi's bits a place may leave unknown)
-    static constexpr size_t kTries[][3] = {{16, 6, 0}, {8, 4, 0}, {4, 3, 0}, {256, 4, 4}, {1024, 3, 4}};
-    for (const auto &[runLeast, samplesLeast, unknownMost] : kTries) {
-        if (RecoverKeysWith(regions, key, error, runLeast, samplesLeast, static_cast<int>(unknownMost))) {
+    static constexpr size_t kTries[][2] = {{16, 6}, {8, 4}, {4, 3}};
+    for (const auto &[runLeast, samplesLeast] : kTries) {
+        if (RecoverKeysWith(regions, key, error, runLeast, samplesLeast)) {
             error.clear();
             return true;
         }
