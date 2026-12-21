@@ -30,23 +30,35 @@ ROM ?= $(ROMS)/$(shell python3 cps3recomp/tools/gamecfg.py rom_set $(GAME)).zip
 FRAMES ?= 0
 GAMES := $(shell python3 cps3recomp/tools/gamecfg.py --games)
 
+# ccache, where there is one (NO_CCACHE=1: not): one cache for every tree of this repository, on this machine and on
+# the fleet worker alike (~/.cache/sf3comp/ccache/dev; the releases' are beside it, one a system: tools/release/lib.sh),
+# so a build after a change compiles only what the change touched, even in a new worktree. (cps2recomp's layout)
+CCACHE_ARGS := $(if $(NO_CCACHE),,$(if $(shell command -v ccache 2>/dev/null),-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache))
+ifneq ($(CCACHE_ARGS),)
+export CCACHE_DIR ?= $(HOME)/.cache/sf3comp/ccache/dev
+export CCACHE_BASEDIR ?= $(CURDIR)
+export CCACHE_MAXSIZE ?= 4G
+else
+CCACHE_ARGS := -UCMAKE_C_COMPILER_LAUNCHER -UCMAKE_CXX_COMPILER_LAUNCHER
+endif
+
 .PHONY: all game games launcher collection app translate check check-online check-rewind check-common audit smoke
 
 all: game
 
 game:
-	cmake -S . -B build/$(GAME) -G Ninja -DGAME=$(GAME) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)
+	cmake -S . -B build/$(GAME) -G Ninja -DGAME=$(GAME) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CCACHE_ARGS) $(CMAKE_FLAGS)
 	ninja -C build/$(GAME) $(GAME) $(GAME)-headless
 
 games:
-	cmake -S . -B build/games -G Ninja -DGAME=$(GAME) -DGAMES="$(GAMES)" -DGAMES_OUT=$(CURDIR)/build -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)
+	cmake -S . -B build/games -G Ninja -DGAME=$(GAME) -DGAMES="$(GAMES)" -DGAMES_OUT=$(CURDIR)/build -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CCACHE_ARGS) $(CMAKE_FLAGS)
 	ninja -C build/games $(GAMES)
 
 launcher:
-	SKIP_GAMES=1 sh cps3recomp/tools/collection.sh $(CMAKE_FLAGS)
+	SKIP_GAMES=1 sh cps3recomp/tools/collection.sh $(CCACHE_ARGS) $(CMAKE_FLAGS)
 
 collection:
-	sh cps3recomp/tools/collection.sh $(CMAKE_FLAGS)
+	sh cps3recomp/tools/collection.sh $(CCACHE_ARGS) $(CMAKE_FLAGS)
 
 app: collection
 	sh cps3recomp/tools/make_app.sh --collection
