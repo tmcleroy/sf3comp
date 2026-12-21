@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "sfiii2n"
+title = "Street Fighter III 2nd Impact"
+titles = ["Street Fighter III 2nd Impact: Giant Attack"]
+series = ["Street Fighter III"]
+released = "1997-10"
+developer = ["Capcom"]
+board = "cps3"
+genre = "fighting"
+subgenre = ["2d-versus"]
+players = { max = 2, simultaneous = true, coop = false, versus = true }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 6 }
+status = "beta"
+features = ["online", "rollback", "training", "widescreen", "side-art", "replays", "hit-boxes", "crt", "save-states"]
