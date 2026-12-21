@@ -28,7 +28,8 @@ namespace {
     constexpr uint32_t kTracks = 0x0207BD14;    // the music's 16 track records
     constexpr uint32_t kTrackSize = 0x70;
     constexpr uint32_t kTrackState = 0x5E;      // (a byte: 0x80 set, stopped)
-    constexpr uint32_t kMostSongs = 64;
+    constexpr uint32_t kSongs = 67;      // (the table's entries, read in the deciphered program: song 68's is 0)
+    constexpr uint32_t kMostSongs = 96;
     constexpr uint32_t kEffectChannels = kTracks + 16 * kTrackSize; // the effects' 16 channel records (0x0207C414)
 
     // Where each song's data starts, from the table (read once the driver has set it up)
@@ -86,6 +87,24 @@ void MusicBeforeFrame(Machine &machine) {
 
 void RegisterMusic(Game &game) {
     game.songCount = kMostSongs; // (the custom soundtrack offered; the songs are the table's: MusicBeforeFrame)
+    // The songs placed so far, each by a picture at its start in a run of made-up play (--auto 7, free play: the
+    // driver's song log, CPS3RECOMP_SOUNDTRACK_LOG); the others go by their numbers (songs.txt lists them all)
+    game.songs = {
+        {2, "character_select", "Character select (READY WARRIOR)"},
+        {13, "warrior_chosen", "A warrior chosen", true},
+        {63, "map", "The map, before a fight", true},
+        {27, "hydron", "The fight against Hydron"},
+        {3, "challenger", "A NEW WARRIOR APPROACHES!", true},
+        {4, "versus", "The versus screen, before a fight between two players"},
+        {36, "versus_fight", "A fight between two players"},
+    };
+    std::vector<uint16_t> songs;
+    for (uint16_t n = 1; n <= kSongs; n++) {
+        songs.push_back(n);
+    }
+    if (Machine *machine = TheMachine()) {
+        machine->soundtrack.SetMusic(std::move(songs));
+    }
 }
 
 } // namespace cps3recomp
