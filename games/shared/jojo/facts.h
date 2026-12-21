@@ -30,6 +30,10 @@ struct Facts {
     // records start (0x74 bytes each, the effects' 16 after them), and how many songs the data's table has
     uint32_t soundData, tracks;
     uint16_t songs;
+    // For the cheats (0: not known yet, no cheats): each player's health, a word, with the full health in the word
+    // after it; and the round's clock, a byte (99 as a round begins)
+    uint32_t health[2];
+    uint32_t clock;
 };
 
 const Facts &TheFacts();

@@ -42,6 +42,31 @@ namespace {
         }
     }
 
+    // The cheats, from the facts: a fighter's health is kept at its full (the word after it), or taken to 0 by any hit
+    void Cheats(const jojo::Facts &facts) {
+        if (facts.health[0] == 0) {
+            return;
+        }
+        bool inRound = false;
+        for (int p = 0; p < 2; p++) {
+            const uint16_t health = Ram16(facts.health[p]), full = Ram16(facts.health[p] + 2);
+            if (health == 0 || full == 0 || health > full) {
+                continue;
+            }
+            inRound = true;
+            if (FeatureOn("one_hit") && health < full) {
+                SetRam16(facts.health[p], 0);
+            }
+            if (FeatureOn(p == 0 ? "no_damage" : "no_damage_2")) {
+                SetRam16(facts.health[p], full);
+            }
+        }
+        const uint8_t clock = Ram8(facts.clock);
+        if (FeatureOn("infinite_time") && inRound && clock > 0 && clock < 99) {
+            SetRam8(facts.clock, 99);
+        }
+    }
+
     void BeforeFrame(Machine &m) {
         const jojo::Facts &facts = jojo::TheFacts();
         // (every frame: what is read from the cartridge as the game goes on, online and after a state is loaded, is
@@ -59,6 +84,7 @@ namespace {
                 SetFastForward(false);
             }
         }
+        Cheats(facts);
         MusicBeforeFrame(m);
         if (FeatureOn("free_play") && Ram8(facts.credits) < 2) {
             SetRam8(facts.credits, 2); // (two: a second player can always join)
@@ -74,6 +100,12 @@ void RegisterGame() {
                              "The board's start-up (its version screen and the region's warning) runs unseen, so the game shows from its "
                              "attract in about a second.",
                              kFeatureEnhanced});
+    if (facts.health[0]) {
+        game.features.push_back({"no_damage", "Cheats", "No damage", "Player 1's health does not go down."});
+        game.features.push_back({"no_damage_2", "Cheats", "No damage, player 2", "Player 2's health does not go down (the opponent's, in a one-player game)."});
+        game.features.push_back({"one_hit", "Cheats", "One-hit knockouts", "Any hit that does damage takes all the health that is left (both players)."});
+        game.features.push_back({"infinite_time", "Cheats", "Infinite time", "The round's clock stands still."});
+    }
     game.features.push_back({"board_region", "Board", "Region",
                              "The cartridge's region: the Japanese game, say, from the same set (a region's board differs from another's "
                              "only by one byte of its cartridge). The words the game shows and the warning at start-up follow it. Takes "
