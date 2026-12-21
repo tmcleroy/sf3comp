@@ -21,10 +21,45 @@ namespace {
 
     bool g_skipping = false; // (follows the frame number alone: nothing a save state need hold)
 
+    // The settings EEPROM's bytes, as the board's test menu keeps them (the game's bytes high first in each word; the
+    // block and its copy 0x30 on). Each found by changing it in the test menu (Configuration > System, > Game), saving,
+    // and comparing the EEPROM (headless --eeprom-out): system 0x02 continue (1 on), 0x05 demo sound (1 on); game 0x20
+    // difficulty (0-7: the menu's 1-8), 0x21 damage level (0-3), 0x22 time count speed (0-3), 0x23 max round (0, 1, 2:
+    // 1, 3, 5 rounds), 0x24 event (1: one match), 0x25 handicap (1 on), 0x26 violence mode (1 off, 0 normal)
+    void SetSettingsByte(Machine &m, uint32_t offset, uint8_t value) {
+        for (const uint32_t base : {0x00u, 0x30u}) {
+            uint32_t &word = m.eeprom.words[(base + offset) / 4];
+            const int shift = (3 - static_cast<int>((base + offset) % 4)) * 8;
+            word = (word & ~(0xFFu << shift)) | (static_cast<uint32_t>(value) << shift);
+        }
+    }
+
+    // Before the board's first frame (after switching on or a reset): the settings chosen, written in. "As the board is
+    // set" (0) leaves the board's own; a choice n is the setting's value n - 1, but for the switches, whose first
+    // choice is the board's 1
+    void Board(Machine &m) {
+        if (m.frame != 0) {
+            return;
+        }
+        static const struct {
+            const char *feature;
+            uint32_t offset;
+            bool onOff; // (choices On, Off: written 1, 0)
+        } kSettings[] = {{"board_difficulty", 0x20, false}, {"board_damage", 0x21, false},  {"board_timer", 0x22, false},
+                         {"board_rounds", 0x23, false},     {"board_event", 0x24, false},   {"board_handicap", 0x25, true},
+                         {"board_violence", 0x26, false},   {"board_continue", 0x02, true}, {"board_demo_sound", 0x05, true}};
+        for (const auto &one : kSettings) {
+            if (const int v = FeatureValue(one.feature)) {
+                SetSettingsByte(m, one.offset, static_cast<uint8_t>(one.onOff ? (v == 1 ? 1 : 0) : v - 1));
+            }
+        }
+    }
+
     void BeforeFrame(Machine &m) {
         // (every frame, not only the first: what is read from the cartridge as the game goes on, online and after a
         // state is loaded, is then the region chosen too)
         m.board.SetRegion(static_cast<uint8_t>(FeatureValue("board_region") ? FeatureValue("board_region") : m.board.OwnRegion()));
+        Board(m);
         if (FeatureOn("skip_intro") && m.frame < kOpening && !session::Booting()) {
             if (!g_skipping) {
                 g_skipping = true;
@@ -54,6 +89,24 @@ void RegisterGame() {
                              "another's only by one byte of its cartridge). The words the game shows and the warning at start-up follow "
                              "it. Takes effect when the game is reset.",
                              0, {"As the board is set", "Japan", "Asia", "Europe", "USA", "Hispanic", "Brazil", "Oceania"}});
+    game.features.push_back({"board_difficulty", "Board", "Difficulty", "How hard the computer plays (the board's 1 to 8). Takes effect when the game is reset.",
+                             0, {"As the board is set", "1 (easiest)", "2", "3", "4", "5", "6", "7", "8 (hardest)"}});
+    game.features.push_back({"board_damage", "Board", "Damage level", "How much a hit takes (the board's 1 to 4). Takes effect when the game is reset.",
+                             0, {"As the board is set", "1 (least)", "2", "3", "4 (most)"}});
+    game.features.push_back({"board_timer", "Board", "Time count speed", "How fast the round's clock runs (the board's 1 to 4). Takes effect when the game is reset.",
+                             0, {"As the board is set", "1 (slowest)", "2", "3", "4 (fastest)"}});
+    game.features.push_back({"board_rounds", "Board", "Max round", "How many rounds a match may take. Takes effect when the game is reset.",
+                             0, {"As the board is set", "1 round", "3 rounds", "5 rounds"}});
+    game.features.push_back({"board_event", "Board", "Event", "Off, or one match only. Takes effect when the game is reset.",
+                             0, {"As the board is set", "Off", "One match"}});
+    game.features.push_back({"board_handicap", "Board", "Handicap", "Whether players may set a handicap before a match between two. Takes effect when the game is reset.",
+                             0, {"As the board is set", "On", "Off"}});
+    game.features.push_back({"board_violence", "Board", "Violence mode", "The board's Violence mode setting: Normal or Off. Takes effect when the game is reset.",
+                             0, {"As the board is set", "Normal", "Off"}});
+    game.features.push_back({"board_continue", "Board", "Continue", "Whether a game over can be continued. Takes effect when the game is reset.",
+                             0, {"As the board is set", "Yes", "No"}});
+    game.features.push_back({"board_demo_sound", "Board", "Demo sound", "Whether the attract mode plays sound. Takes effect when the game is reset.",
+                             0, {"As the board is set", "On", "Off"}});
     game.beforeFrame = BeforeFrame;
     game.credits = kCredits;
 }
