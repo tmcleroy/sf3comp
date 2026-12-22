@@ -15,6 +15,10 @@ namespace cps3recomp {
 
 void MusicBeforeFrame(Machine &machine); // (music.cpp)
 void RegisterMusic(Game &game);
+void RegisterRedEarthTraining(Game &game); // (training.cpp)
+void RedEarthTrainingBeforeFrame(Machine &m);
+void RedEarthTrainingAfterFrame(Machine &m);
+void RedEarthTrainingState(Archive &ar);
 
 namespace {
     // The credits: 0 at the title; 1 and 2 after one and two coins (--hold coin1 at frames 1400 and 1450, RAM at 1600);
@@ -108,6 +112,7 @@ namespace {
 
     void State(Archive &ar) {
         ar.Pod(g);
+        RedEarthTrainingState(ar);
     }
 
     void BeforeFrame(Machine &m) {
@@ -128,6 +133,7 @@ namespace {
         }
         MusicBeforeFrame(m);
         Cheats();
+        RedEarthTrainingBeforeFrame(m); // (after the cheats: it reads the health they left)
         if (FeatureOn("free_play") && Ram8(kCredits) < 2) {
             SetRam8(kCredits, 2); // (two: a second player can always join)
         }
@@ -171,6 +177,8 @@ void RegisterGame() {
     RegisterMusic(game);
     game.beforeFrame = BeforeFrame;
     game.state = State;
+    game.frame = RedEarthTrainingAfterFrame;
+    RegisterRedEarthTraining(game);
     game.credits = kCredits;
     game.joined = [](int p) { return Ram8(kJoined[p]) == 0xFF; };
 }

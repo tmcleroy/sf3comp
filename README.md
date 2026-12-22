@@ -37,7 +37,7 @@ Generation) and `sfiii2n` (2nd Impact), any of them; `sfiii3n` too for 3rd Strik
 - **Arcade timing:** the CPU slows down where the real board's bus, cache and pipeline do. 3rd Strike's work in a frame ends within 2% of a real CPS-3 board's on all 19 stages compared, against Coin-Op Collection's published measurements.
 - **Modes the board never had:** tag team battle (including two against two for four players), ring out, and endless battle on stages that scroll one into the next.
 - **The whole trilogy:** New Generation and 2nd Impact are fully playable in the same app, each with training mode, widescreen and rollback online. I recomped them to add their stages to 3rd strike and ended up making both games playable as well.
-- **Red Earth** (Warzard), Capcom's first CPS-3 game, in the same app: free play, its board settings, side art, a custom soundtrack and rollback online versus.
+- **Red Earth** (Warzard), Capcom's first CPS-3 game, in the same app: a training mode for versus (hit boxes, frame data and frame meter, input display, combo damage, a dummy with record and replay), free play, its board settings, side art, a custom soundtrack and rollback online versus with sets.
 - **JoJo's Venture and Heritage for the Future**, Capcom's CPS-3 JoJo games, in the same app: a training mode (hit boxes, frame data and frame meter, input display, combo damage, a dummy with record and replay, health and gauge refills), free play, their board settings, side art, a custom soundtrack and rollback online with sets.
 - **Match replays:** every match is kept, and you can take control from any moment of a replay.
 
