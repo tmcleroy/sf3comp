@@ -3,12 +3,13 @@
 # Copyright (C) 2026 Tommy McLeroy. Part of cps3recomp (sf3comp); its shape is cps2recomp's tools/collection.sh.
 #
 # The collection: one launcher for every game in games/ (recomp-common's launcher with LAUNCHER_COLLECTION;
-# launcher/src/description.cpp), in build/collection/ with each game's program beside it. Each game is built first,
-# as `cmake -DGAME=<id>` builds it (in build/<id>: its translated code from work/<id>/gen, or none), then the
-# launcher. Run from the repository's top; arguments are given to every CMake configure. The collection's name, app id
-# and the like are the repository's collection.cfg.
+# launcher/src/description.cpp), in build/collection/ with each game's program beside it. The games are built first,
+# all in one folder (build/games, `cmake -DGAMES="<ids>"`: what they all have compiled once, each program in
+# build/<id>/ with its translated code from work/<id>/gen, or none), then the launcher. Run from the repository's top;
+# arguments are given to every CMake configure. The collection's name, app id and the like are the repository's
+# collection.cfg.
 #   B=folder           where the launcher and the programs go (build/collection)
-#   GB=folder          where each game is built, in a folder named by its id (build)
+#   GB=folder          where the games are built (GB/games) and their programs go (GB/<id>/: build)
 #   SKIP_GAMES=1       build no game: take the programs that are in GB as they are (one that is not there is left
 #                      out; the launcher still lists it, and says its program is missing)
 #   UPDATE_REPO=owner/name   the launcher updates itself from that repository's releases (none unless said)
@@ -20,12 +21,15 @@ ids=$(python3 cps3recomp/tools/gamecfg.py --games)
 app() { python3 cps3recomp/tools/gamecfg.py --app "$1"; }
 games=""
 mkdir -p "$B"
+if [ -z "${SKIP_GAMES:-}" ]; then
+    # (one folder for every game, GB/games, so what they all have is compiled once; each program in GB/<id>/)
+    mkdir -p "$GB"
+    cmake -S . -B "$GB/games" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAMES="$(echo $ids)" -DGAMES_OUT="$(cd "$GB" && pwd)" "$@" \
+        | grep "$(app exe):" || true
+    cmake --build "$GB/games" --target $ids
+fi
 for id in $ids; do
     games="$games${games:+;}$id"
-    if [ -z "${SKIP_GAMES:-}" ]; then
-        cmake -S . -B "$GB/$id" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$id" "$@" | grep "$(app exe):" || true
-        cmake --build "$GB/$id" --target "$id"
-    fi
     for exe in "$GB/$id/$id" "$GB/$id/$id.exe"; do
         if [ -f "$exe" ]; then
             # (only when it changed: the app is made again when a program is newer than its copy there)

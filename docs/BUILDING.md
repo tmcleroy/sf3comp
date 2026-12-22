@@ -36,12 +36,12 @@ cmake -S . -B build/sfiii3 -G Ninja -DGAME=sfiii3 && ninja -C build/sfiii3
 sh cps3recomp/tools/make_app.sh sfiii3     # macOS: build/sfiii3/Street Fighter III 3rd Strike.app
 ```
 
-`collection.sh` builds each game as the second form does (`cmake -DGAME=<id>` in `build/<id>`, the target `<id>`),
-copies the programs to `build/collection/` and builds the launcher there from `cps3recomp/launcher` with
-`COLLECTION=ON`. Arguments are given to every CMake configure; `SKIP_GAMES=1` takes the programs already built and
-builds only the launcher; `B=` and `GB=` say where the collection and the games' builds go. 3rd Strike's program
-holds the other two games' translated code as well as its own (the stages), so their code is compiled twice: once
-for it and once for their own programs.
+`collection.sh` builds every game in one folder, `build/games` (`cmake -DGAMES="<ids>"`, each game's program the
+target `<id>`, put in `build/<id>/`), copies the programs to `build/collection/` and builds the launcher there from
+`cps3recomp/launcher` with `COLLECTION=ON`. What every game has (the board, the runtime and most of the program) is
+compiled once for them all there, and so is each game's translated code, though 3rd Strike's program holds the other
+two games' as well as its own (the stages). Arguments are given to every CMake configure; `SKIP_GAMES=1` takes the
+programs already built and builds only the launcher; `B=` and `GB=` say where the collection and the games' builds go.
 
 ## The collection
 

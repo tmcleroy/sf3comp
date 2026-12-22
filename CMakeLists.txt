@@ -16,6 +16,14 @@ if (NOT GAME)
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE FIRST_GAME OUTPUT_STRIP_TRAILING_WHITESPACE)
 endif ()
 set(GAME "${FIRST_GAME}" CACHE STRING "Game id (directory under games/)")
+# Several games in one folder (make games, cps3recomp/tools/collection.sh, the releases): each one's program is the
+# target <id>, put in GAMES_OUT/<id>/ (build/<id>/<id>, where the tools look), and what every game has (the board, the
+# runtime, most of the program) is compiled once for them all. GAME is still the game the headless runner and the
+# launcher are built for. With GAME alone, the targets keep their names: game_cfg, cps3runtime, <id>.
+set(GAMES "" CACHE STRING "several game ids (spaces or semicolons between them), built together in this folder")
+string(REPLACE " " ";" GAMES "${GAMES}")
+list(REMOVE_ITEM GAMES "")
+set(GAMES_OUT "" CACHE PATH "with GAMES: where each game's program goes (GAMES_OUT/<id>/), this folder unless said")
 set(GAME_DIR "${CMAKE_SOURCE_DIR}/games/${GAME}")
 set(WORK_DIR "${CMAKE_SOURCE_DIR}/work/${GAME}")
 set(CR "${CMAKE_SOURCE_DIR}/cps3recomp")
@@ -40,17 +48,6 @@ else ()
 endif ()
 file(STRINGS "${CMAKE_SOURCE_DIR}/VERSION" RECOMP_VERSION LIMIT_COUNT 1)
 
-# game.cfg's values as GAME_<KEY> strings
-add_custom_command(OUTPUT "${WORK_DIR}/game_cfg.h"
-    COMMAND python3 "${CR}/tools/gamecfg.py" --header "${WORK_DIR}/game_cfg.h" ${GAME}
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-    DEPENDS "${GAME_DIR}/game.cfg" "${CR}/tools/gamecfg.py")
-add_custom_command(OUTPUT "${WORK_DIR}/game_info.h"
-    COMMAND python3 "${CR}/tools/gamecfg.py" --header "${WORK_DIR}/game_info.h" ${GAME}
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-    DEPENDS "${GAME_DIR}/game.cfg" "${CR}/tools/gamecfg.py")
-add_custom_target(game_cfg DEPENDS "${WORK_DIR}/game_cfg.h" "${WORK_DIR}/game_info.h")
-
 set(MACHINE_SOURCES
     ${CR}/machine/sh2.cpp ${CR}/machine/machine.cpp ${CR}/machine/crypt.cpp ${CR}/machine/romset.cpp
     ${CR}/machine/state.cpp ${CR}/machine/bus.cpp ${CR}/video/renderer.cpp ${CR}/video/native.cpp ${CR}/video/raster.cpp ${CR}/sound/pcm.cpp ${CR}/sound/native_sound.cpp)
@@ -60,87 +57,15 @@ target_link_libraries(cps3machine PUBLIC ZLIB::ZLIB recomp_archive)
 target_compile_options(cps3machine PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_compile_options(cps3machine PUBLIC -fsigned-char)
 
-# The game's SH-2 code translated: work/<game>/gen/blocks_*.cpp, written by cps3recomp/tools/recomp.py (make
-# translate). Without it the game still builds and everything runs in the interpreter. A game whose code was
-# generated with --prefix (a stage game: its tables register themselves by name) gets the empty table of its own and
-# its code among the registered ones (STAGE_GEN below).
-set(STAGE_GEN_SOURCES "")
-file(GLOB GEN_SOURCES CONFIGURE_DEPENDS "${WORK_DIR}/gen/blocks_*.cpp")
-if (GEN_SOURCES AND EXISTS "${WORK_DIR}/gen/blocks_index.cpp")
-    file(READ "${WORK_DIR}/gen/blocks_index.cpp" GEN_INDEX)
-    string(FIND "${GEN_INDEX}" "RegisterBlockTables(" GEN_PREFIXED)
-    if (NOT GEN_PREFIXED EQUAL -1)
-        list(APPEND STAGE_GEN_SOURCES ${GEN_SOURCES})
-        set(GEN_SOURCES "")
-    endif ()
-endif ()
-if (GEN_SOURCES)
-    message(STATUS "sf3comp: ${GAME}: translated code found in ${WORK_DIR}/gen")
-else ()
-    message(STATUS "sf3comp: ${GAME}: no translated code of its own (interpreter, or registered code)")
-    set(GEN_SOURCES ${CR}/runtime/no_blocks.cpp)
-endif ()
-# Other games' translated code linked into this one's program (game.cfg's `stage_games`: the games whose stage code a
-# game runs for its guest stages), each when it has been generated (work/<id>/gen, with --prefix: tools/translate.sh
-# does that for a game with a `translate_prefix`)
-file(STRINGS "${GAME_DIR}/game.cfg" STAGE_GAMES_LINE REGEX "^stage_games[ \t]*=")
-string(REGEX REPLACE "^stage_games[ \t]*=[ \t]*" "" STAGE_GAMES "${STAGE_GAMES_LINE}")
-separate_arguments(STAGE_GAMES)
-if (STAGE_GAMES)
-    foreach (stage ${STAGE_GAMES})
-        file(GLOB stage_gen CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/work/${stage}/gen/blocks_*.cpp")
-        if (stage_gen)
-            message(STATUS "sf3comp: ${GAME}: the stage game ${stage}'s translated code too")
-            list(APPEND STAGE_GEN_SOURCES ${stage_gen})
-        endif ()
-    endforeach ()
-endif ()
-add_library(cps3runtime STATIC ${CR}/runtime/recomp.cpp ${GEN_SOURCES})
-target_link_libraries(cps3runtime PUBLIC cps3machine)
-target_compile_options(cps3runtime PRIVATE -Wno-unused-label -Wno-unused-variable)
-# (an object library: its index files are referenced by nothing, they register themselves; a static library would
-# leave them out)
-if (STAGE_GEN_SOURCES)
-    add_library(cps3stagegen OBJECT ${STAGE_GEN_SOURCES})
-    target_link_libraries(cps3stagegen PUBLIC cps3machine)
-    target_compile_options(cps3stagegen PRIVATE -Wno-unused-label -Wno-unused-variable)
-    target_link_libraries(cps3runtime PUBLIC cps3stagegen $<TARGET_OBJECTS:cps3stagegen>)
-endif ()
+# The runtime (runtime/recomp.cpp), and the empty table of a game with no translated code of its own: the same for
+# every game, compiled once; each game's cps3runtime is made of them and its translated code
+add_library(cps3runtime_objects OBJECT ${CR}/runtime/recomp.cpp)
+add_library(cps3noblocks_objects OBJECT ${CR}/runtime/no_blocks.cpp)
+foreach (t cps3runtime_objects cps3noblocks_objects)
+    target_link_libraries(${t} PUBLIC cps3machine)
+    target_compile_options(${t} PRIVATE -Wno-unused-label -Wno-unused-variable)
+endforeach ()
 
-add_executable(${GAME}-headless ${CR}/port/headless.cpp)
-add_dependencies(${GAME}-headless game_cfg)
-target_include_directories(${GAME}-headless PRIVATE "${WORK_DIR}")
-target_link_libraries(${GAME}-headless PRIVATE cps3runtime cps3machine)
-
-# The game, with its window, menu and features (port/, taken from cps2recomp; recomp-common/ is the shared copy)
-file(GLOB GAME_SOURCES CONFIGURE_DEPENDS "${GAME_DIR}/src/*.cpp")
-# (sources several games share: game.cfg's `shared_sources`, a folder under games/, e.g. shared/sf3)
-file(STRINGS "${GAME_DIR}/game.cfg" SHARED_LINE REGEX "^shared_sources[ \t]*=")
-string(REGEX REPLACE "^shared_sources[ \t]*=[ \t]*" "" SHARED_DIR "${SHARED_LINE}")
-if (SHARED_DIR)
-    file(GLOB SHARED_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/games/${SHARED_DIR}/*.cpp")
-    list(APPEND GAME_SOURCES ${SHARED_SOURCES})
-endif ()
-# (and another game's own, by name: game.cfg's `sources_of`, a game and files of its src, e.g. sfiii3 battle bonus)
-file(STRINGS "${GAME_DIR}/game.cfg" SOURCES_OF_LINE REGEX "^sources_of[ \t]*=")
-string(REGEX REPLACE "^sources_of[ \t]*=[ \t]*" "" SOURCES_OF "${SOURCES_OF_LINE}")
-if (SOURCES_OF)
-    separate_arguments(SOURCES_OF)
-    list(POP_FRONT SOURCES_OF SOURCES_GAME)
-    foreach (name ${SOURCES_OF})
-        list(APPEND GAME_SOURCES "${CMAKE_SOURCE_DIR}/games/${SOURCES_GAME}/src/${name}.cpp")
-    endforeach ()
-endif ()
-if (NOT GAME_SOURCES)
-    set(GAME_SOURCES ${CR}/runtime/no_game.cpp)
-endif ()
-set(PORT_SOURCES
-    ${CR}/port/main.cpp ${CR}/port/crash_log.cpp ${CR}/port/scene.cpp ${CR}/port/video_record.cpp ${CR}/port/frontend_sdl.cpp ${CR}/port/present.cpp ${CR}/port/bezel.cpp ${CR}/port/shading.cpp ${CR}/port/zoom.cpp
-    ${CR}/port/replay.cpp ${CR}/port/menu.cpp ${CR}/port/hud.cpp ${CR}/port/touch.cpp ${CR}/port/netplay.cpp
-    ${CR}/port/soundtrack.cpp ${CR}/port/decoders.cpp ${CR}/port/content.cpp ${CR}/port/dreamcast.cpp ${CR}/port/native_gpu.cpp
-    ${CR}/recomp-common/launcher/src/online.cpp ${CR}/recomp-common/launcher/src/run_program.cpp
-    ${CR}/recomp-common/menu.cpp ${CR}/recomp-common/settings.cpp ${CR}/recomp-common/arcade_screen.cpp
-    ${CR}/runtime/game.cpp ${CR}/runtime/system.cpp ${CR}/runtime/soundtrack.cpp ${CR}/runtime/spare.cpp ${CR}/fight/frames.cpp ${CR}/fight/training.cpp ${CR}/fight/session.cpp ${GAME_SOURCES})
 # The video recording's encoders (port/video_record.h), other projects' code compiled as it is: minih264 (H.264) and
 # minimp4 (the MP4 file), CC0, in cps3recomp/third_party/ and compiled by port/encoders*.c; and FAAC 2.2 (AAC),
 # LGPL-2.1, downloaded (its release's archive, checked against its SHA-256) and compiled with port/faac_config.h: its
@@ -162,6 +87,32 @@ set_target_properties(video_encoders PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if (UNIX AND NOT APPLE)
     target_link_libraries(video_encoders PRIVATE m)
 endif ()
+
+# (Switchres, GPL-2.0-or-later, downloaded and linked in on Windows: the Arcade monitor's modes made at the board's
+# exact rate, recomp-common's arcade_screen.h)
+include(${CR}/recomp-common/switchres.cmake)
+if (WIN32)
+    # (what the program is, whose and which version: cps3recomp/port/windows/)
+    include(${CR}/port/windows/resources.cmake)
+endif ()
+# (the collection the games are of: collection.cfg's name, its folder's, and exe, its launcher's program's: port/port.h)
+foreach (key name exe)
+    file(STRINGS "${CMAKE_SOURCE_DIR}/collection.cfg" line REGEX "^${key}[ \t]*=")
+    string(REGEX REPLACE "^${key}[ \t]*=[ \t]*" "" COLLECTION_${key} "${line}")
+endforeach ()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/collection.cfg")
+
+# The program, with its window, menu and features (port/, taken from cps2recomp; recomp-common/ is the shared copy), in
+# the order its objects are linked. The files marked + read the game's game_cfg.h (work/<game>/) and are compiled for
+# each game; the rest are the same for every game and compiled once: each run of them an object library, cps3port_<n>.
+set(PORT_SOURCES
+    +${CR}/port/main.cpp ${CR}/port/crash_log.cpp ${CR}/port/scene.cpp ${CR}/port/video_record.cpp +${CR}/port/frontend_sdl.cpp ${CR}/port/present.cpp ${CR}/port/bezel.cpp ${CR}/port/shading.cpp ${CR}/port/zoom.cpp
+    +${CR}/port/replay.cpp ${CR}/port/menu.cpp ${CR}/port/hud.cpp +${CR}/port/touch.cpp +${CR}/port/netplay.cpp
+    ${CR}/port/soundtrack.cpp ${CR}/port/decoders.cpp ${CR}/port/content.cpp ${CR}/port/dreamcast.cpp ${CR}/port/native_gpu.cpp
+    ${CR}/recomp-common/launcher/src/online.cpp ${CR}/recomp-common/launcher/src/run_program.cpp
+    ${CR}/recomp-common/menu.cpp ${CR}/recomp-common/settings.cpp ${CR}/recomp-common/arcade_screen.cpp
+    ${CR}/runtime/game.cpp ${CR}/runtime/system.cpp ${CR}/runtime/soundtrack.cpp ${CR}/runtime/spare.cpp ${CR}/fight/frames.cpp ${CR}/fight/training.cpp ${CR}/fight/session.cpp
+    +GAME_SOURCES)
 if (APPLE)
     enable_language(OBJCXX)
     list(APPEND PORT_SOURCES ${CR}/port/front_macos.mm)
@@ -170,57 +121,251 @@ endif ()
 # tools/release/android.sh)
 if (ANDROID)
     list(APPEND PORT_SOURCES ${CR}/port/android.cpp)
-    add_library(${GAME} SHARED ${PORT_SOURCES})
-else ()
-    add_executable(${GAME} ${PORT_SOURCES})
 endif ()
-add_dependencies(${GAME} game_cfg)
-if (WIN32)
-    set_target_properties(${GAME} PROPERTIES WIN32_EXECUTABLE ON)
-    # (what the program is, whose and which version, and its manifest: cps3recomp/port/windows/)
-    include(${CR}/port/windows/resources.cmake)
-    file(STRINGS "${GAME_DIR}/game.cfg" GAME_NAME_LINE REGEX "^name *=" LIMIT_COUNT 1)
-    string(REGEX REPLACE "^name *= *" "" GAME_FULL_NAME "${GAME_NAME_LINE}")
-    recomp_windows_resources(${GAME} ${GAME} "${GAME_FULL_NAME}" "${RECOMP_VERSION}")
-endif ()
-target_include_directories(${GAME} PRIVATE ${CR}/runtime ${CR}/port ${CR}/fight "${WORK_DIR}" "${GAME_DIR}")
-if (SHARED_DIR)
-    target_include_directories(${GAME} PRIVATE "${CMAKE_SOURCE_DIR}/games/${SHARED_DIR}")
-endif ()
-if (SOURCES_GAME)
-    target_include_directories(${GAME} PRIVATE "${CMAKE_SOURCE_DIR}/games/${SOURCES_GAME}/src")
-endif ()
-target_link_libraries(${GAME} PRIVATE cps3runtime cps3machine SDL3::SDL3 video_encoders)
-# (Switchres, GPL-2.0-or-later, downloaded and linked in on Windows: the Arcade monitor's modes made at the board's
-# exact rate, recomp-common's arcade_screen.h)
-include(${CR}/recomp-common/switchres.cmake)
-recomp_switchres(${GAME})
-if (APPLE)
-    target_link_libraries(${GAME} PRIVATE "-framework AppKit")
-endif ()
-if (WIN32)
-    target_link_libraries(${GAME} PRIVATE ws2_32 iphlpapi)
-    # (online play's requests made with WinHTTP, not a hidden curl.exe, which antivirus programs take for a
-    # downloader: recomp-common/launcher/src/winhttp_curl.h)
-    target_link_libraries(${GAME} PRIVATE winhttp)
-    target_compile_definitions(${GAME} PRIVATE RECOMP_WINHTTP=1)
-endif ()
-if (ANDROID)
-    target_link_libraries(${GAME} PRIVATE log)
-endif ()
-target_compile_options(${GAME} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-label -Wno-unused-variable)
-target_compile_definitions(${GAME} PRIVATE RECOMP_VERSION="${RECOMP_VERSION}")
-# (the collection the game is one of: collection.cfg's name, its folder's, and exe, its launcher's program's: port/port.h)
-foreach (key name exe)
-    file(STRINGS "${CMAKE_SOURCE_DIR}/collection.cfg" line REGEX "^${key}[ \t]*=")
-    string(REGEX REPLACE "^${key}[ \t]*=[ \t]*" "" COLLECTION_${key} "${line}")
+# what a program's objects are compiled with, shared or the game's own
+function(cps3_port_settings target)
+    target_include_directories(${target} PRIVATE ${CR}/runtime ${CR}/port ${CR}/fight)
+    target_link_libraries(${target} PRIVATE cps3machine SDL3::SDL3 video_encoders)
+    recomp_switchres(${target})
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-label -Wno-unused-variable)
+    target_compile_definitions(${target} PRIVATE RECOMP_VERSION="${RECOMP_VERSION}"
+        RECOMP_COLLECTION_NAME="${COLLECTION_name}" RECOMP_COLLECTION_EXE="${COLLECTION_exe}")
+    # (the gamepad's buttons that open the in-game menu until the player chooses, on the launcher's Controllers page:
+    # Guide, or Start and Select together; not the left stick's click, which a player presses by accident. The game's,
+    # for a game started on its own; the launcher's is set the same in cps3recomp/launcher/CMakeLists.txt.
+    # recomp-common/menu_buttons.h)
+    target_compile_definitions(${target} PRIVATE RECOMP_MENU_BUTTON_DEFAULT="guide")
+    if (WIN32)
+        # (online play's requests made with WinHTTP, not a hidden curl.exe, which antivirus programs take for a
+        # downloader: recomp-common/launcher/src/winhttp_curl.h)
+        target_compile_definitions(${target} PRIVATE RECOMP_WINHTTP=1)
+    endif ()
+endfunction()
+set(PORT_RUNS "")
+set(run "")
+set(run_game OFF)
+set(n 0)
+foreach (src ${PORT_SOURCES} +END)
+    string(SUBSTRING "${src}" 0 1 mark)
+    if (mark STREQUAL "+")
+        set(this_game ON)
+    else ()
+        set(this_game OFF)
+    endif ()
+    if (run AND (NOT this_game STREQUAL run_game OR src STREQUAL "+END"))
+        math(EXPR n "${n} + 1")
+        if (run_game)
+            list(APPEND PORT_RUNS "game:${run}")
+        else ()
+            string(REPLACE "," ";" files "${run}")
+            add_library(cps3port_${n} OBJECT ${files})
+            cps3_port_settings(cps3port_${n})
+            list(APPEND PORT_RUNS "shared:cps3port_${n}")
+        endif ()
+        set(run "")
+    endif ()
+    string(REGEX REPLACE "^\\+" "" src "${src}")
+    if (NOT src STREQUAL "END")
+        if (run)
+            string(APPEND run ",${src}")
+        else ()
+            set(run "${src}")
+        endif ()
+        set(run_game ${this_game})
+    endif ()
 endforeach ()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/collection.cfg")
-target_compile_definitions(${GAME} PRIVATE RECOMP_COLLECTION_NAME="${COLLECTION_name}" RECOMP_COLLECTION_EXE="${COLLECTION_exe}")
-# (the gamepad's buttons that open the in-game menu until the player chooses, on the launcher's Controllers page: Guide,
-# or Start and Select together; not the left stick's click, which a player presses by accident. The game's, for a game
-# started on its own; the launcher's is set the same in cps3recomp/launcher/CMakeLists.txt. recomp-common/menu_buttons.h)
-target_compile_definitions(${GAME} PRIVATE RECOMP_MENU_BUTTON_DEFAULT="guide")
+
+# A game's translated code (work/<id>/gen/blocks_*.cpp, written by cps3recomp/tools/recomp.py: make translate), an
+# object library compiled once, cps3gen_<id>, though several programs link it (3rd Strike has the stage games'). Without
+# it the game still builds and everything runs in the interpreter. Code generated with --prefix (a stage game: its
+# tables register themselves by name) is linked as objects, never left out; the game's own runs from cps3runtime.
+function(cps3_gen id out_objects out_prefixed)
+    set(${out_objects} "" PARENT_SCOPE)
+    set(${out_prefixed} OFF PARENT_SCOPE)
+    file(GLOB gen CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/work/${id}/gen/blocks_*.cpp")
+    if (NOT gen)
+        return()
+    endif ()
+    if (NOT TARGET cps3gen_${id})
+        add_library(cps3gen_${id} OBJECT ${gen})
+        target_link_libraries(cps3gen_${id} PUBLIC cps3machine)
+        target_compile_options(cps3gen_${id} PRIVATE -Wno-unused-label -Wno-unused-variable)
+    endif ()
+    set(${out_objects} cps3gen_${id} PARENT_SCOPE)
+    if (EXISTS "${CMAKE_SOURCE_DIR}/work/${id}/gen/blocks_index.cpp")
+        file(READ "${CMAKE_SOURCE_DIR}/work/${id}/gen/blocks_index.cpp" index)
+        string(FIND "${index}" "RegisterBlockTables(" prefixed)
+        if (NOT prefixed EQUAL -1)
+            set(${out_prefixed} ON PARENT_SCOPE)
+        endif ()
+    endif ()
+endfunction()
+
+# game.cfg's value of key, for the game id
+function(game_cfg_of id key out)
+    file(STRINGS "${CMAKE_SOURCE_DIR}/games/${id}/game.cfg" line REGEX "^${key}[ \t]*=")
+    string(REGEX REPLACE "^${key}[ \t]*=[ \t]*" "" line "${line}")
+    set(${out} "${line}" PARENT_SCOPE)
+endfunction()
+
+# One game: its game.cfg headers, its cps3runtime (the runtime and its translated code), the other games' translated
+# code it runs (game.cfg's stage_games) and its program. prefix: its targets' names (game_cfg and cps3runtime with
+# none); program: the program's target.
+function(cps3_game id prefix program)
+    set(game_dir "${CMAKE_SOURCE_DIR}/games/${id}")
+    set(work_dir "${CMAKE_SOURCE_DIR}/work/${id}")
+    # game.cfg's values as GAME_<KEY> strings
+    add_custom_command(OUTPUT "${work_dir}/game_cfg.h"
+        COMMAND python3 "${CR}/tools/gamecfg.py" --header "${work_dir}/game_cfg.h" ${id}
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        DEPENDS "${game_dir}/game.cfg" "${CR}/tools/gamecfg.py")
+    add_custom_command(OUTPUT "${work_dir}/game_info.h"
+        COMMAND python3 "${CR}/tools/gamecfg.py" --header "${work_dir}/game_info.h" ${id}
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        DEPENDS "${game_dir}/game.cfg" "${CR}/tools/gamecfg.py")
+    add_custom_target(${prefix}game_cfg DEPENDS "${work_dir}/game_cfg.h" "${work_dir}/game_info.h")
+
+    cps3_gen(${id} gen prefixed)
+    set(stage_gen "")
+    if (gen AND NOT prefixed)
+        message(STATUS "sf3comp: ${id}: translated code found in ${work_dir}/gen")
+        set(own $<TARGET_OBJECTS:${gen}>)
+    else ()
+        message(STATUS "sf3comp: ${id}: no translated code of its own (interpreter, or registered code)")
+        set(own $<TARGET_OBJECTS:cps3noblocks_objects>)
+        if (gen)
+            list(APPEND stage_gen ${gen})
+        endif ()
+    endif ()
+    # Other games' translated code linked into this one's program (game.cfg's `stage_games`: the games whose stage
+    # code a game runs for its guest stages), each when it has been generated (work/<id>/gen, with --prefix:
+    # tools/translate.sh does that for a game with a `translate_prefix`)
+    game_cfg_of(${id} stage_games stages)
+    separate_arguments(stages)
+    foreach (stage ${stages})
+        cps3_gen(${stage} stage_objects stage_prefixed)
+        if (stage_objects)
+            message(STATUS "sf3comp: ${id}: the stage game ${stage}'s translated code too")
+            list(APPEND stage_gen ${stage_objects})
+        endif ()
+    endforeach ()
+    # The registered code (the stage games', and this game's own when prefixed) as objects: their index files are
+    # referenced by nothing, they register themselves, so a static library alone would leave them out. They go on the
+    # program's link line (INTERFACE), and into the library too, first, where a single game's build has always put them
+    # (so the library's members are in the same order and the programs the same).
+    set(stage_objects "")
+    foreach (g ${stage_gen})
+        list(APPEND stage_objects $<TARGET_OBJECTS:${g}>)
+    endforeach ()
+    add_library(${prefix}cps3runtime STATIC ${stage_objects} $<TARGET_OBJECTS:cps3runtime_objects> ${own})
+    target_link_libraries(${prefix}cps3runtime PUBLIC cps3machine)
+    if (stage_objects)
+        target_link_libraries(${prefix}cps3runtime INTERFACE ${stage_gen} ${stage_objects})
+    endif ()
+
+    # the game's own sources: its src/, a folder of sources several games share (game.cfg's `shared_sources`, a folder
+    # under games/, e.g. shared/sf3) and another game's, by name (game.cfg's `sources_of`, a game and files of its src,
+    # e.g. sfiii3 battle bonus)
+    file(GLOB game_sources CONFIGURE_DEPENDS "${game_dir}/src/*.cpp")
+    set(include_dirs "${work_dir}" "${game_dir}")
+    game_cfg_of(${id} shared_sources shared_dir)
+    if (shared_dir)
+        file(GLOB shared_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/games/${shared_dir}/*.cpp")
+        list(APPEND game_sources ${shared_sources})
+        list(APPEND include_dirs "${CMAKE_SOURCE_DIR}/games/${shared_dir}")
+    endif ()
+    game_cfg_of(${id} sources_of sources_of)
+    if (sources_of)
+        separate_arguments(sources_of)
+        list(POP_FRONT sources_of sources_game)
+        foreach (name ${sources_of})
+            list(APPEND game_sources "${CMAKE_SOURCE_DIR}/games/${sources_game}/src/${name}.cpp")
+        endforeach ()
+        list(APPEND include_dirs "${CMAKE_SOURCE_DIR}/games/${sources_game}/src")
+    endif ()
+    if (NOT game_sources)
+        set(game_sources ${CR}/runtime/no_game.cpp)
+    endif ()
+
+    # the program: every run of PORT_SOURCES's objects in order, the game's own runs compiled here
+    set(objects "")
+    set(k 0)
+    foreach (r ${PORT_RUNS})
+        if (r MATCHES "^shared:(.*)")
+            list(APPEND objects $<TARGET_OBJECTS:${CMAKE_MATCH_1}>)
+        else ()
+            string(REGEX REPLACE "^game:" "" files "${r}")
+            string(REPLACE "," ";" names "${files}")
+            set(files "")
+            foreach (f ${names})
+                if (f STREQUAL "GAME_SOURCES")
+                    list(APPEND files ${game_sources})
+                else ()
+                    list(APPEND files ${f})
+                endif ()
+            endforeach ()
+            math(EXPR k "${k} + 1")
+            add_library(${prefix}own_${k} OBJECT ${files})
+            cps3_port_settings(${prefix}own_${k})
+            target_include_directories(${prefix}own_${k} PRIVATE ${include_dirs})
+            add_dependencies(${prefix}own_${k} ${prefix}game_cfg)
+            list(APPEND objects $<TARGET_OBJECTS:${prefix}own_${k}>)
+        endif ()
+    endforeach ()
+    if (ANDROID)
+        add_library(${program} SHARED ${objects})
+    else ()
+        add_executable(${program} ${objects})
+    endif ()
+    set_target_properties(${program} PROPERTIES OUTPUT_NAME ${id} LINKER_LANGUAGE CXX)
+    if (GAMES)
+        set(out "${CMAKE_BINARY_DIR}")
+        if (GAMES_OUT)
+            set(out "${GAMES_OUT}")
+        endif ()
+        set_target_properties(${program} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${out}/${id}" LIBRARY_OUTPUT_DIRECTORY "${out}/${id}")
+    endif ()
+    add_dependencies(${program} ${prefix}game_cfg)
+    if (WIN32)
+        set_target_properties(${program} PROPERTIES WIN32_EXECUTABLE ON)
+        game_cfg_of(${id} name full_name)
+        recomp_windows_resources(${program} ${id} "${full_name}" "${RECOMP_VERSION}")
+    endif ()
+    target_link_libraries(${program} PRIVATE ${prefix}cps3runtime cps3machine SDL3::SDL3 video_encoders)
+    recomp_switchres(${program})
+    if (APPLE)
+        target_link_libraries(${program} PRIVATE "-framework AppKit")
+    endif ()
+    if (WIN32)
+        target_link_libraries(${program} PRIVATE ws2_32 iphlpapi winhttp)
+    endif ()
+    if (ANDROID)
+        target_link_libraries(${program} PRIVATE log)
+    endif ()
+endfunction()
+
+set(ids ${GAMES})
+if (NOT GAME IN_LIST ids)
+    list(APPEND ids ${GAME})
+endif ()
+foreach (id ${ids})
+    if (GAMES)
+        cps3_game(${id} "${id}_" ${id})
+    else ()
+        cps3_game(${id} "" ${id})
+    endif ()
+endforeach ()
+if (GAMES)
+    set(P "${GAME}_")
+else ()
+    set(P "")
+endif ()
+
+add_executable(${GAME}-headless ${CR}/port/headless.cpp)
+add_dependencies(${GAME}-headless ${P}game_cfg)
+target_include_directories(${GAME}-headless PRIVATE "${WORK_DIR}")
+target_link_libraries(${GAME}-headless PRIVATE ${P}cps3runtime cps3machine)
 
 # The launcher (cps3recomp/launcher; recomp-common's), told about the game from its game.cfg
 function(game_cfg key out)
