@@ -2,9 +2,33 @@
 
 ## Unreleased
 
+## 1.0.0-beta.1
+
+**The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection, and their stages come to 3rd
+Strike.** Online, both players need this version.
+
+- **Red Earth** (Warzard), Capcom's first CPS-3 game: free play, straight to the opening, its region, a Board page for
+  every test-menu setting, side art, a custom soundtrack, cheats (no damage, one-hit knockouts, infinite time) and online
+  versus with rollback, run-ahead and save states. Its training mode is for versus: hit boxes, frame data and frame
+  meter, input display, combo damage and a dummy with record and replay. Needs the `redearthn` set.
+- **JoJo's Venture and JoJo's Bizarre Adventure: Heritage for the Future**: free play, their regions, Board pages, side
+  art, a custom soundtrack, online with rollback, and a training mode (hit boxes, frame data and frame meter, input
+  display, combo damage, a dummy with record and replay, health and gauge refills). JoJo's Venture also has cheats.
+  Need the `jojon` and `jojoban` sets.
+- **Red Earth's and JoJo's stages in 3rd Strike**: Stage choice has Red Earth's nine fight stages and 21 places from
+  Heritage for the Future, each with its own music, in training, the arcade game, the stage viewer and the modes. They
+  are drawn by those games' own code run beside 3rd Strike's, as New Generation's and 2nd Impact's are, and need the
+  `redearthn` or `jojoban` set beside 3rd Strike's. Nothing of them comes in front of the fighters.
 - **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the
   collection's own looked in the wrong place, so a game would have begun anew. It now finds it, and where the game has
   been played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
+- **Smaller save states**: they are compressed on disk; ones saved before still load.
+- **Show side art folder**: a Display row opens the folder for your own `left.png`, `right.png` and `split.png`, which
+  show as soon as they are put there or changed (not on Android).
+- **The launcher**: a Text and UI scale (75% to 300%), an Extra small card size for phones and handhelds, Big Picture
+  mode, a Tate/Yoko filter, Date added and Date released sorts, covers downloaded when missing, Reset filters first in
+  Filter & Sort, and a Library that opens and scrolls faster with many games.
+- **A ROM set DAT in every download** (`sf3comp.dat`, for clrmamepro or ROMVault) to check your sets against.
 
 ## 0.5.0-beta.1
 
