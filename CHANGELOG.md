@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 1.0.0-beta.1
+## 1.0.0
 
 **The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection, and their stages come to 3rd
 Strike.** Online, both players need this version.
