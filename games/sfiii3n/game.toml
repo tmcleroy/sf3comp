@@ -5,6 +5,7 @@ id = "sfiii3n"
 title = "Street Fighter III 3rd Strike (990608)"
 titles = ["Street Fighter III 3rd Strike: Fight for the Future"]
 series = ["Street Fighter III"]
+released = "1999-06"
 developer = ["Capcom"]
 board = "cps3"
 genre = "fighting"
