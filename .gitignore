@@ -14,3 +14,6 @@ __pycache__/
 /cps3recomp/build/
 /.claude/
 !cps3recomp/recomp-common/launcher/flags.png
+
+# a configure step's log, once committed by mistake
+build-cfg.log
