@@ -36,6 +36,19 @@ cmake -S . -B build/sfiii3 -G Ninja -DGAME=sfiii3 && ninja -C build/sfiii3
 sh cps3recomp/tools/make_app.sh sfiii3     # macOS: build/sfiii3/Street Fighter III 3rd Strike.app
 ```
 
+The same with `make`, as in the other recomp ports (the Makefile lists them all; `ROMS=` the folder of your sets,
+`../cps3-roms` unless given):
+
+```sh
+make translate GAME=sfiii3          # cps3recomp/tools/translate.sh with the game's set from ROMS
+make GAME=sfiii3                    # one game's program and its headless runner, build/sfiii3/
+make games                          # every game's program, all in one folder (build/games), each in build/<id>/
+make collection                     # every game and the launcher, build/collection/
+make app                            # macOS: build/collection/SF3comp.app
+make check GAME=sfiii3              # the translated code against the interpreter (cps3recomp/tools/check.sh)
+make check                          # with no GAME: the audit, the copy of recomp-common and the smoke test, as CI
+```
+
 `collection.sh` builds every game in one folder, `build/games` (`cmake -DGAMES="<ids>"`, each game's program the
 target `<id>`, put in `build/<id>/`), copies the programs to `build/collection/` and builds the launcher there from
 `cps3recomp/launcher` with `COLLECTION=ON`. What every game has (the board, the runtime and most of the program) is
