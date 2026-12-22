@@ -67,7 +67,12 @@ int main(int argc, char **argv) {
     // (--groups FRAME:prefix: at that frame, a picture of each group of the object list alone, for finding which
     // groups are the stage and which the fighters)
     uint64_t groupsAt = ~0ull, ramAt = ~0ull;
-    std::vector<std::pair<uint32_t, uint8_t>> pokes;
+    struct Poke {
+        uint32_t address;
+        uint8_t value;
+        uint64_t first = 0, last = ~0ull; // (the frames it is written before)
+    };
+    std::vector<Poke> pokes;
     std::string eepromPath, eepromOut;
     uint64_t traceFirst = 1, traceLast = 0;
     uint32_t traceLow = 0, traceHigh = 0;
@@ -154,14 +159,22 @@ int main(int argc, char **argv) {
             }
             i++;
         } else if (a == "--poke") {
-            // ADDR=BYTE[,...] (hex, main RAM offsets or 02xxxxxx): written before every frame
+            // [FIRST-LAST@]ADDR=BYTE[,...] (hex, main RAM offsets or 02xxxxxx): written before every frame, or before
+            // those frames (decimal) only
             for (const char *at = v; *at;) {
                 char *end;
-                const uint32_t address = static_cast<uint32_t>(strtoul(at, &end, 16)) & 0x7FFFF;
+                Poke poke;
+                if (const char *atSign = strchr(at, '@'); atSign && (!strchr(at, ',') || atSign < strchr(at, ','))) {
+                    poke.first = strtoull(at, &end, 10);
+                    poke.last = *end == '-' ? strtoull(end + 1, nullptr, 10) : poke.first;
+                    at = atSign + 1;
+                }
+                poke.address = static_cast<uint32_t>(strtoul(at, &end, 16)) & 0x7FFFF;
                 if (*end != '=') {
                     break;
                 }
-                pokes.push_back({address, static_cast<uint8_t>(strtoul(end + 1, &end, 16))});
+                poke.value = static_cast<uint8_t>(strtoul(end + 1, &end, 16));
+                pokes.push_back(poke);
                 at = *end == ',' ? end + 1 : end;
             }
             i++;
@@ -321,8 +334,10 @@ int main(int argc, char **argv) {
         }
         m.inputs = ~inputs;
         m.extra = ~extra;
-        for (const auto &[address, value] : pokes) {
-            m.mainRam[address] = value;
+        for (const Poke &p : pokes) {
+            if (frame >= p.first && frame <= p.last) {
+                m.mainRam[p.address] = p.value;
+            }
         }
         m.RunFrame();
         if (getenv("CPS3RECOMP_TRACE_PC")) {
@@ -381,14 +396,21 @@ int main(int argc, char **argv) {
             for (const uint16_t group : groups) {
                 const uint32_t head = m.SpriteRam(group * 4), position = m.SpriteRam(group * 4 + 1), settings = m.SpriteRam(group * 4 + 2);
                 uint32_t count = 0, tilemaps = 0;
+                std::string palettes; // (its objects' palettes and colour depths, the first word's low 9 bits and bit 9: 6 bits a pixel)
                 for (uint32_t n = 0; n < m.SpriteCount(); n++) {
                     if (m.SpriteGroups()[n] == group) {
                         count++;
                         tilemaps += (m.SpriteList()[n * 4 + 2] & 3) == 0;
+                        const uint32_t v1 = m.SpriteList()[n * 4];
+                        char one[16];
+                        snprintf(one, sizeof(one), " %03X%s", v1 & 0x1FF, (v1 >> 9) & 1 ? "/6" : "");
+                        if (palettes.find(one) == std::string::npos) {
+                            palettes += one;
+                        }
                     }
                 }
-                fprintf(stderr, "group %3u: head %08X position %08X settings %08X scroll %u, %u objects (%u tilemap lines)\n", group, head,
-                        position, settings, head >> 28, count, tilemaps);
+                fprintf(stderr, "group %3u: head %08X position %08X settings %08X scroll %u, %u objects (%u tilemap lines), palettes%s\n", group, head,
+                        position, settings, head >> 28, count, tilemaps, palettes.c_str());
             }
         }
         if (hash) {

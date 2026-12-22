@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy
 #
-# The guest stages in the modes (src/battle.cpp's Stage rows, src/stages.cpp's StageForMode): New Generation's and 2nd
-# Impact's stages chosen on the tag team battle's and the endless battle's Stage rows, each fought on. Until 2026-11-11
+# The guest stages in the modes (src/battle.cpp's Stage rows, src/stages.cpp's StageForMode): New Generation's, 2nd
+# Impact's and Red Earth's stages chosen on the tag team battle's and the endless battle's Stage rows, each fought on.
+# Until 2026-11-11
 # those rows had 3rd Strike's stages only (the play-test's "can't select guest stages in tag team battle").
 #
 #   1. The rows: the launcher's feature list (--list-features) has every guest stage, by the menu Stage's names and in its
@@ -14,7 +15,7 @@
 #      every logged frame in a fight is on the chosen guest stage, its board there and come to its fight; and there is
 #      such a frame.
 #
-#   games/sfiii3/checkguestmodes.sh ROM_DIR [BUILD]     (ROM_DIR: sfiii3nr1.zip, sfiiin.zip and sfiii2n.zip; BUILD:
+#   games/sfiii3/checkguestmodes.sh ROM_DIR [BUILD]     (ROM_DIR: sfiii3nr1.zip, sfiiin.zip, sfiii2n.zip and redearthn.zip; BUILD:
 #                                                        build/sfiii3; SHOTS=dir: the fights' pictures kept there)
 ROMS=${1:?usage: checkguestmodes.sh ROM_DIR [BUILD]}
 BUILD=${2:-build/sfiii3}
@@ -31,10 +32,10 @@ for line in open(sys.argv[1]):
     fields = line.rstrip("\n").split("\t")
     if len(fields) >= 6:
         rows[fields[0]] = fields[-1].split("|")
-guest = lambda c: c.startswith(("New Generation:", "2nd Impact:"))
+guest = lambda c: c.startswith(("New Generation:", "2nd Impact:", "Red Earth:"))
 # (the menu Stage's own guest stages: not its last two, each game's "the opponent's", which the modes' rows have not)
 guests = [c for c in rows.get("stage", []) if guest(c) and not c.endswith("the opponent's")]
-bad = len(guests) < 28
+bad = len(guests) < 37
 if bad:
     print(f"rows: stage has {len(guests)} guest stages")
 for row in ("team_stage", "endless_stage"):
@@ -47,8 +48,9 @@ sys.exit(1 if bad else 0)
 EOF
 
 # 2. in play. The choices: team_stage 0 Random, 1-21 3rd Strike's, then the guest stages from 22 (GuestStageNames'
-# order: New Generation's 13, then 2nd Impact's 15); endless_stage 0 Scroll, 1 Shuffle, 2-22 3rd Strike's, then the
-# guests from 23
+# order: New Generation's 13, then 2nd Impact's 15, then Red Earth's 9); endless_stage 0 Scroll, 1 Shuffle, 2-22 3rd
+# Strike's, then the guests from 23. A run's GUEST is the stage's choice as logged (stages.cpp's kChoices: the rows' own
+# number for the first 28, Red Earth's row 29 on choice 31)
 run() { # NAME GUEST FRAMES ARGS...
     local name=$1 guest=$2 frames=$3
     shift 3
@@ -85,6 +87,7 @@ EOF
 run tag 16 6000 --features team_stage=$((21 + 16)) --keys 30:cteam_start --auto 7:300:1 &
 run knockout 12 6000 --features team_style=1,team_stage=$((21 + 12)) --keys 30:cteam_start --auto 7:300:1 &
 run endless 27 4000 --features endless_stage=$((22 + 27)) --keys 30:cendless_start &
+run endless-re 35 4000 --features endless_stage=$((22 + 33)) --keys 30:cendless_start &
 for job in $(jobs -p); do wait "$job" || fail=1; done
 rm -rf "$OUT"
 [ $fail = 0 ] && echo "checkguestmodes: all passed" || echo "checkguestmodes: FAILED"

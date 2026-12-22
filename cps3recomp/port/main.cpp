@@ -4108,16 +4108,25 @@ void Port::RunFrame() {
     }
     machine->StepStage(); // (the stage board, if the game's sources have one: once a shown frame)
     frame++;
-    // (for finding things out: --poke ADDR=BYTE,... every frame; --dump-ram FRAME:file)
+    // (for finding things out: --poke [FIRST-LAST@]ADDR=BYTE,... every frame, or in those frames only; --dump-ram FRAME:file)
     if (!opt.poke.empty()) {
         const char *at = opt.poke.c_str();
         while (*at) {
             char *end;
+            uint64_t first = 0, last = ~0ull;
+            if (const char *atSign = strchr(at, '@'); atSign && (!strchr(at, ',') || atSign < strchr(at, ','))) {
+                first = strtoull(at, &end, 10);
+                last = *end == '-' ? strtoull(end + 1, nullptr, 10) : first;
+                at = atSign + 1;
+            }
             const uint32_t address = static_cast<uint32_t>(strtoul(at, &end, 16));
             if (*end != '=') {
                 break;
             }
-            SetRam8(address, static_cast<uint8_t>(strtoul(end + 1, &end, 16)));
+            const uint8_t value = static_cast<uint8_t>(strtoul(end + 1, &end, 16));
+            if (frame >= first && frame <= last) {
+                SetRam8(address, value);
+            }
             at = *end == ',' ? end + 1 : end;
         }
     }
