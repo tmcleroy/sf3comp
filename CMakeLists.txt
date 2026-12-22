@@ -25,7 +25,7 @@ string(REPLACE " " ";" GAMES "${GAMES}")
 list(REMOVE_ITEM GAMES "")
 set(GAMES_OUT "" CACHE PATH "with GAMES: where each game's program goes (GAMES_OUT/<id>/), this folder unless said")
 set(GAME_DIR "${CMAKE_SOURCE_DIR}/games/${GAME}")
-set(WORK_DIR "${CMAKE_SOURCE_DIR}/work/${GAME}")
+set(WORK_DIR "${CMAKE_SOURCE_DIR}/work" CACHE PATH "the folder of each game's translated code and made headers (<id>/)")
 set(CR "${CMAKE_SOURCE_DIR}/cps3recomp")
 
 # (Linux on 64-bit ARM: the translated code makes a program of over 128 MB, past the reach of a call; GNU ld then
@@ -182,7 +182,7 @@ endforeach ()
 function(cps3_gen id out_objects out_prefixed)
     set(${out_objects} "" PARENT_SCOPE)
     set(${out_prefixed} OFF PARENT_SCOPE)
-    file(GLOB gen CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/work/${id}/gen/blocks_*.cpp")
+    file(GLOB gen CONFIGURE_DEPENDS "${WORK_DIR}/${id}/gen/blocks_*.cpp")
     if (NOT gen)
         return()
     endif ()
@@ -192,8 +192,8 @@ function(cps3_gen id out_objects out_prefixed)
         target_compile_options(cps3gen_${id} PRIVATE -Wno-unused-label -Wno-unused-variable)
     endif ()
     set(${out_objects} cps3gen_${id} PARENT_SCOPE)
-    if (EXISTS "${CMAKE_SOURCE_DIR}/work/${id}/gen/blocks_index.cpp")
-        file(READ "${CMAKE_SOURCE_DIR}/work/${id}/gen/blocks_index.cpp" index)
+    if (EXISTS "${WORK_DIR}/${id}/gen/blocks_index.cpp")
+        file(READ "${WORK_DIR}/${id}/gen/blocks_index.cpp" index)
         string(FIND "${index}" "RegisterBlockTables(" prefixed)
         if (NOT prefixed EQUAL -1)
             set(${out_prefixed} ON PARENT_SCOPE)
@@ -213,7 +213,7 @@ endfunction()
 # none); program: the program's target.
 function(cps3_game id prefix program)
     set(game_dir "${CMAKE_SOURCE_DIR}/games/${id}")
-    set(work_dir "${CMAKE_SOURCE_DIR}/work/${id}")
+    set(work_dir "${WORK_DIR}/${id}")
     # game.cfg's values as GAME_<KEY> strings
     add_custom_command(OUTPUT "${work_dir}/game_cfg.h"
         COMMAND python3 "${CR}/tools/gamecfg.py" --header "${work_dir}/game_cfg.h" ${id}
@@ -364,7 +364,7 @@ endif ()
 
 add_executable(${GAME}-headless ${CR}/port/headless.cpp)
 add_dependencies(${GAME}-headless ${P}game_cfg)
-target_include_directories(${GAME}-headless PRIVATE "${WORK_DIR}")
+target_include_directories(${GAME}-headless PRIVATE "${WORK_DIR}/${GAME}")
 target_link_libraries(${GAME}-headless PRIVATE ${P}cps3runtime cps3machine)
 
 # The launcher (cps3recomp/launcher; recomp-common's), told about the game from its game.cfg
