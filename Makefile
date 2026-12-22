@@ -17,6 +17,7 @@
 #   make check-online GAME=<id>   online play between two copies on this machine (cps3recomp/tools/check_online.sh)
 #   make check-rewind GAME=<id>   rewind and the practice point change nothing (cps3recomp/tools/check_rewind.sh)
 #   make check-common         the copy of recomp-common is as recomp-common gave it (sync-common.sh --check)
+#   make check-catalog        every game's catalog entry (games/<id>/game.toml) as recomp-common's checker wants it
 #   make audit                nothing from a game, no keys, no personal paths, the license lines (tools/audit.sh)
 #   make smoke                every program and the launcher built with no game, and started (tools/ci_smoke.sh)
 # ROM: the game's set (ROMS/<its rom_set>.zip unless given; ROMS: ../cps3-roms unless given).
@@ -42,7 +43,7 @@ else
 CCACHE_ARGS := -UCMAKE_C_COMPILER_LAUNCHER -UCMAKE_CXX_COMPILER_LAUNCHER
 endif
 
-.PHONY: all game games launcher collection app translate check check-online check-rewind check-common audit smoke
+.PHONY: all game games launcher collection app translate check check-online check-rewind check-common check-catalog audit smoke
 
 all: game
 
@@ -70,7 +71,7 @@ ifneq ($(GAME_GIVEN),)
 check: game
 	GAME=$(GAME) bash cps3recomp/tools/check.sh $(ROM)
 else
-check: audit check-common smoke
+check: audit check-common check-catalog smoke
 endif
 
 check-online: game
@@ -81,6 +82,9 @@ check-rewind: game
 
 check-common:
 	@bash cps3recomp/tools/sync-common.sh --check
+
+check-catalog:
+	@python3 cps3recomp/recomp-common/launcher/catalog/check_manifest.py --require .
 
 audit:
 	@tools/audit.sh
