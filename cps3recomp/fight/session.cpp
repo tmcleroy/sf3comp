@@ -159,6 +159,10 @@ namespace {
         uint16_t &one = machine.players[0], &two = machine.players[1];
         const bool press = g_bootFrames % 16 < 6;
         one = two = 0;
+        if (getenv("CPS3RECOMP_SESSION_LOG") && g_bootFrames % 60 == 0) { // (debugging aid)
+            fprintf(stderr, "session: booting, frame %llu: joined %d %d, credits %u\n", static_cast<unsigned long long>(machine.frame),
+                    d.joined(0), d.joined(1), d.credits ? Ram8(d.credits) : 0);
+        }
         if ((d.joined(0) && d.joined(1)) || ++g_bootFrames > kBootMost) {
             g_boot = false;
             SetFastForward(false);
