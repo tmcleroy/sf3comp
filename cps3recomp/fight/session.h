@@ -31,6 +31,11 @@ struct Description {
     uint32_t x = 0;          // in them: the place across the stage (a signed word)
     uint32_t health = 0;     // ... the health (a byte)
     uint8_t healthFull = 0;
+    // ... or, for a game whose health is not one byte with one most for everybody: a player's health now and at its
+    // most, and setting it (all three, or none)
+    unsigned (*healthOf)(int player) = nullptr;
+    unsigned (*healthMost)(int player) = nullptr;
+    void (*setHealth)(int player, unsigned health) = nullptr;
     uint32_t credits = 0; // (a byte: the credits, for the way to the character choice)
     // A round is being fought (the aids work only then)
     bool (*fighting)() = nullptr;

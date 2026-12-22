@@ -34,6 +34,23 @@ struct Facts {
     // after it; and the round's clock, a byte (99 as a round begins)
     uint32_t health[2];
     uint32_t clock;
+
+    // --- training mode (training.cpp; player[0] 0: the game has none yet) ---
+
+    // The players' records (0x408 bytes each) and their Stands' (the same shape: training.cpp has what is where in them)
+    uint32_t player[2], stand[2];
+    // A byte: the round's step, 1 while it is fought (0 before, 2 from the knock-out on)
+    uint32_t roundStep;
+    // Bytes of a bit for each player (bit 0 player 1): those who have come in, those who have chosen a fighter
+    uint32_t joined, chosen;
+    // Signed words: where in the stage the picture's left edge is, and its height (`cameraYRest` with the camera at its
+    // lowest, where the floor is on the picture's line `floorLine`)
+    uint32_t cameraX, cameraY;
+    int cameraYRest, floorLine;
+    // In a record: the byte of the frames of hit stop left (the rest of a record is the same in both games: training.cpp)
+    uint32_t freeze;
+    // The game's mode (a byte): 3 while a match is fought, 5 as its result shows
+    uint32_t mode;
 };
 
 const Facts &TheFacts();

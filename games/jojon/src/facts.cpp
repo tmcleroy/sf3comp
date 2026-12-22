@@ -25,6 +25,22 @@ const Facts &TheFacts() {
         // 81, 74 at frames 1700, 2100, 2500, 2850 of the fight; a copy at 0x02056F2D)
         .health = {0x020305AC, 0x020309B4},
         .clock = 0x0202D0B0,
+        // (the training mode's: the players' records, 0x408 bytes each, and the Stands', as the game's collision pass
+        // (0x06133FAC) lists them; the round's step 0, 1 as the fight begins (frame 1632 of a two-player match), 2 from the
+        // knock-out; Start pressed by player 1 and then 2 sets bits 0 and 1 of `joined`, their choices of fighter bits 0
+        // and 1 of `chosen`; the camera's left edge 256 as a round begins with the players' middle at 448, following them
+        // as they walk)
+        .player = {0x0203046C, 0x02030874},
+        .stand = {0x02030C7C, 0x02031084},
+        .roundStep = 0x0202D04F,
+        .joined = 0x0202D0A6,
+        .chosen = 0x0202ED04,
+        .cameraX = 0x0202D058,
+        .cameraY = 0x0202D05C,
+        .cameraYRest = 252,
+        .floorLine = 204,
+        .freeze = 0x1D1, // (counting 9 down from a light punch landing, on both players)
+        .mode = 0x0202D04E, // (1 at the title, 2 as the fighters are shown, 3 from the match's first round, 5 after its last)
     };
     return facts;
 }

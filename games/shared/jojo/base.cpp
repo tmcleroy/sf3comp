@@ -4,6 +4,7 @@
 // What the two JoJo games' ports add, from each game's facts (facts.h; the game's own src/facts.cpp): free play,
 // straight to the attract, the cartridge's region, the board's settings.
 #include "facts.h"
+#include "training.h"
 #include "game.h"
 #include "session.h"
 #include "system.h"
@@ -85,6 +86,9 @@ namespace {
             }
         }
         Cheats(facts);
+        if (facts.player[0]) {
+            TrainingBeforeFrame(m);
+        }
         MusicBeforeFrame(m);
         if (FeatureOn("free_play") && Ram8(facts.credits) < 2) {
             SetRam8(facts.credits, 2); // (two: a second player can always join)
@@ -121,6 +125,11 @@ void RegisterGame() {
     }
     RegisterMusic(game);
     game.beforeFrame = BeforeFrame;
+    if (facts.player[0]) {
+        RegisterTraining(game);
+        game.frame = TrainingAfterFrame;
+        game.state = TrainingState;
+    }
     game.credits = facts.credits;
 }
 

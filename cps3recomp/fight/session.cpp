@@ -159,6 +159,10 @@ namespace {
         uint16_t &one = machine.players[0], &two = machine.players[1];
         const bool press = g_bootFrames % 16 < 6;
         one = two = 0;
+        if (getenv("CPS3RECOMP_SESSION_LOG") && g_bootFrames % 60 == 0) { // (debugging aid)
+            fprintf(stderr, "session: booting, frame %llu: joined %d %d, credits %u\n", static_cast<unsigned long long>(machine.frame),
+                    d.joined(0), d.joined(1), d.credits ? Ram8(d.credits) : 0);
+        }
         if ((d.joined(0) && d.joined(1)) || ++g_bootFrames > kBootMost) {
             g_boot = false;
             SetFastForward(false);
@@ -356,9 +360,14 @@ void Frame(Machine &machine) {
     }
     const bool readout = FeatureOn("damage_readout"), refill = FeatureOn("health_refill"), inputs = FeatureOn("input_display");
     for (int n = 0; n < 2; n++) {
-        const uint8_t health = Ram8(d.player[n] + d.health);
-        if (refill && g_combos.Since(n) > kRefillAfter && health < d.healthFull && g_frames.Now(n) == fight::Doing::Free) {
-            SetRam8(d.player[n] + d.health, d.healthFull);
+        const unsigned health = d.healthOf ? d.healthOf(n) : Ram8(d.player[n] + d.health);
+        const unsigned most = d.healthMost ? d.healthMost(n) : d.healthFull;
+        if (refill && g_combos.Since(n) > kRefillAfter && health < most && g_frames.Now(n) == fight::Doing::Free) {
+            if (d.setHealth) {
+                d.setHealth(n, most);
+            } else {
+                SetRam8(d.player[n] + d.health, static_cast<uint8_t>(most));
+            }
         }
         if (readout) {
             g_combos.Hud(n, lines, 0.17f, true, {}, false);
