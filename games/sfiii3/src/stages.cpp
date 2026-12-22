@@ -167,6 +167,7 @@ namespace {
         // by the divide, by 100); New Generation's takes it whole (its moves, 0x0607C178 and 0x0607C1E4, move the layer
         // by the columns, no more than the most a frame, and nothing cuts them)
         int cut = 80;
+        const struct Foreign *foreign = nullptr; // (a game of another engine: Red Earth's, below)
     };
     // (its fighters' layer: the camera's middle across at +0x20 of it, as in 3rd Strike; its place up at +0x1C shown and
     // +0x24, its top at +0x6E: stage_camera.cpp)
@@ -182,6 +183,39 @@ namespace {
     // 3rd Strike's own, as a stage board behind its fighters (the modes' shuffled and scrolling stages: battle.cpp)
     const StageGame kThirdStrike = {GAME_ROM_SET, {0x02026CA8, 0x02026CB0, 0x02026CC0}, {0, 0}, 0x02026CF4, 0x02026CF8, 748, 272,
                                     {0x02011377, 0x02028679}, {0x02068D0B, 0x020691A3, 0, 0, 0, 0}, 0x020154F5, {0x02068C6C, 0x02069104}, 0x1C000, 1};
+    // A stage game of another engine (Red Earth's): none of the above holds for it (its own records, camera and layers).
+    // Its board is taken to a versus fight of two players on the stage wanted (its stage's number put where its game
+    // takes it from, until the fight), and kept there: no clock, nobody hurt, no controls, its two fighters (unseen: their
+    // objects are not its stage, `fighterFrom`) put each frame where 3rd Strike's are, mapped from 3rd Strike's camera's
+    // ends to its, so that its camera, which follows them, is where 3rd Strike's is. Its picture is its stage under all of
+    // 3rd Strike's (no pieces of it in front), and its music plays. Its code runs in the interpreter (no translation of
+    // it is linked).
+    struct Foreign {
+        uint32_t stageAt;              // byte: the stage's number, taken as its fight is set up
+        uint32_t credits;              // byte: its credits (kept at 2: no coin needed)
+        uint32_t joined;               // byte: bit 0 player 1 has come in, bit 1 player 2
+        uint32_t scene, round;         // bytes: its scene (`fightScene` in a fight) and its round's step (`fought` fought)
+        uint8_t fightScene, fought;
+        uint32_t players[2];           // the fighters' records
+        uint32_t x, health;            // a record's place across (word, the stage's) and its health (word)
+        uint32_t clock, tickLeft, tick; // words: its clock (BCD, held at `clockFull`) and its frames to the next second
+                                       // (held at its reload, `tick`'s)
+        uint16_t clockFull;
+        uint32_t cameraLeft;           // signed word: its picture's left edge in the stage (its middle less 192)
+        int left[16], right[16];       // its camera's middle's ends, by stage (measured: its fighters put at each end)
+        uint32_t fighterFrom;          // its fighters' objects: palettes from this one (the stage's are below it)
+    };
+    // Red Earth's (games/redearthn/src/training.cpp has these addresses and how they were found; the stage's number
+    // 0x020606E7 by putting values there before a fight: 0-9 its stages, 8 the bonus stage of targets, from 10 none). Its
+    // camera's middle goes from 256 to 768 on its stages (the left edge 64-576), 248-760 on stage 5, 365-673 on stage 9
+    // (fighters put far left, then far right, for 250 frames each). Its fighters' palettes from 0x80 (Leo 0xB8 and 0xBA,
+    // its shadows 0xBF, Hauzer 0x11C), its stage's below (its layers' pieces 0x55-0x61, its water's 0x30, sparks 0x26).
+    const Foreign kRedEarthFacts = {
+        0x020606E7, 0x02000A10, 0x020606EA, 0x020606DB, 0x020606DF, 2, 4, {0x0206A784, 0x0206AA04}, 0x0C, 0xBC,
+        0x02060700, 0x0206A76C, 0x0206B4CA, 0x0099, 0x02051C54,
+        {256, 256, 256, 256, 256, 248, 256, 256, 256, 365}, {768, 768, 768, 768, 768, 760, 768, 768, 768, 673}, 0x80,
+    };
+    const StageGame kRedEarth = {"redearthn", {}, {}, 0, 0, 0, 0, {}, {}, 0, {}, 0, 0, nullptr, 80, &kRedEarthFacts};
     // (a choice's stage: the one fought on in 3rd Strike, as that game has it: both number their stages as 3rd Strike
     // numbers its characters (Gill 0, Alex 1...: seen in their own one-player games, the opponent's stage number and
     // name), New Generation's 0-12 and 2nd Impact's 0-14; the characters they have not, 3rd Strike's own stage)
@@ -201,14 +235,18 @@ namespace {
         {&kSecondImpact, 6}, {&kSecondImpact, 7}, {&kSecondImpact, 8}, {&kSecondImpact, 9},
         {&kSecondImpact, 10}, {&kSecondImpact, 11}, {&kSecondImpact, 12}, {&kSecondImpact, 13},
         {&kSecondImpact, 14}, {&kNewGeneration, kOpponents}, {&kSecondImpact, kOpponents},
+        // (Red Earth's, by its numbers: its 8 is the bonus stage of targets, left out)
+        {&kRedEarth, 0}, {&kRedEarth, 1}, {&kRedEarth, 2}, {&kRedEarth, 3}, {&kRedEarth, 4}, {&kRedEarth, 5}, {&kRedEarth, 6},
+        {&kRedEarth, 7}, {&kRedEarth, 9},
         // (not on the menu: 3rd Strike's own stages behind its fighters, for the modes: kOwnFirst on)
         {&kThirdStrike, 0}, {&kThirdStrike, 1}, {&kThirdStrike, 2}, {&kThirdStrike, 3}, {&kThirdStrike, 4}, {&kThirdStrike, 5},
         {&kThirdStrike, 6}, {&kThirdStrike, 7}, {&kThirdStrike, 8}, {&kThirdStrike, 9}, {&kThirdStrike, 10}, {&kThirdStrike, 11},
         {&kThirdStrike, 12}, {&kThirdStrike, 13}, {&kThirdStrike, 14}, {&kThirdStrike, 15}, {&kThirdStrike, 16}, {&kThirdStrike, 17},
         {&kThirdStrike, 18}, {&kThirdStrike, 19}, {&kThirdStrike, 20},
     };
-    constexpr int kOwnFirst = 31;
+    constexpr int kOwnFirst = 40;
     constexpr int kOpponentsFirst = 29; // (the choices from 1 up to it: every stage of the two games, by number)
+    constexpr int kRedEarthFirst = 31, kRedEarthStages = 9; // (then the opponent's two, then Red Earth's)
     // (by whose stage it is: both games number their stages as 3rd Strike numbers its characters; New Generation has no
     // Hugo, and its stage 6 is a beer festival)
     const char *const kNames[] = {
@@ -220,7 +258,12 @@ namespace {
         "2nd Impact: Hugo's", "2nd Impact: Ibuki's", "2nd Impact: Elena's", "2nd Impact: Oro's",
         "2nd Impact: Yang's", "2nd Impact: Ken's", "2nd Impact: Sean's", "2nd Impact: Urien's",
         "2nd Impact: Akuma's", "New Generation: the opponent's", "2nd Impact: the opponent's",
+        // (Red Earth's by what they show: the game names no stage)
+        "Red Earth: waterfall ruins", "Red Earth: burning village", "Red Earth: ice cliffs", "Red Earth: red canyon",
+        "Red Earth: temple of pillars", "Red Earth: mossy ruins", "Red Earth: desert gate", "Red Earth: starlit throne",
+        "Red Earth: stone colossus",
     };
+    static_assert(std::size(kNames) == kOwnFirst, "a name for every choice on the menu");
 
     struct State {
         int loaded = 0;      // the choice whose board is there
@@ -246,6 +289,7 @@ namespace {
         bool screenSet = false;  // (a stage alone, StageAlone: its screen set up afresh)
         bool built = false;      // (... built on its board)
         bool musicAsked = false; // (... its tune asked for)
+        uint16_t full[2] = {};   // (a game of another engine: its fighters' health as its fight began, held there)
     } g;
     // (a stage alone: the board starting up, kept at its modes' routine the first time it is reached there: kBootFrames
     // of its frames a shown frame, about 400 in all for New Generation's)
@@ -437,6 +481,9 @@ namespace {
         if (kChoices[g.loaded].game == &kThirdStrike) {
             return OwnStageWords(v1, v3);
         }
+        if (const Foreign *f = kChoices[g.loaded].game->foreign) {
+            return (v3 & 3) == 0 || (v1 & 0x1FF) < f->fighterFrom; // (its tilemaps, and its objects but its fighters')
+        }
         const uint32_t palette = v1 & 0x1FF;
         const bool sixBits = (v1 >> 9) & 1, blend = (v1 >> 10) & 1;
         if ((v3 & 3) == 0) {
@@ -461,6 +508,9 @@ namespace {
     // stage: the fighters at 26-54, now and then 67; the pieces in front, Akuma's stage's roots and the market's, at 10
     // and 19-20; the stages' layers behind at 69 and up; the fighters' shadows at 68; the round's banners at 10).
     int FrontOf(const machine::Machine &m) {
+        if (g.loaded && kChoices[g.loaded].game->foreign) {
+            return 0; // (another engine's priorities are not 3rd Strike's: its stage all under)
+        }
         int front = 0x100;
         for (const native::Object &o : m.native.objects) {
             if (o.priority != native::kNoPriority && FighterWords(o.words[0], o.words[2])) {
@@ -495,16 +545,18 @@ namespace {
 #else
         RomList list;
         list.set = game.set;
-        const bool ng = game.set == std::string("sfiiin");
-        list.bios = ParseRomFiles(ng ? GAME_STAGE_NG_BIOS : GAME_STAGE_2I_BIOS);
+        const bool ng = game.set == std::string("sfiiin"), re = game.foreign == &kRedEarthFacts;
+        list.bios = ParseRomFiles(ng ? GAME_STAGE_NG_BIOS : re ? GAME_STAGE_RE_BIOS : GAME_STAGE_2I_BIOS);
         const char *ngSimm[7] = {"", GAME_STAGE_NG_SIMM1, GAME_STAGE_NG_SIMM2, GAME_STAGE_NG_SIMM3, GAME_STAGE_NG_SIMM4, GAME_STAGE_NG_SIMM5,
                                  GAME_STAGE_NG_SIMM6};
         const char *iiSimm[7] = {"", GAME_STAGE_2I_SIMM1, GAME_STAGE_2I_SIMM2, GAME_STAGE_2I_SIMM3, GAME_STAGE_2I_SIMM4, GAME_STAGE_2I_SIMM5,
                                  GAME_STAGE_2I_SIMM6};
+        const char *reSimm[7] = {"", GAME_STAGE_RE_SIMM1, GAME_STAGE_RE_SIMM2, GAME_STAGE_RE_SIMM3, GAME_STAGE_RE_SIMM4, GAME_STAGE_RE_SIMM5,
+                                 GAME_STAGE_RE_SIMM6};
         for (int n = 1; n <= 6; n++) {
-            list.simm[n] = ParseRomFiles(ng ? ngSimm[n] : iiSimm[n]);
+            list.simm[n] = ParseRomFiles(ng ? ngSimm[n] : re ? reSimm[n] : iiSimm[n]);
         }
-        list.programEnciphered = ng; // (2nd Impact's data is not)
+        list.programEnciphered = ng || re; // (2nd Impact's data is not)
         auto set = std::make_unique<RomSet>();
         std::string error;
         // (the set the player chose for that game in the collection's launcher, which says it: --guest)
@@ -772,11 +824,99 @@ namespace {
         g.givenBefore = true;
     }
 
+    // Before each of a foreign game's board's frames (Foreign): on the way to its fight, both players' Start and light
+    // punch by turns (a character each, and past its question of a password), its stage's number put where it is taken;
+    // in its fight, no clock, nobody hurt, no controls, and its fighters and camera where 3rd Strike's camera is, mapped
+    // from 3rd Strike's camera's ends to its own (narrowed by the widescreen's margin, as the other games' are)
+    void ForeignBeforeStage(Machine &machine, machine::Machine &stage, const StageGame &game) {
+        const Foreign &f = *game.foreign;
+        uint8_t *ram = stage.mainRam;
+        g.frames++;
+        stage.inputs = stage.extra = 0xFFFFFFFFu;
+        const int number = StageNow();
+        const auto word = [&](uint32_t at) { return static_cast<int16_t>(Word(ram, at)); };
+        if (!g.fought) {
+            ram[f.credits & 0x7FFFF] = 2;
+            if (number >= 0) {
+                ram[f.stageAt & 0x7FFFF] = static_cast<uint8_t>(number);
+            }
+            const uint8_t joined = ram[f.joined & 0x7FFFF];
+            const bool press = g.frames % 16 < 6;
+            uint32_t inputs = 0;
+            if (!(joined & 1)) {
+                inputs = press ? 0x10000000u : 0; // (player 1's Start)
+            } else if (!(joined & 2)) {
+                inputs = press ? 0x20000000u : 0; // (player 2's)
+            } else {
+                inputs = press ? 0x1010u : 0; // (both light punches: a character each, then "no" to the password's question)
+                // (both in, no stage taken yet: kept for its game, and its next trip to another stage begun from here)
+                if (&stage == machine.StageBoard() && g_base.game != &game && ram[f.scene & 0x7FFFF] == 3) {
+                    g_keepBaseNow = true;
+                }
+            }
+            stage.inputs = ~inputs;
+            if (ram[f.scene & 0x7FFFF] == f.fightScene && ram[f.round & 0x7FFFF] == f.fought) {
+                g.fought = true;
+                g.offsetKnown = true;
+                g.offset = 0;
+                g_keepNow = true;
+                for (int p = 0; p < 2; p++) {
+                    g.full[p] = Word(ram, f.players[p] + f.health);
+                }
+            }
+            return;
+        }
+        g.inFight++;
+        SetWord(ram, f.clock, f.clockFull);
+        SetWord(ram, f.tickLeft, Word(ram, f.tick));
+        for (int p = 0; p < 2; p++) {
+            SetWord(ram, f.players[p] + f.health, g.full[p]);
+        }
+        const int at = std::clamp(number, 0, 15);
+        const int margin = machine.WideMargin();
+        int lo = f.left[at] + margin, hi = f.right[at] - margin;
+        if (hi < lo) {
+            lo = hi = (f.left[at] + f.right[at]) / 2;
+        }
+        // (3rd Strike's camera from its own board's RAM: while this board's frames run in the interpreter, Ram16 is this
+        // board's)
+        const uint8_t *own = machine.board.mainRam;
+        const int chased = own[kOwnChase & 0x7FFFF];
+        const int camera = static_cast<int16_t>(Word(own, (chased & 0x0F) ? kOwnFighters + 0x58 : sfiii3::kCameraX));
+        const int right = static_cast<int16_t>(Word(own, sfiii3::kCameraRight[0])), left = static_cast<int16_t>(Word(own, sfiii3::kCameraLeft[0]));
+        const uint8_t state = own[sfiii3::kMatchState & 0x7FFFF];
+        const bool onStage = (own[sfiii3::kLocked[0] & 0x7FFFF] == 0xFF || own[sfiii3::kLocked[1] & 0x7FFFF] == 0xFF) && state >= 1 && state <= 8;
+        int theirs = (lo + hi) / 2;
+        if (g_cameraWanted != kFollow) {
+            theirs = std::clamp(g_cameraWanted, lo, hi); // (the modes' scrolling stage: its camera its own)
+        } else if (onStage && right - left >= 128) {
+            theirs = lo + (std::clamp(camera, left, right) - left) * (hi - lo) / (right - left);
+        }
+        g_theirLeft = lo;
+        g_theirRight = hi;
+        // (its fighters either side of where its camera is to be, its camera put there: its camera code, which goes to
+        // their middle, leaves it there)
+        SetWord(ram, f.players[0] + f.x, theirs - 40);
+        SetWord(ram, f.players[1] + f.x, theirs + 40);
+        SetWord(ram, f.cameraLeft, theirs - 192);
+        g.given = theirs;
+        g.lastCamera = word(f.cameraLeft) + 192;
+        // (debugging aid, SFIII3_STAGE_CAMERA=1: the camera given, and what its frame before left)
+        static const bool log = getenv("SFIII3_STAGE_CAMERA") != nullptr;
+        if (log && g.frames % 60 == 0) {
+            fprintf(stderr, "stage camera: 3rd Strike %d (%d-%d), given %d (%d-%d), it had %d\n", camera, left, right, theirs, lo, hi, g.lastCamera);
+        }
+    }
+
     // Before each of the stage board's frames: on the way to its fight, coins, Start and a character; in it, no clock,
     // nobody hurt, no controls, and its camera where 3rd Strike's is (from one stage's ends to the other's)
     void BeforeStage(Machine &machine, machine::Machine &stage) {
         const Choice &choice = kChoices[g.loaded];
         const StageGame &game = *choice.game;
+        if (game.foreign) {
+            ForeignBeforeStage(machine, stage, game);
+            return;
+        }
         uint8_t *ram = stage.mainRam;
         const uint8_t clock = ram[game.clock[0] & 0x7FFFF];
         const bool fighting = clock > 0 && clock <= 99 && ram[game.life[0] & 0x7FFFF] > 0;
@@ -2414,7 +2554,7 @@ void StagesBeforeFrame(Machine &machine) {
     // (debugging aid, SFIII3_STAGE_TRACE=FILE: each shown frame, the stage board's camera and layers as its last frame
     // left them, its fighters' camera words, its scrolls and zoom)
     static FILE *trace = getenv("SFIII3_STAGE_TRACE") ? fopen(getenv("SFIII3_STAGE_TRACE"), "w") : nullptr;
-    if (trace && g.loaded && machine.StageBoard() && kChoices[g.loaded].game != &kThirdStrike) {
+    if (trace && g.loaded && machine.StageBoard() && kChoices[g.loaded].game != &kThirdStrike && !kChoices[g.loaded].game->foreign) {
         const StageGame &game = *kChoices[g.loaded].game;
         const uint8_t *ram = machine.StageBoard()->mainRam;
         const uint32_t fighters = game.camera[1] - 0x20, head = fighters - 0x54 - static_cast<uint32_t>(game.cameraLayer) * 0x90;
@@ -2529,7 +2669,7 @@ void StagesBeforeFrame(Machine &machine) {
         if (machine.stageSound && !g.loaded) {
             g_check.heardAlone++;
         }
-        if (g.loaded && g.fought && OnStage() && machine.StageBoard() && kChoices[g.loaded].game != &kThirdStrike) {
+        if (g.loaded && g.fought && OnStage() && machine.StageBoard() && kChoices[g.loaded].game != &kThirdStrike && !kChoices[g.loaded].game->foreign) {
             const StageGame &game = *kChoices[g.loaded].game;
             const uint8_t *ram = machine.StageBoard()->mainRam;
             const uint32_t head = game.camera[1] - 0x20 - 0x54 - static_cast<uint32_t>(game.cameraLayer) * 0x90;
@@ -2696,13 +2836,30 @@ void StageChosen(int choice) {
 // ... and a mode's (battle.cpp: the tag team battle's and the endless battle's Stage rows), the same choices, while the
 // mode is on (0: none). (Until 2026-11-11 those rows had 3rd Strike's stages only: the play-test's "can't select guest
 // stages in tag team battle".)
+namespace {
+    // A row's guest stage (GuestStageNames' from 1: every stage of New Generation and 2nd Impact, then Red Earth's) as a
+    // choice; 0 none
+    int GuestChoice(int row) {
+        if (row <= 0) {
+            return 0;
+        }
+        if (row < kOpponentsFirst) {
+            return row;
+        }
+        const int re = row - kOpponentsFirst;
+        return re < kRedEarthStages ? kRedEarthFirst + re : 0;
+    }
+} // namespace
 void StageForMode(int choice) {
-    g_modeChoice = std::clamp(choice, 0, kOpponentsFirst - 1);
+    g_modeChoice = GuestChoice(choice);
 }
 // (the names of those choices, in order)
 std::vector<const char *> GuestStageNames() {
     std::vector<const char *> names;
     for (int c = 1; kGuests && c < kOpponentsFirst; c++) {
+        names.push_back(kNames[c]);
+    }
+    for (int c = kRedEarthFirst; kGuests && c < kRedEarthFirst + kRedEarthStages; c++) {
         names.push_back(kNames[c]);
     }
     return names;
@@ -2724,7 +2881,7 @@ void StageBehind(int stage) {
 // made alone as in a fight on it, its own music
 void StageBehindGuest(int choice) {
     StageBehind(-1);
-    g_choiceWanted = std::clamp(choice, 1, kOpponentsFirst - 1);
+    g_choiceWanted = std::max(1, GuestChoice(choice));
 }
 // ... nothing but music heard (the stage viewer)
 void StageBehindOnlyMusic(bool on) {
@@ -2867,11 +3024,11 @@ void RegisterStages(Game &game) {
         names.insert(names.end(), std::begin(kNames) + 1, std::end(kNames));
         game.features.push_back({"stage", "Stage", "Stage",
                                  "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
-                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's or 2nd Impact's, drawn by "
-                                 "running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin and "
-                                 "sfiii2n, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to reach its stage "
-                                 "after it is chosen. The opponent's: each fight on that game's stage of the character whose stage "
-                                 "3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
+                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's, 2nd Impact's or Red Earth's, "
+                                 "drawn by running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin, "
+                                 "sfiii2n and redearthn, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to "
+                                 "reach its stage after it is chosen. The opponent's: each fight on that game's stage of the character whose "
+                                 "stage 3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
                                  kFeatureMenuChoices, names});
         game.features.push_back({"stage_random_version", "Stage", "Opponent's stage, any game",
                                  "In the arcade game, with Stage at the game's choice: each fight is on the opponent's stage from "
