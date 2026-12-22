@@ -32,6 +32,9 @@ namespace {
     // byte: the boxes are scaled (the collision test's: x by the byte at +0x68, y by +0x69, over 64)
     constexpr uint32_t kScaled = 0x66, kScaleX = 0x68, kScaleY = 0x69;
     constexpr uint32_t kList = 0x88;      // word: this frame's box list (its frame record's word +8)
+    // byte: the attack's number while its boxes can hit (its frame record's byte +0x0C: a jab's 1 and 2 on the frames it
+    // hit on), 0 else: its list names attack boxes from the move's first frame on
+    constexpr uint32_t kAttacking = 0x8C;
     constexpr uint32_t kFree = 0xAA;      // byte: 2 standing free, 1 in the air, 0 in a move or reeling
     constexpr uint32_t kFreeze = 0xB8;    // byte: frames of hit stop left (10 from a jab landing, on both)
     constexpr uint32_t kHealth = 0xBC;    // word: the health (0x0206A840 the cheats' player 1's)
@@ -53,6 +56,9 @@ namespace {
     // A byte each, 12 apart: 1 once that player has chosen a fighter (frames 1200 and 1260 of the run), 0 before
     constexpr uint32_t kChosen = 0x02017A33;
     constexpr uint32_t kClock = 0x02060700; // word of BCD: 0x0099 as a round between two players begins
+    // The clock's frames to its next second, a word counted down each frame and set again from kTick's (46) as the
+    // second goes (the routine 0x06039A8A): holding it holds the clock as it shows
+    constexpr uint32_t kTickLeft = 0x0206A76C, kTick = 0x0206B4CA;
     constexpr uint32_t kCameraX = 0x02051C54; // signed word: the picture's left edge in the stage (the middle less 192)
     constexpr uint32_t kCameraY = 0x02051C5C; // signed word: the camera's height, 0 at rest, up to 20 in a jump
     constexpr int kFloorLine = 208;           // the picture's line of the floor (y 0) with the camera at rest
@@ -83,7 +89,7 @@ namespace {
     }
     bool AttackOut(uint32_t base) {
         const uint32_t list = ListOf(base);
-        return list && (Peek16(list + 12) != 0 || Peek16(list + 14) != 0);
+        return list && Ram8(base + kAttacking) != 0 && (Peek16(list + 12) != 0 || Peek16(list + 14) != 0);
     }
 
     // A box of a record's, in the stage, as the collision test places it (none: number 0)
@@ -122,6 +128,9 @@ namespace {
                                      {2, fight::BoxKind::Hurt}, {6, fight::BoxKind::Attack}, {7, fight::BoxKind::Attack}};
         for (const One &one : kOrder) {
             fight::StageBox box;
+            if (one.as == fight::BoxKind::Attack && Ram8(base + kAttacking) == 0) {
+                continue;
+            }
             if (StageBoxOf(base, one.kind, Peek16(list + 2u * one.kind), one.as, box)) {
                 HudBox shown = fight::ToPicture(box, cameraX, cameraY, kFloorLine);
                 shown.kind = one.as == fight::BoxKind::Attack ? kHudAttack : one.as == fight::BoxKind::Push ? kHudPush : kHudHurt;
@@ -210,6 +219,7 @@ void RedEarthTrainingBeforeFrame(Machine &m) {
         }
         if (session::NoClock()) {
             SetRam16(kClock, 0x0099);
+            SetRam16(kTickLeft, Ram16(kTick));
         }
     } else if (Ram8(kRound) != kFighting + 1) {
         g.full[0] = g.full[1] = 0; // (between rounds: the next one's health is its own)
