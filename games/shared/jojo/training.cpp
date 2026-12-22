@@ -32,7 +32,10 @@ namespace {
     constexpr uint32_t kX = 0x5C, kY = 0x60; // signed words: in the stage, y up from the floor
     constexpr uint32_t kAnimation = 0x90; // long: the move's first animation frame (a frame record in the program)
     constexpr uint32_t kSet = 0xAC;      // word: the box set of this frame (its animation frame's word at +0x0C)
-    constexpr uint32_t kFlags = 0xB0;    // byte: 0x80 standing free, 0x20 in a move (from its first frame to its last)
+    constexpr uint32_t kFlags = 0xB0;    // byte: 0x80 standing free, 0x20 in a move (from its first frame to its last; in
+                                         // Heritage for the Future not through the hit stop of its hit)
+    constexpr uint32_t kMoving = 0xB2;   // byte: 1 from a move's first frame until its recovery
+    constexpr uint32_t kPhase = 0xB9;    // byte: 0x0A in some moves' startup, 3 through their recovery, else 0
     constexpr uint32_t kSets = 0xCC;     // long: the box sets
     constexpr uint32_t kBoxes = 0xD4;    // long: the boxes
     constexpr uint32_t kGuarding = 0xE5; // byte: 0 while the reaction is to a guarded hit, 1 to a hit
@@ -147,7 +150,7 @@ namespace {
             const bool reeling = Ram8(base + kReaction) != 0;
             view.control = reeling ? fight::StepView::Reeling : fight::StepView::Own;
             view.frozen = Ram8(base + TheFacts().freeze) != 0;
-            view.attacking = (Ram8(base + kFlags) & 0x20) != 0;
+            view.attacking = (Ram8(base + kFlags) & 0x20) != 0 || Ram8(base + kMoving) != 0 || Ram8(base + kPhase) != 0;
             view.jumping = Signed16(base + kY) > 0;
             view.attackOut = AttackOut(base) || (StandOut(p) && AttackOut(f.stand[p]));
             view.canAct = !reeling && !view.attacking && !view.jumping && !view.frozen;
