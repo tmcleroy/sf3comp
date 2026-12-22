@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of sf3comp.
-# The everyday commands, the same in every recomp port (cps2recomp's, spelunkomp's, neogecomp's, naomicomp's), over
+# The everyday commands, the same in every recomp port (cps2recomp's, spelunkomp's, neogecomp's), over
 # the scripts in cps3recomp/tools/ and tools/ (docs/BUILDING.md). A game's program is built with its translated code
 # when work/<id>/gen holds it (make translate: made from your own ROM set), and without it otherwise: then it runs the
 # game in the SH-2 interpreter.
