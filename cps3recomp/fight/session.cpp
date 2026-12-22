@@ -356,9 +356,14 @@ void Frame(Machine &machine) {
     }
     const bool readout = FeatureOn("damage_readout"), refill = FeatureOn("health_refill"), inputs = FeatureOn("input_display");
     for (int n = 0; n < 2; n++) {
-        const uint8_t health = Ram8(d.player[n] + d.health);
-        if (refill && g_combos.Since(n) > kRefillAfter && health < d.healthFull && g_frames.Now(n) == fight::Doing::Free) {
-            SetRam8(d.player[n] + d.health, d.healthFull);
+        const unsigned health = d.healthOf ? d.healthOf(n) : Ram8(d.player[n] + d.health);
+        const unsigned most = d.healthMost ? d.healthMost(n) : d.healthFull;
+        if (refill && g_combos.Since(n) > kRefillAfter && health < most && g_frames.Now(n) == fight::Doing::Free) {
+            if (d.setHealth) {
+                d.setHealth(n, most);
+            } else {
+                SetRam8(d.player[n] + d.health, static_cast<uint8_t>(most));
+            }
         }
         if (readout) {
             g_combos.Hud(n, lines, 0.17f, true, {}, false);
