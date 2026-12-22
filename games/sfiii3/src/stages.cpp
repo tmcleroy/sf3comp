@@ -191,19 +191,25 @@ namespace {
     // 3rd Strike's (no pieces of it in front), and its music plays. Its code runs in the interpreter (no translation of
     // it is linked).
     struct Foreign {
-        uint32_t stageAt;              // byte: the stage's number, taken as its fight is set up
+        // Its stage's number, put where its fight's setup takes it from: a byte (Red Earth's); or (JoJo's) its stage
+        // tables' pointers (`tables` of them: the game picks a stage at random from one of them, by its mode and the
+        // characters), each pointed at `buffer`, `bufferSize` bytes of RAM the game leaves alone, all the number
+        uint32_t stageAt = 0;
+        uint32_t stageTables = 0, buffer = 0;
+        int tables = 0, bufferSize = 0;
         uint32_t credits;              // byte: its credits (kept at 2: no coin needed)
         uint32_t joined;               // byte: bit 0 player 1 has come in, bit 1 player 2
-        uint32_t scene, round;         // bytes: its scene (`fightScene` in a fight) and its round's step (`fought` fought)
-        uint8_t fightScene, fought;
+        uint32_t scene, round;         // bytes: its scene (`selectScene` choosing characters, `fightScene` in a fight)
+        uint8_t selectScene, fightScene, fought; // and its round's step (`fought` fought)
         uint32_t players[2];           // the fighters' records
         uint32_t x, health;            // a record's place across (word, the stage's) and its health (word)
-        uint32_t clock, tickLeft, tick; // words: its clock (BCD, held at `clockFull`) and its frames to the next second
-                                       // (held at its reload, `tick`'s)
+        uint32_t clock;                // its clock, held at `clockFull`: a word (BCD), or a byte (`clockByte`)
         uint16_t clockFull;
+        bool clockByte = false;
+        uint32_t tickLeft = 0, tick = 0; // words: its frames to the next second (held at its reload, `tick`'s); 0 none
         uint32_t cameraLeft;           // signed word: its picture's left edge in the stage (its middle less 192)
-        int left[16], right[16];       // its camera's middle's ends, by stage (measured: its fighters put at each end)
-        uint32_t fighterFrom;          // its fighters' objects: palettes from this one (the stage's are below it)
+        int left[48], right[48];       // its camera's middle's ends, by stage (measured: its fighters put at each end)
+        uint32_t fighterFrom, fighterTo = 0x200; // its fighters' objects: these palettes (the stage's the rest)
     };
     // Red Earth's (games/redearthn/src/training.cpp has these addresses and how they were found; the stage's number
     // 0x020606E7 by putting values there before a fight: 0-9 its stages, 8 the bonus stage of targets, from 10 none). Its
@@ -211,11 +217,44 @@ namespace {
     // (fighters put far left, then far right, for 250 frames each). Its fighters' palettes from 0x80 (Leo 0xB8 and 0xBA,
     // its shadows 0xBF, Hauzer 0x11C), its stage's below (its layers' pieces 0x55-0x61, its water's 0x30, sparks 0x26).
     const Foreign kRedEarthFacts = {
-        0x020606E7, 0x02000A10, 0x020606EA, 0x020606DB, 0x020606DF, 2, 4, {0x0206A784, 0x0206AA04}, 0x0C, 0xBC,
-        0x02060700, 0x0206A76C, 0x0206B4CA, 0x0099, 0x02051C54,
-        {256, 256, 256, 256, 256, 248, 256, 256, 256, 365}, {768, 768, 768, 768, 768, 760, 768, 768, 768, 673}, 0x80,
+        .stageAt = 0x020606E7, .credits = 0x02000A10, .joined = 0x020606EA, .scene = 0x020606DB, .round = 0x020606DF,
+        .selectScene = 3, .fightScene = 2, .fought = 4, .players = {0x0206A784, 0x0206AA04}, .x = 0x0C, .health = 0xBC,
+        .clock = 0x02060700, .clockFull = 0x0099, .tickLeft = 0x0206A76C, .tick = 0x0206B4CA, .cameraLeft = 0x02051C54,
+        .left = {256, 256, 256, 256, 256, 248, 256, 256, 256, 365}, .right = {768, 768, 768, 768, 768, 760, 768, 768, 768, 673},
+        .fighterFrom = 0x80,
     };
     const StageGame kRedEarth = {"redearthn", {}, {}, 0, 0, 0, 0, {}, {}, 0, {}, 0, 0, nullptr, 80, &kRedEarthFacts};
+    // JoJo's Bizarre Adventure: Heritage for the Future's (games/jojoban/src/facts.cpp has the addresses of its
+    // variables and records). Its stage: the byte 0x02031459, written as its match begins (its scene 3) from one of its
+    // stage tables, eight 26 rows of 8 in its program (0x06216D8A on, 0xD0 apart) its pointers to which are in RAM at
+    // 0x0200E8E8: a random entry of the row of a character (0x06181B90), its stage's graphics loaded at once from it
+    // (so the byte itself put there gives the stage's layout with the old stage's graphics). Its numbers 0x00-0x29: many
+    // are another time of day of the same place (0x13-0x15 the helicopter by day, at sunset, at dusk), 0x1F none whole,
+    // 0x20 the story's map. RAM from 0x0207150C on, 60 KB, is 0 throughout (attract, choosing, fights): the buffer.
+    // Its camera's left edge, its fighters put far left then far right for 400 frames each: 3 to 381 on its rooms
+    // (0x00 to 397), 64-576 (0x03), 48-576 (0x0E), 48-592 (0x0A, 0x0F), 80-560 (0x07), 48-848 (0x08), 56-840 (0x26), each
+    // a round's start in its middle; on its open places no end but -93 at the left, the camera's own (the round's start
+    // put in the middle of a range from there; 0x14 as 0x13, the same place). Its fighters' palettes 0x000-0x0FF (SFIII3_STAGE_PALETTES:
+    // 0x000, 0x011, 0x2A, 0x43, all gone with them), its stage's 0x180.
+    constexpr int kJoJoLeft(int left) {
+        return left + 192;
+    }
+    const Foreign kJoJoFacts = {
+        .stageTables = 0x0200E8E8, .buffer = 0x02076000, .tables = 8, .bufferSize = 26 * 8, .credits = 0x020713A8,
+        .joined = 0x020314AA, .scene = 0x02031452, .round = 0x02031453, .selectScene = 2, .fightScene = 3, .fought = 1,
+        .players = {0x0203488C, 0x02034CAC}, .x = 0x5C, .health = 0x140, .clock = 0x020314B4, .clockFull = 99,
+        .clockByte = true, .cameraLeft = 0x0203145C,
+        .left = {kJoJoLeft(3), kJoJoLeft(3), kJoJoLeft(-93), kJoJoLeft(64), kJoJoLeft(3), kJoJoLeft(-93), kJoJoLeft(3), kJoJoLeft(80),
+                 kJoJoLeft(48), kJoJoLeft(-93), kJoJoLeft(48), kJoJoLeft(-93), kJoJoLeft(-93), 0, kJoJoLeft(48), kJoJoLeft(48),
+                 kJoJoLeft(-93), kJoJoLeft(-93), 0, kJoJoLeft(-93), kJoJoLeft(-93), 0, kJoJoLeft(-93), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 kJoJoLeft(-93), 0, 0, 0, 0, kJoJoLeft(56)},
+        .right = {kJoJoLeft(397), kJoJoLeft(381), kJoJoLeft(477), kJoJoLeft(576), kJoJoLeft(381), kJoJoLeft(605), kJoJoLeft(381),
+                  kJoJoLeft(560), kJoJoLeft(848), kJoJoLeft(605), kJoJoLeft(592), kJoJoLeft(605), kJoJoLeft(605), 0, kJoJoLeft(576),
+                  kJoJoLeft(592), kJoJoLeft(733), kJoJoLeft(477), 0, kJoJoLeft(605), kJoJoLeft(605), 0, kJoJoLeft(605), 0, 0, 0, 0, 0, 0, 0, 0,
+                  0, 0, kJoJoLeft(605), 0, 0, 0, 0, kJoJoLeft(840)},
+        .fighterFrom = 0x000, .fighterTo = 0x100,
+    };
+    const StageGame kJoJo = {"jojoban", {}, {}, 0, 0, 0, 0, {}, {}, 0, {}, 0, 0, nullptr, 80, &kJoJoFacts};
     // (a choice's stage: the one fought on in 3rd Strike, as that game has it: both number their stages as 3rd Strike
     // numbers its characters (Gill 0, Alex 1...: seen in their own one-player games, the opponent's stage number and
     // name), New Generation's 0-12 and 2nd Impact's 0-14; the characters they have not, 3rd Strike's own stage)
@@ -238,15 +277,20 @@ namespace {
         // (Red Earth's, by its numbers: its 8 is the bonus stage of targets, left out)
         {&kRedEarth, 0}, {&kRedEarth, 1}, {&kRedEarth, 2}, {&kRedEarth, 3}, {&kRedEarth, 4}, {&kRedEarth, 5}, {&kRedEarth, 6},
         {&kRedEarth, 7}, {&kRedEarth, 9},
+        // (JoJo's: Heritage for the Future's places, one time of day of each, by its numbers; the helicopter at sunset, by
+        // day too like the open desert for checkviewer.sh to tell them apart)
+        {&kJoJo, 0x00}, {&kJoJo, 0x01}, {&kJoJo, 0x02}, {&kJoJo, 0x03}, {&kJoJo, 0x04}, {&kJoJo, 0x05}, {&kJoJo, 0x06},
+        {&kJoJo, 0x07}, {&kJoJo, 0x08}, {&kJoJo, 0x09}, {&kJoJo, 0x0A}, {&kJoJo, 0x0B}, {&kJoJo, 0x0C}, {&kJoJo, 0x0E},
+        {&kJoJo, 0x0F}, {&kJoJo, 0x10}, {&kJoJo, 0x11}, {&kJoJo, 0x14}, {&kJoJo, 0x16}, {&kJoJo, 0x21}, {&kJoJo, 0x26},
         // (not on the menu: 3rd Strike's own stages behind its fighters, for the modes: kOwnFirst on)
         {&kThirdStrike, 0}, {&kThirdStrike, 1}, {&kThirdStrike, 2}, {&kThirdStrike, 3}, {&kThirdStrike, 4}, {&kThirdStrike, 5},
         {&kThirdStrike, 6}, {&kThirdStrike, 7}, {&kThirdStrike, 8}, {&kThirdStrike, 9}, {&kThirdStrike, 10}, {&kThirdStrike, 11},
         {&kThirdStrike, 12}, {&kThirdStrike, 13}, {&kThirdStrike, 14}, {&kThirdStrike, 15}, {&kThirdStrike, 16}, {&kThirdStrike, 17},
         {&kThirdStrike, 18}, {&kThirdStrike, 19}, {&kThirdStrike, 20},
     };
-    constexpr int kOwnFirst = 40;
+    constexpr int kOwnFirst = 61;
     constexpr int kOpponentsFirst = 29; // (the choices from 1 up to it: every stage of the two games, by number)
-    constexpr int kRedEarthFirst = 31, kRedEarthStages = 9; // (then the opponent's two, then Red Earth's)
+    constexpr int kForeignFirst = 31; // (then the opponent's two, then Red Earth's and JoJo's, to kOwnFirst)
     // (by whose stage it is: both games number their stages as 3rd Strike numbers its characters; New Generation has no
     // Hugo, and its stage 6 is a beer festival)
     const char *const kNames[] = {
@@ -262,6 +306,12 @@ namespace {
         "Red Earth: waterfall ruins", "Red Earth: burning village", "Red Earth: ice cliffs", "Red Earth: red canyon",
         "Red Earth: temple of pillars", "Red Earth: mossy ruins", "Red Earth: desert gate", "Red Earth: starlit throne",
         "Red Earth: stone colossus",
+        // (JoJo's too)
+        "JoJo: engine room", "JoJo: office", "JoJo: kitchen", "JoJo: tiger cliff", "JoJo: mansion door", "JoJo: desert town",
+        "JoJo: blue arches", "JoJo: parade float", "JoJo: savanna", "JoJo: open desert", "JoJo: temple gate",
+        "JoJo: street corner", "JoJo: dark cellar", "JoJo: lamplit square", "JoJo: clock tower", "JoJo: night street",
+        "JoJo: red moon bridge", "JoJo: crashed helicopter at sunset", "JoJo: moon over the sea", "JoJo: ruined house",
+        "JoJo: DIO's hall",
     };
     static_assert(std::size(kNames) == kOwnFirst, "a name for every choice on the menu");
 
@@ -477,12 +527,17 @@ namespace {
     // The stage board's stage: all but its fighters (6 bits a pixel and a palette below 0x40: New Generation's 0x08 and
     // 0x10, 2nd Impact's 0x00 and 0x18) and their shadows (palette 0, blending). Its stage's people and things have
     // palettes from 0x40 (or 8 bits a pixel); its HUD is in the text layer, not drawn.
+    // (debugging aid, SFIII3_STAGE_PALETTES=1: a foreign game's objects drawn, by palette, every 300 frames: which are
+    // its stage's and which its fighters' (`fighterFrom`))
+    uint32_t g_foreignPalettes[0x200];
     bool StageWords(uint32_t v1, uint32_t v3) {
         if (kChoices[g.loaded].game == &kThirdStrike) {
             return OwnStageWords(v1, v3);
         }
         if (const Foreign *f = kChoices[g.loaded].game->foreign) {
-            return (v3 & 3) == 0 || (v1 & 0x1FF) < f->fighterFrom; // (its tilemaps, and its objects but its fighters')
+            g_foreignPalettes[v1 & 0x1FF] += (v3 & 3) != 0;
+            const uint32_t palette = v1 & 0x1FF;
+            return (v3 & 3) == 0 || palette < f->fighterFrom || palette >= f->fighterTo; // (its tilemaps, and its objects but its fighters')
         }
         const uint32_t palette = v1 & 0x1FF;
         const bool sixBits = (v1 >> 9) & 1, blend = (v1 >> 10) & 1;
@@ -545,18 +600,20 @@ namespace {
 #else
         RomList list;
         list.set = game.set;
-        const bool ng = game.set == std::string("sfiiin"), re = game.foreign == &kRedEarthFacts;
-        list.bios = ParseRomFiles(ng ? GAME_STAGE_NG_BIOS : re ? GAME_STAGE_RE_BIOS : GAME_STAGE_2I_BIOS);
+        const bool ng = game.set == std::string("sfiiin"), re = game.foreign == &kRedEarthFacts, jj = game.foreign == &kJoJoFacts;
+        list.bios = ParseRomFiles(ng ? GAME_STAGE_NG_BIOS : re ? GAME_STAGE_RE_BIOS : jj ? GAME_STAGE_JJ_BIOS : GAME_STAGE_2I_BIOS);
         const char *ngSimm[7] = {"", GAME_STAGE_NG_SIMM1, GAME_STAGE_NG_SIMM2, GAME_STAGE_NG_SIMM3, GAME_STAGE_NG_SIMM4, GAME_STAGE_NG_SIMM5,
                                  GAME_STAGE_NG_SIMM6};
         const char *iiSimm[7] = {"", GAME_STAGE_2I_SIMM1, GAME_STAGE_2I_SIMM2, GAME_STAGE_2I_SIMM3, GAME_STAGE_2I_SIMM4, GAME_STAGE_2I_SIMM5,
                                  GAME_STAGE_2I_SIMM6};
         const char *reSimm[7] = {"", GAME_STAGE_RE_SIMM1, GAME_STAGE_RE_SIMM2, GAME_STAGE_RE_SIMM3, GAME_STAGE_RE_SIMM4, GAME_STAGE_RE_SIMM5,
                                  GAME_STAGE_RE_SIMM6};
+        const char *jjSimm[7] = {"", GAME_STAGE_JJ_SIMM1, GAME_STAGE_JJ_SIMM2, GAME_STAGE_JJ_SIMM3, GAME_STAGE_JJ_SIMM4, GAME_STAGE_JJ_SIMM5,
+                                 GAME_STAGE_JJ_SIMM6};
         for (int n = 1; n <= 6; n++) {
-            list.simm[n] = ParseRomFiles(ng ? ngSimm[n] : re ? reSimm[n] : iiSimm[n]);
+            list.simm[n] = ParseRomFiles(ng ? ngSimm[n] : re ? reSimm[n] : jj ? jjSimm[n] : iiSimm[n]);
         }
-        list.programEnciphered = ng || re; // (2nd Impact's data is not)
+        list.programEnciphered = ng || re || jj; // (2nd Impact's data is not)
         auto set = std::make_unique<RomSet>();
         std::string error;
         // (the set the player chose for that game in the collection's launcher, which says it: --guest)
@@ -837,8 +894,18 @@ namespace {
         const auto word = [&](uint32_t at) { return static_cast<int16_t>(Word(ram, at)); };
         if (!g.fought) {
             ram[f.credits & 0x7FFFF] = 2;
-            if (number >= 0) {
+            if (number >= 0 && f.stageAt) {
                 ram[f.stageAt & 0x7FFFF] = static_cast<uint8_t>(number);
+            }
+            if (number >= 0 && f.stageTables) {
+                for (int t = 0; t < f.tables; t++) {
+                    uint8_t *at = ram + ((f.stageTables + 4u * t) & 0x7FFFF);
+                    at[0] = static_cast<uint8_t>(f.buffer >> 24);
+                    at[1] = static_cast<uint8_t>(f.buffer >> 16);
+                    at[2] = static_cast<uint8_t>(f.buffer >> 8);
+                    at[3] = static_cast<uint8_t>(f.buffer);
+                }
+                memset(ram + (f.buffer & 0x7FFFF), number, f.bufferSize);
             }
             const uint8_t joined = ram[f.joined & 0x7FFFF];
             const bool press = g.frames % 16 < 6;
@@ -850,7 +917,7 @@ namespace {
             } else {
                 inputs = press ? 0x1010u : 0; // (both light punches: a character each, then "no" to the password's question)
                 // (both in, no stage taken yet: kept for its game, and its next trip to another stage begun from here)
-                if (&stage == machine.StageBoard() && g_base.game != &game && ram[f.scene & 0x7FFFF] == 3) {
+                if (&stage == machine.StageBoard() && g_base.game != &game && ram[f.scene & 0x7FFFF] == f.selectScene) {
                     g_keepBaseNow = true;
                 }
             }
@@ -867,12 +934,18 @@ namespace {
             return;
         }
         g.inFight++;
-        SetWord(ram, f.clock, f.clockFull);
-        SetWord(ram, f.tickLeft, Word(ram, f.tick));
+        if (f.clockByte) {
+            ram[f.clock & 0x7FFFF] = static_cast<uint8_t>(f.clockFull);
+        } else {
+            SetWord(ram, f.clock, f.clockFull);
+        }
+        if (f.tickLeft) {
+            SetWord(ram, f.tickLeft, Word(ram, f.tick));
+        }
         for (int p = 0; p < 2; p++) {
             SetWord(ram, f.players[p] + f.health, g.full[p]);
         }
-        const int at = std::clamp(number, 0, 15);
+        const int at = std::clamp(number, 0, static_cast<int>(std::size(f.left)) - 1);
         const int margin = machine.WideMargin();
         int lo = f.left[at] + margin, hi = f.right[at] - margin;
         if (hi < lo) {
@@ -901,6 +974,17 @@ namespace {
         SetWord(ram, f.cameraLeft, theirs - 192);
         g.given = theirs;
         g.lastCamera = word(f.cameraLeft) + 192;
+        static const bool palettes = getenv("SFIII3_STAGE_PALETTES") != nullptr;
+        if (palettes && g.frames % 300 == 0) {
+            fprintf(stderr, "stage palettes:");
+            for (int p = 0; p < 0x200; p++) {
+                if (g_foreignPalettes[p]) {
+                    fprintf(stderr, " %03X:%u", p, g_foreignPalettes[p]);
+                }
+            }
+            fprintf(stderr, "\n");
+            std::fill(std::begin(g_foreignPalettes), std::end(g_foreignPalettes), 0u);
+        }
         // (debugging aid, SFIII3_STAGE_CAMERA=1: the camera given, and what its frame before left)
         static const bool log = getenv("SFIII3_STAGE_CAMERA") != nullptr;
         if (log && g.frames % 60 == 0) {
@@ -2837,8 +2921,8 @@ void StageChosen(int choice) {
 // mode is on (0: none). (Until 2026-11-11 those rows had 3rd Strike's stages only: the play-test's "can't select guest
 // stages in tag team battle".)
 namespace {
-    // A row's guest stage (GuestStageNames' from 1: every stage of New Generation and 2nd Impact, then Red Earth's) as a
-    // choice; 0 none
+    // A row's guest stage (GuestStageNames' from 1: every stage of New Generation and 2nd Impact, then Red Earth's and
+    // JoJo's) as a choice; 0 none
     int GuestChoice(int row) {
         if (row <= 0) {
             return 0;
@@ -2846,8 +2930,8 @@ namespace {
         if (row < kOpponentsFirst) {
             return row;
         }
-        const int re = row - kOpponentsFirst;
-        return re < kRedEarthStages ? kRedEarthFirst + re : 0;
+        const int foreign = kForeignFirst + row - kOpponentsFirst;
+        return foreign < kOwnFirst ? foreign : 0;
     }
 } // namespace
 void StageForMode(int choice) {
@@ -2859,7 +2943,7 @@ std::vector<const char *> GuestStageNames() {
     for (int c = 1; kGuests && c < kOpponentsFirst; c++) {
         names.push_back(kNames[c]);
     }
-    for (int c = kRedEarthFirst; kGuests && c < kRedEarthFirst + kRedEarthStages; c++) {
+    for (int c = kForeignFirst; kGuests && c < kOwnFirst; c++) {
         names.push_back(kNames[c]);
     }
     return names;
@@ -3024,9 +3108,9 @@ void RegisterStages(Game &game) {
         names.insert(names.end(), std::begin(kNames) + 1, std::end(kNames));
         game.features.push_back({"stage", "Stage", "Stage",
                                  "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
-                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's, 2nd Impact's or Red Earth's, "
-                                 "drawn by running that game beside this one (its set chosen in the launcher, or beside this one's: sfiiin, "
-                                 "sfiii2n and redearthn, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to "
+                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's, 2nd Impact's, Red Earth's or "
+                                 "JoJo's (Heritage for the Future), drawn by running that game beside this one (its set chosen in the "
+                                 "launcher, or beside this one's: sfiiin, sfiii2n, redearthn and jojoban, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to "
                                  "reach its stage after it is chosen. The opponent's: each fight on that game's stage of the character whose "
                                  "stage 3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
                                  kFeatureMenuChoices, names});

@@ -59,7 +59,7 @@ it can use). A game is listed when its program is beside the launcher.
   `launcher.ini` the first time the collection starts (with its Widescreen and Full screen switches).
 - **Order.** `collection_order` in a `game.cfg` (lowest first), then the date in the set's name. 3rd Strike is first:
   the launcher's keys and buttons, shared by the three games, are read from the first game's `settings.ini`.
-- **Stages.** 3rd Strike is started with `--guest sfiiin=PATH --guest sfiii2n=PATH --guest redearthn=PATH` for the sets
+- **Stages.** 3rd Strike is started with `--guest sfiiin=PATH --guest sfiii2n=PATH --guest redearthn=PATH --guest jojoban=PATH` for the sets
   chosen on those games' pages (`guests` in its `game.cfg`); without them it looks beside its own set, as before.
 - **Tests.** `SF3COMP_HOME=folder` keeps everything in that folder (the launcher's `launcher.ini`, and a folder for
   each game named by its id) and never touches the player's; `sf3comp-launcher --screenshot PREFIX` draws each
