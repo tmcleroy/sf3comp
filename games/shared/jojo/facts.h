@@ -43,10 +43,10 @@ struct Facts {
     uint32_t roundStep;
     // Bytes of a bit for each player (bit 0 player 1): those who have come in, those who have chosen a fighter
     uint32_t joined, chosen;
-    // Signed words: where in the stage the picture's left edge is, and its bottom
+    // Signed words: where in the stage the picture's left edge is, and its height (`cameraYRest` with the camera at its
+    // lowest, where the floor is on the picture's line `floorLine`)
     uint32_t cameraX, cameraY;
-    // The picture's line the floor is on, the camera at its lowest
-    int floorLine;
+    int cameraYRest, floorLine;
 };
 
 const Facts &TheFacts();

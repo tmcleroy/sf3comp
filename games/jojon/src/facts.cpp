@@ -37,7 +37,8 @@ const Facts &TheFacts() {
         .chosen = 0x0202ED04,
         .cameraX = 0x0202D058,
         .cameraY = 0x0202D05C,
-        .floorLine = 200,
+        .cameraYRest = 252,
+        .floorLine = 204,
     };
     return facts;
 }

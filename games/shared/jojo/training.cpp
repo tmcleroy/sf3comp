@@ -27,7 +27,7 @@ namespace {
     using jojo::TheFacts;
 
     // In a record (JoJo's Venture's; Heritage for the Future's the same)
-    constexpr uint32_t kFacing = 0x0D;   // byte: 0 the boxes as they are (facing right), else mirrored
+    constexpr uint32_t kFacing = 0x0D;   // byte: 0 facing left (the boxes as they are), else facing right (mirrored)
     constexpr uint32_t kStandOn = 0x36;  // byte (a player's): its Stand is out
     constexpr uint32_t kX = 0x5C, kY = 0x60; // signed words: in the stage, y up from the floor
     constexpr uint32_t kAnimation = 0x90; // long: the move's first animation frame (a frame record in the program)
@@ -87,7 +87,7 @@ namespace {
             return;
         }
         const jojo::Facts &f = TheFacts();
-        const int cameraX = Signed16(f.cameraX), cameraY = f.cameraY ? Signed16(f.cameraY) : 0;
+        const int cameraX = Signed16(f.cameraX), cameraY = f.cameraY ? Signed16(f.cameraY) - f.cameraYRest : 0;
         struct One {
             uint32_t word;
             fight::BoxKind kind;
@@ -202,7 +202,7 @@ void RegisterTraining(Game &) {
         const jojo::Facts &facts = TheFacts();
         return !TrainingInRound() && (Ram8(facts.joined) & 3) != 0 && (Ram8(facts.chosen) & 3) != 3;
     };
-    d.facingLeft = [](int p) { return Ram8(Player(p) + kFacing) != 0; };
+    d.facingLeft = [](int p) { return Ram8(Player(p) + kFacing) == 0; };
     d.hud = Hud;
     d.features.push_back({"hit_boxes", session::kPage, "Hit boxes",
                           "Each fighter's boxes over the picture, and its Stand's: blue where it can be hit, red where it hits, green "
