@@ -58,7 +58,22 @@ build_programs() {
             exit 1
         fi
     done
-    (cd "$ROOT" && B="$build" GB="$build/games" VERSION="$VERSION" UPDATE_REPO="$UPDATE_REPO" sh cps3recomp/tools/collection.sh "$@")
+    setup_ccache "$(basename "$build")"
+    (cd "$ROOT" && B="$build" GB="$build/games" VERSION="$VERSION" UPDATE_REPO="$UPDATE_REPO" sh cps3recomp/tools/collection.sh \
+        $CCACHE_ARGS "$@")
+}
+# ccache across releases, per target, shared by every tree of this repository (CCACHE_BASE, by default
+# ~/.cache/sf3comp/ccache, where `make`'s is too, as dev: a release built in a new worktree finds what the last one
+# compiled; cps2recomp's layout). CI keeps its own (the launchers and the folder it caches are its workflow's).
+setup_ccache() {
+    CCACHE_ARGS=""
+    if command -v ccache >/dev/null 2>&1 && [ "${NO_CCACHE:-}" != 1 ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
+        export CCACHE_DIR="${CCACHE_BASE:-$HOME/.cache/sf3comp/ccache}/$1"
+        export CCACHE_BASEDIR="${CCACHE_BASEDIR:-$ROOT}"
+        export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-4G}"
+        mkdir -p "$CCACHE_DIR"
+        CCACHE_ARGS="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+    fi
 }
 copy_programs() { # from $1 into $2 (the end of a program's name: $3)
     for game in $GAMES; do
