@@ -531,6 +531,10 @@ void RegisterPortFeatures() {
             choices.push_back("Dreamcast arranged");
         }
         TheGame().features.push_back({"custom_soundtrack", "Sound", "Custom soundtrack", about.c_str(), kFeatureEnhanced, choices});
+        TheGame().features.push_back({"custom_soundtrack_volume", "Sound", "Custom music volume",
+                                      "How loud your own music plays beside the game's sound effects and voices, on top of any volume in "
+                                      "soundtrack.ini.",
+                                      recomp::kFeatureSlider, {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}});
     }
 }
 
@@ -947,6 +951,7 @@ bool Port::DreamcastThere() {
 
 // The feature switched on or off (in the menu, or at the start): the folder looked in again
 void Port::SoundtrackFollow() {
+    soundtrack.percent = TheGame().songCount ? 100 - 10 * std::clamp(FeatureValue("custom_soundtrack_volume"), 0, 10) : 100;
     const int value = TheGame().songCount ? FeatureValue("custom_soundtrack") : 0;
     if (value == soundtrackValue) {
         return;

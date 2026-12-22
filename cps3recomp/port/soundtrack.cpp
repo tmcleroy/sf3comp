@@ -387,7 +387,7 @@ void SoundtrackPlayer::Make(const Soundtrack::State &state, bool heard, std::vec
     }
     size_t wanted = static_cast<size_t>(due - m_made);
     m_made = due;
-    const float target = static_cast<float>(volume / 100.0 * m_files[m_song].volume / 100.0 * (state.level / double(Soundtrack::kFull)) *
+    const float target = static_cast<float>(percent / 100.0 * volume / 100.0 * m_files[m_song].volume / 100.0 * (state.level / double(Soundtrack::kFull)) *
                                             (state.allLevel / double(Soundtrack::kFull)));
     const size_t total = wanted;
     const float from = m_gain;
@@ -465,13 +465,17 @@ void SoundtrackPlayer::Playlist(const Soundtrack::State &state, bool heard, std:
     m_carry += m_rate / cps3recomp::Machine::kFramesPerSecond;
     size_t wanted = static_cast<size_t>(m_carry);
     m_carry -= static_cast<double>(wanted);
-    const float gain = static_cast<float>(volume / 100.0 * (state.allLevel / double(Soundtrack::kFull)));
+    // (gone to over the frame: no click as the volume is changed)
+    const float target = static_cast<float>(percent / 100.0 * volume / 100.0 * (state.allLevel / double(Soundtrack::kFull)));
+    const float from = m_gain;
+    const size_t total = wanted;
     float buffer[kChunk * 8];
     const int channels = m_decoder->channels;
     out.reserve(wanted * 2);
     while (wanted) {
         const size_t got = channels <= 8 ? m_decoder->Read(buffer, std::min(wanted, kChunk)) : 0;
         for (size_t n = 0; n < got; n++) {
+            const float gain = from + (target - from) * static_cast<float>(out.size() / 2 + 1) / static_cast<float>(total);
             const float left = buffer[n * channels];
             out.push_back(left * gain);
             out.push_back((channels > 1 ? buffer[n * channels + 1] : left) * gain);
@@ -483,6 +487,7 @@ void SoundtrackPlayer::Playlist(const Soundtrack::State &state, bool heard, std:
             break;
         }
     }
+    m_gain = target;
 }
 
 std::string SongList(const Soundtrack &tap) {
