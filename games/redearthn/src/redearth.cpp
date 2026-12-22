@@ -5,8 +5,10 @@
 // (each found in this set's RAM, as said beside it).
 #include "game.h"
 #include "session.h"
+#include "state.h"
 #include "system.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace cps3recomp {
@@ -27,6 +29,22 @@ namespace {
     constexpr uint64_t kOpening = 720;
 
     bool g_skipping = false; // (follows the frame number alone: nothing a save state need hold)
+
+    // Each fighter's health, a word (player 1's, then the other's: in a one-player game, the boss's). Found by pinning
+    // each word of the gauges' block (0x0206A6E0 on) low in a fight of made-up play: with this one at 8 player 1 is
+    // knocked out at once, with the other the boss is. 0 between rounds; set as the round begins (frame 1665 of that
+    // run: Tessa at level 1 296, Hydron 320) and going down with each hit. A player's grows with the level, so a
+    // fighter's full health is what the round began with
+    constexpr uint32_t kHealth[2] = {0x0206A840, 0x0206AAC0};
+    // The round's clock, a word of BCD (0x0199 as a round against a boss begins, 0x0099 in a fight between two players:
+    // 199, 188, 177... and 99, 79, 57 in the pictures)
+    constexpr uint32_t kClock = 0x02060700;
+
+    // What the cheats keep (in save states): each fighter's health as its round began
+    struct {
+        uint16_t full[2];
+        uint16_t clock; // (the round's clock as it began)
+    } g = {};
 
     // The settings EEPROM's bytes, as the board's test menu keeps them (the game's bytes high first in each word; the
     // block and its copy 0x30 on). Each found by changing it in the test menu (Configuration > System, > Game), saving,
@@ -62,6 +80,36 @@ namespace {
         }
     }
 
+    void Cheats() {
+        bool inRound = false;
+        for (int p = 0; p < 2; p++) {
+            const uint16_t health = Ram16(kHealth[p]);
+            if (health == 0) {
+                g.full[p] = 0; // (between rounds)
+                continue;
+            }
+            inRound = true;
+            if (health > g.full[p]) {
+                g.full[p] = health; // (the round's start, or health given back)
+            }
+            if (FeatureOn("one_hit") && health < g.full[p]) {
+                SetRam16(kHealth[p], 0);
+            }
+            if (FeatureOn(p == 0 ? "no_damage" : "no_damage_2")) {
+                SetRam16(kHealth[p], g.full[p]);
+            }
+        }
+        const uint16_t clock = Ram16(kClock);
+        g.clock = inRound ? std::max(g.clock, clock) : 0;
+        if (FeatureOn("infinite_time") && inRound && clock > 0 && clock < g.clock) {
+            SetRam16(kClock, g.clock);
+        }
+    }
+
+    void State(Archive &ar) {
+        ar.Pod(g);
+    }
+
     void BeforeFrame(Machine &m) {
         // (every frame, not only the first: what is read from the cartridge as the game goes on, online and after a
         // state is loaded, is then the region chosen too)
@@ -79,6 +127,7 @@ namespace {
             }
         }
         MusicBeforeFrame(m);
+        Cheats();
         if (FeatureOn("free_play") && Ram8(kCredits) < 2) {
             SetRam8(kCredits, 2); // (two: a second player can always join)
         }
@@ -92,6 +141,10 @@ void RegisterGame() {
                              "The board's start-up (its memory checks, the region's warning and Capcom's logo) runs unseen, so the game "
                              "shows from its opening in about two seconds.",
                              kFeatureEnhanced});
+    game.features.push_back({"no_damage", "Cheats", "No damage", "Player 1's health does not go down."});
+    game.features.push_back({"no_damage_2", "Cheats", "No damage, player 2", "Player 2's health does not go down (the boss's, in a one-player game)."});
+    game.features.push_back({"one_hit", "Cheats", "One-hit knockouts", "Any hit that does damage takes all the health that is left (both fighters)."});
+    game.features.push_back({"infinite_time", "Cheats", "Infinite time", "The round's clock stands still."});
     game.features.push_back({"board_region", "Board", "Region",
                              "The cartridge's region: the Japanese game (Warzard), say, from the same set (a region's board differs from "
                              "another's only by one byte of its cartridge). The words the game shows and the warning at start-up follow "
@@ -117,6 +170,7 @@ void RegisterGame() {
                              0, {"As the board is set", "On", "Off"}});
     RegisterMusic(game);
     game.beforeFrame = BeforeFrame;
+    game.state = State;
     game.credits = kCredits;
     game.joined = [](int p) { return Ram8(kJoined[p]) == 0xFF; };
 }
