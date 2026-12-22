@@ -40,6 +40,7 @@ const Facts &TheFacts() {
         .cameraYRest = 252,
         .floorLine = 204,
         .freeze = 0x1D1, // (counting 9 down from a light punch landing, on both players)
+        .mode = 0x0202D04E, // (1 at the title, 2 as the fighters are shown, 3 from the match's first round, 5 after its last)
     };
     return facts;
 }

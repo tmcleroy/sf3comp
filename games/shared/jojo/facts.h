@@ -49,6 +49,8 @@ struct Facts {
     int cameraYRest, floorLine;
     // In a record: the byte of the frames of hit stop left (the rest of a record is the same in both games: training.cpp)
     uint32_t freeze;
+    // The game's mode (a byte): 3 while a match is fought, 5 as its result shows
+    uint32_t mode;
 };
 
 const Facts &TheFacts();

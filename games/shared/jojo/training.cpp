@@ -45,6 +45,11 @@ namespace {
     // fill at 104 (0x0613B3D8 in JoJo's Venture)
     constexpr uint32_t kGaugeFill = 0x1E, kGaugeLevels = 0x1F;
     constexpr uint8_t kFillLevel = 104, kMostLevels = 10;
+    // ... and the rounds the player has won in this match (a byte: 0 again as the next match begins)
+    constexpr uint32_t kGaugeWins = 0x1C;
+    // The settings EEPROM's byte of the 2P max round (settings.cpp): 0, 1 or 2 for one, three or five rounds
+    constexpr uint32_t kTwoPlayerRounds = 0x17;
+    constexpr uint8_t kModeMatch = 3; // the mode byte (facts.h) while a match is fought
 
     struct State {
         uint16_t health[2] = {};
@@ -203,7 +208,28 @@ void TrainingState(Archive &ar) {
     session::State(ar);
 }
 
-void RegisterTraining(Game &) {
+// Online sets and win streaks (runtime/game.h): a match of the board's own between two people, from the rounds each
+// has won (the gauge's byte, counted 1 and 2 at the two knock-outs of a two-round match in both games, 0 again as the
+// next begins) against the rounds the board's 2P max round setting makes a match; not in training, against the
+// computer or out of a match
+static int MatchResult() {
+    const jojo::Facts &f = TheFacts();
+    Machine *m = TheMachine();
+    if (!m || !f.mode || session::InSession() || Ram8(f.mode) != kModeMatch || (Ram8(f.joined) & 3) != 3) {
+        return -1;
+    }
+    const uint8_t setting = m->eeprom.words[kTwoPlayerRounds / 4] >> ((3 - kTwoPlayerRounds % 4) * 8) & 0xFF;
+    const int need = setting == 0 ? 1 : setting == 2 ? 3 : 2;
+    for (int p = 0; p < 2; p++) {
+        const uint32_t gauge = Ram32(Player(p) + kGauge);
+        if (gauge >= 0x02000000 && gauge < 0x02080000 && Ram8(gauge + kGaugeWins) >= need) {
+            return p + 1;
+        }
+    }
+    return 0;
+}
+
+void RegisterTraining(Game &game) {
     const jojo::Facts &f = TheFacts();
     session::Description d;
     d.player[0] = f.player[0];
@@ -241,6 +267,7 @@ void RegisterTraining(Game &) {
         standing = Signed16(Player(0) + kY) > 0;
     };
     session::Register(d);
+    game.matchResult = MatchResult;
 }
 
 } // namespace cps3recomp
