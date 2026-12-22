@@ -94,7 +94,8 @@ GAME=<id> bash cps3recomp/tools/check.sh path/to/<set>.zip 6000 1500 # the trans
 ## 5. The launcher's table and the catalog
 
 The launcher's table of games is made from the `game.cfg` files: `python3 cps3recomp/tools/gamecfg.py --collection OUT GAME...`
-writes it, and `cps3recomp/tools/collection.sh` does so for you when it builds the collection. Nothing to edit: a game
+writes it, and the launcher's CMake (`cps3recomp/launcher/CMakeLists.txt`) runs that for you when
+`cps3recomp/tools/collection.sh` builds the collection. Nothing to edit: a game
 shows in the launcher when its program is beside it. To see the table's order, `python3 cps3recomp/tools/gamecfg.py --games`.
 
 The catalog entry is `games/<id>/game.toml`, in the format `cps3recomp/recomp-common/launcher/catalog/README.md`
