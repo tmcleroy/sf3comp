@@ -38,6 +38,11 @@ namespace {
     constexpr uint32_t kGuarding = 0xE5; // byte: 0 while the reaction is to a guarded hit, 1 to a hit
     constexpr uint32_t kReaction = 0xE6; // byte: not 0 while reeling from a hit or a guarded one
     constexpr uint32_t kFreeze = 0x1D1;  // byte: frames of hit stop left
+    constexpr uint32_t kGauge = 0x110;   // long: the player's super gauge, 36 bytes a player (the record's +0x12 its number)
+    // In the super gauge: the fill (a byte, 104 a level) and the levels (a byte): the game stops at 10 levels and the
+    // fill at 104 (0x0613B3D8 in JoJo's Venture)
+    constexpr uint32_t kGaugeFill = 0x1E, kGaugeLevels = 0x1F;
+    constexpr uint8_t kFillLevel = 104, kMostLevels = 10;
 
     struct State {
         uint16_t health[2] = {};
@@ -87,7 +92,9 @@ namespace {
             return;
         }
         const jojo::Facts &f = TheFacts();
-        const int cameraX = Signed16(f.cameraX), cameraY = f.cameraY ? Signed16(f.cameraY) - f.cameraYRest : 0;
+        const int cameraX = Signed16(f.cameraX);
+        // (the camera's height goes round in 512: Heritage for the Future's reads 252 and 764 by turns, at rest)
+        const int cameraY = f.cameraY ? ((Ram16(f.cameraY) - f.cameraYRest + 256) & 511) - 256 : 0;
         struct One {
             uint32_t word;
             fight::BoxKind kind;
@@ -169,6 +176,15 @@ void TrainingBeforeFrame(Machine &m) {
         if (session::NoClock() && f.clock) {
             SetRam8(f.clock, 99);
         }
+        if (session::InSession() && FeatureOn("gauge_refill")) {
+            for (int p = 0; p < 2; p++) {
+                const uint32_t gauge = Ram32(Player(p) + kGauge);
+                if (gauge >= 0x02000000 && gauge < 0x02080000) {
+                    SetRam8(gauge + kGaugeLevels, kMostLevels);
+                    SetRam8(gauge + kGaugeFill, kFillLevel);
+                }
+            }
+        }
     }
     session::BeforeFrame(m);
 }
@@ -208,6 +224,8 @@ void RegisterTraining(Game &) {
                           "Each fighter's boxes over the picture, and its Stand's: blue where it can be hit, red where it hits, green "
                           "its body."});
     d.ownAids.push_back("hit_boxes");
+    d.features.push_back({"gauge_refill", session::kPage, "Gauge refills", "Both players' super gauge kept full: its ten levels."});
+    d.ownAids.push_back("gauge_refill");
     // The dummy's guard: player 1's move starting or able to hit, near enough; standing against an attack from the air
     d.guardView = [](Machine &, bool &inRange, bool &standing) {
         const fight::Doing one = session::Now(0);
