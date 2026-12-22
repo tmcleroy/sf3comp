@@ -37,7 +37,6 @@ namespace {
     constexpr uint32_t kBoxes = 0xD4;    // long: the boxes
     constexpr uint32_t kGuarding = 0xE5; // byte: 0 while the reaction is to a guarded hit, 1 to a hit
     constexpr uint32_t kReaction = 0xE6; // byte: not 0 while reeling from a hit or a guarded one
-    constexpr uint32_t kFreeze = 0x1D1;  // byte: frames of hit stop left
     constexpr uint32_t kGauge = 0x110;   // long: the player's super gauge, 36 bytes a player (the record's +0x12 its number)
     // In the super gauge: the fill (a byte, 104 a level) and the levels (a byte): the game stops at 10 levels and the
     // fill at 104 (0x0613B3D8 in JoJo's Venture)
@@ -129,7 +128,7 @@ namespace {
         const jojo::Facts &f = TheFacts();
         for (int p = 0; p < 2; p++) {
             const uint32_t base = Player(p);
-            const uint8_t freeze = Ram8(base + kFreeze);
+            const uint8_t freeze = Ram8(base + TheFacts().freeze);
             const bool reeling = Ram8(base + kReaction) != 0;
             // (a hit or a guarded one: the hit stop starting on a player reeling)
             if (reeling && freeze != 0 && g.freeze[p] == 0) {
@@ -147,7 +146,7 @@ namespace {
             fight::StepView view;
             const bool reeling = Ram8(base + kReaction) != 0;
             view.control = reeling ? fight::StepView::Reeling : fight::StepView::Own;
-            view.frozen = Ram8(base + kFreeze) != 0;
+            view.frozen = Ram8(base + TheFacts().freeze) != 0;
             view.attacking = (Ram8(base + kFlags) & 0x20) != 0;
             view.jumping = Signed16(base + kY) > 0;
             view.attackOut = AttackOut(base) || (StandOut(p) && AttackOut(f.stand[p]));

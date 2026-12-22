@@ -37,6 +37,7 @@ const Facts &TheFacts() {
         .cameraY = 0x02031460,
         .cameraYRest = 252,
         .floorLine = 204,
+        .freeze = 0x1D3, // (counting 9 down from a light punch landing; at JoJo's Venture's 0x1D1 something else)
     };
     return facts;
 }

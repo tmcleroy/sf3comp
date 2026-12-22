@@ -39,6 +39,7 @@ const Facts &TheFacts() {
         .cameraY = 0x0202D05C,
         .cameraYRest = 252,
         .floorLine = 204,
+        .freeze = 0x1D1, // (counting 9 down from a light punch landing, on both players)
     };
     return facts;
 }

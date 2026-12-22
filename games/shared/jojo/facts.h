@@ -47,6 +47,8 @@ struct Facts {
     // lowest, where the floor is on the picture's line `floorLine`)
     uint32_t cameraX, cameraY;
     int cameraYRest, floorLine;
+    // In a record: the byte of the frames of hit stop left (the rest of a record is the same in both games: training.cpp)
+    uint32_t freeze;
 };
 
 const Facts &TheFacts();
