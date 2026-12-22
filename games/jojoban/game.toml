@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "jojoban"
+title = "JoJo's Bizarre Adventure: Heritage for the Future"
+titles = ["JoJo no Kimyou na Bouken: Mirai e no Isan", "JoJo's Bizarre Adventure"]
+series = ["JoJo's Bizarre Adventure"]
+released = "1999-09"
+developer = ["Capcom"]
+board = "cps3"
+genre = "fighting"
+subgenre = ["2d-versus"]
+players = { max = 2, simultaneous = true, coop = false, versus = true }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 4 }
+status = "experimental"
+features = ["online", "rollback", "soundtrack", "side-art", "crt", "save-states"]
