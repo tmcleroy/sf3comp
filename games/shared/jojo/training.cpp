@@ -212,7 +212,12 @@ void RegisterTraining(Game &) {
     d.healthOf = [](int p) -> unsigned { return Ram16(TheFacts().health[p]); };
     d.healthMost = [](int p) -> unsigned { return Ram16(TheFacts().health[p] + 2); };
     d.setHealth = [](int p, unsigned health) { SetRam16(TheFacts().health[p], static_cast<uint16_t>(health)); };
-    d.joined = [](int p) { return (Ram8(TheFacts().joined) >> p & 1) != 0; };
+    // (not before the board's start-up is over: the byte is not cleared until then, and the session would take both players
+    // to have come in at once)
+    d.joined = [](int p) {
+        const Machine *m = TheMachine();
+        return m && m->frame >= TheFacts().opening && (Ram8(TheFacts().joined) >> p & 1) != 0;
+    };
     d.chosen = [](int p) { return (Ram8(TheFacts().chosen) >> p & 1) != 0; };
     d.choosing = [] {
         const jojo::Facts &facts = TheFacts();
