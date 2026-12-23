@@ -1917,21 +1917,25 @@ int RunWindowed(Port &port) {
         // picture as Shown makes it. Zoomed: the part of the picture the camera looks at, the readout's panels as they
         // are. Either way one command buffer, submitted here
         port.WindowedStep();
+        uint64_t handedAt = 0; // (when the picture was made and handed to the presenter, whose waits are not work)
         const native::Frame *gpuFrame = port.machine->GpuFrame();
         Zoomed zoomed;
         bool shownNative = false;
         if (gpuFrame && presenter.CanShowNative()) {
             const bool isZoomed = port.WindowedOverlay(overlay, zoomed);
             const NativeGpu::Overlay over = {overlay.data(), port.ShownWidth(), Video::kHeight, isZoomed, ++overlayVersion};
+            handedAt = NowNs();
             shownNative = presenter.ShowNative(*gpuFrame, port.machine->GpuVideo(), port.machine->GpuText(), where, overlay.empty() ? nullptr : &over,
                                                isZoomed ? &zoomed : nullptr);
         }
         if (!shownNative) {
             const bool isZoomed = port.WindowedPicture(shown, zoomed);
+            handedAt = NowNs();
             presenter.Show(shown.data(), port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
         }
         port.LagShown(ran, SDL_GetTicksNS());
-        port.FrameShown(SDL_GetTicksNS());
+        const bool atPace = ran && !redone && !port.paused && !port.hurry && !FastForward() && !port.opt.unthrottled && port.menu.FullSpeed();
+        port.FrameShown(SDL_GetTicksNS(), atPace ? handedAt - workFrom : 0);
         // (the checks, CPS3RECOMP_WINDOW_SHOT=PREFIX:EVERY: every so many frames what the window was shown, read back, to
         // PREFIX<frame>.png: games/sfiii3/checkwide.sh)
         static const char *windowShot = getenv("CPS3RECOMP_WINDOW_SHOT");

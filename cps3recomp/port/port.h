@@ -4,6 +4,7 @@
 // Shared between the port's entry point (main.cpp) and its window (frontend_sdl.cpp).
 #pragma once
 
+#include "../recomp-common/frame_time.h"
 #include "auto_ahead.h"
 #include "early_frame.h"
 #include "system.h"
@@ -441,7 +442,11 @@ struct Port {
     std::string shaderKey;
     // The FPS counter (the Display page's fps_counter): the frames handed to the screen each second, counted over the
     // last half second (FrameShown: the frontend's, as each is)
-    void FrameShown(uint64_t ns);
+    // `workNs`: this machine's work on it, from the frame's top to the picture's handing over, without the waits (0: a
+    // frame not to count, stopped, slowed or fast forward): the Frame time graph's (frame_time_graph)
+    void FrameShown(uint64_t ns, uint64_t workNs);
+    recomp::FrameTimeGraph frameTime;
+    uint64_t frameTimeAt = 0; // (when the last frame counted was shown)
     double fps = 0;
     uint64_t fpsFrom = 0;
     unsigned fpsFrames = 0;
