@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The sticks can be given to any action**: each way of the right stick, and of the left one, in the launcher's
+  Controllers page and in the game's own Set up buttons. The right stick was not heard at all. A way of the left stick
+  given to something does that alone, so a stick can be turned a quarter for a screen held upright.
+- **Set up buttons in the launcher keeps the right stick**, which a layout saved before has not got (Reset to default, or
+  set it up again).
+
 ## 1.0.0
 
 **The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection.** Online, both players need
