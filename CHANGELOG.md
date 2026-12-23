@@ -4,6 +4,8 @@
 
 - **A loading screen** while the game is run unseen to where something begins (straight to the title, a training session or
   another mode's start, a long jump in a replay), in place of the game seen racing there.
+- **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
+  there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
 - **Custom music volume** (Sound): how loud a custom soundtrack plays beside the game's effects and voices, from 100% down to
   off, changed as you play and kept for each game. It is on top of any `volume` in `soundtrack.ini`.
 - **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the
