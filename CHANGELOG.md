@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A loading screen** while the game is run unseen to where something begins (straight to the title, a training session or
+  another mode's start, a long jump in a replay), in place of the game seen racing there.
 - **Custom music volume** (Sound): how loud a custom soundtrack plays beside the game's effects and voices, from 100% down to
   off, changed as you play and kept for each game. It is on top of any `volume` in `soundtrack.ini`.
 - **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the

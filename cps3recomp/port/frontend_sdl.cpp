@@ -11,6 +11,7 @@
 #include "socd.h"
 #include "touch.h"
 #include "i18n.h"
+#include "loading.h"
 
 #include "../runtime/game.h"
 #include "../../assets/icon/icon_png.h"
@@ -1917,18 +1918,34 @@ int RunWindowed(Port &port) {
         // picture as Shown makes it. Zoomed: the part of the picture the camera looks at, the readout's panels as they
         // are. Either way one command buffer, submitted here
         port.WindowedStep();
-        const native::Frame *gpuFrame = port.machine->GpuFrame();
-        Zoomed zoomed;
-        bool shownNative = false;
-        if (gpuFrame && presenter.CanShowNative()) {
-            const bool isZoomed = port.WindowedOverlay(overlay, zoomed);
-            const NativeGpu::Overlay over = {overlay.data(), port.ShownWidth(), Video::kHeight, isZoomed, ++overlayVersion};
-            shownNative = presenter.ShowNative(*gpuFrame, port.machine->GpuVideo(), port.machine->GpuText(), where, overlay.empty() ? nullptr : &over,
-                                               isZoomed ? &zoomed : nullptr);
-        }
-        if (!shownNative) {
-            const bool isZoomed = port.WindowedPicture(shown, zoomed);
-            presenter.Show(shown.data(), port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
+        // The game run unseen to where something begins: the loading screen in its place (online with the menu open, the
+        // picture as before, the menu on it). A replay's jump: the last picture stays up, then loading. (A check's window
+        // shot of this frame is of the game)
+        const char *shotWanted = getenv("CPS3RECOMP_WINDOW_SHOT");
+        const char *shotEvery = shotWanted ? std::strrchr(shotWanted, ':') : nullptr;
+        const bool shotNow = shotWanted && port.frame % std::max<uint64_t>(1, shotEvery ? strtoull(shotEvery + 1, nullptr, 10) : 60) == 0;
+        const int jumping = port.menu.IsOpen() || shotNow ? 0 : port.Jumping();
+        if (jumping == 2 || (FastForward() && !port.menu.IsOpen() && !shotNow)) {
+            const int h = menuWantHeight ? menuWantHeight : 3 * Video::kHeight;
+            const int w = menuWantWidth ? menuWantWidth : static_cast<int>(std::lround(h * where.w / std::max(1.0f, where.h)));
+            static std::vector<uint32_t> loadingPicture;
+            loadingPicture.assign(static_cast<size_t>(w) * h, 0xFF000000u);
+            DrawLoading(loadingPicture.data(), w, h, port.menu.Compact(), static_cast<int>(SDL_GetTicks() / 66), recomp::i18n::Tr("Loading"));
+            presenter.Show(loadingPicture.data(), w, h, where, nullptr, false);
+        } else if (jumping != 1) { // (1: nothing presented, the last picture stays)
+            const native::Frame *gpuFrame = port.machine->GpuFrame();
+            Zoomed zoomed;
+            bool shownNative = false;
+            if (gpuFrame && presenter.CanShowNative()) {
+                const bool isZoomed = port.WindowedOverlay(overlay, zoomed);
+                const NativeGpu::Overlay over = {overlay.data(), port.ShownWidth(), Video::kHeight, isZoomed, ++overlayVersion};
+                shownNative = presenter.ShowNative(*gpuFrame, port.machine->GpuVideo(), port.machine->GpuText(), where, overlay.empty() ? nullptr : &over,
+                                                   isZoomed ? &zoomed : nullptr);
+            }
+            if (!shownNative) {
+                const bool isZoomed = port.WindowedPicture(shown, zoomed);
+                presenter.Show(shown.data(), port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
+            }
         }
         port.LagShown(ran, SDL_GetTicksNS());
         port.FrameShown(SDL_GetTicksNS());
