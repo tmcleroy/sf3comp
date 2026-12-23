@@ -4,8 +4,8 @@
 
 ## 1.0.0
 
-**The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection, and their stages come to 3rd
-Strike.** Online, both players need this version.
+**The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection.** Online, both players need
+this version.
 
 - **Red Earth** (Warzard), Capcom's first CPS-3 game: free play, straight to the opening, its region, a Board page for
   every test-menu setting, side art, a custom soundtrack, cheats (no damage, one-hit knockouts, infinite time) and online
@@ -15,10 +15,6 @@ Strike.** Online, both players need this version.
   art, a custom soundtrack, online with rollback, and a training mode (hit boxes, frame data and frame meter, input
   display, combo damage, a dummy with record and replay, health and gauge refills). JoJo's Venture also has cheats.
   Need the `jojon` and `jojoban` sets.
-- **Red Earth's and JoJo's stages in 3rd Strike**: Stage choice has Red Earth's nine fight stages and 21 places from
-  Heritage for the Future, each with its own music, in training, the arcade game, the stage viewer and the modes. They
-  are drawn by those games' own code run beside 3rd Strike's, as New Generation's and 2nd Impact's are, and need the
-  `redearthn` or `jojoban` set beside 3rd Strike's. Nothing of them comes in front of the fighters.
 - **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the
   collection's own looked in the wrong place, so a game would have begun anew. It now finds it, and where the game has
   been played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.

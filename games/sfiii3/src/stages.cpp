@@ -291,6 +291,11 @@ namespace {
     constexpr int kOwnFirst = 61;
     constexpr int kOpponentsFirst = 29; // (the choices from 1 up to it: every stage of the two games, by number)
     constexpr int kForeignFirst = 31; // (then the opponent's two, then Red Earth's and JoJo's, to kOwnFirst)
+    // Red Earth's and JoJo's stages offered (the menu's Stage, the modes' Stage rows, a training session's): off while their
+    // boards run in the interpreter (slow to reach their fights, and their layers and scrolling not yet right with 3rd
+    // Strike's camera). Off, the choices from kForeignFirst on are not listed, and one saved or asked for is none.
+    constexpr bool kForeignStages = false;
+    constexpr int kListedEnd = kForeignStages ? kOwnFirst : kForeignFirst; // (the menu's choices end before it)
     // (by whose stage it is: both games number their stages as 3rd Strike numbers its characters; New Generation has no
     // Hugo, and its stage 6 is a beer festival)
     const char *const kNames[] = {
@@ -2916,6 +2921,9 @@ void StagesBeforeFrame(Machine &machine) {
 // the Display page's choice.)
 void StageChosen(int choice) {
     g_sessionChoice = std::clamp(choice, 0, kOwnFirst - 1);
+    if (!kForeignStages && g_sessionChoice >= kForeignFirst) {
+        g_sessionChoice = 0;
+    }
 }
 // ... and a mode's (battle.cpp: the tag team battle's and the endless battle's Stage rows), the same choices, while the
 // mode is on (0: none). (Until 2026-11-11 those rows had 3rd Strike's stages only: the play-test's "can't select guest
@@ -2931,7 +2939,7 @@ namespace {
             return row;
         }
         const int foreign = kForeignFirst + row - kOpponentsFirst;
-        return foreign < kOwnFirst ? foreign : 0;
+        return kForeignStages && foreign < kOwnFirst ? foreign : 0;
     }
 } // namespace
 void StageForMode(int choice) {
@@ -2943,7 +2951,7 @@ std::vector<const char *> GuestStageNames() {
     for (int c = 1; kGuests && c < kOpponentsFirst; c++) {
         names.push_back(kNames[c]);
     }
-    for (int c = kForeignFirst; kGuests && c < kOwnFirst; c++) {
+    for (int c = kForeignFirst; kGuests && kForeignStages && c < kOwnFirst; c++) {
         names.push_back(kNames[c]);
     }
     return names;
@@ -3105,12 +3113,12 @@ void RegisterStages(Game &game) {
                                  "of their own to say. Online, the host's choice.",
                                  kFeatureMenuChoices, names});
     } else {
-        names.insert(names.end(), std::begin(kNames) + 1, std::end(kNames));
+        names.insert(names.end(), std::begin(kNames) + 1, std::begin(kNames) + kListedEnd);
         game.features.push_back({"stage", "Stage", "Stage",
                                  "Where the next fight is, in the arcade game, a training session and the modes that have no stage "
-                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's, 2nd Impact's, Red Earth's or "
-                                 "JoJo's (Heritage for the Future), drawn by running that game beside this one (its set chosen in the "
-                                 "launcher, or beside this one's: sfiiin, sfiii2n, redearthn and jojoban, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to "
+                                 "of their own to say: one of 3rd Strike's stages, or one of New Generation's or 2nd Impact's, "
+                                 "drawn by running that game beside this one (its set chosen in the "
+                                 "launcher, or beside this one's: sfiiin or sfiii2n, .zip or .7z), with its music in place of 3rd Strike's; it takes a few seconds to "
                                  "reach its stage after it is chosen. The opponent's: each fight on that game's stage of the character whose "
                                  "stage 3rd Strike chose (its own for the characters that game has not). Online, the host's choice.",
                                  kFeatureMenuChoices, names});
