@@ -1558,6 +1558,12 @@ bool Port::Tick() {
         return true;
     }
     ReplayControls();
+    // (a jump under way, for the loading screen: Port::Jumping)
+    if (!replay.playing || replay.skip <= 0) {
+        replay.jumpSince = {};
+    } else if (replay.jumpSince == std::chrono::steady_clock::time_point{}) {
+        replay.jumpSince = std::chrono::steady_clock::now();
+    }
     if (replay.playing && replay.skip > 0) {
         // (on the way to a place in a replay: unheard, some frames a tick)
         for (int n = 0; n < Replay::kSkipATick && replay.skip > 0; n++) {
@@ -1595,6 +1601,13 @@ bool Port::Tick() {
         RunFrame();
     }
     return true;
+}
+
+int Port::Jumping() const {
+    if (!replay.playing || replay.skip <= 0 || replay.jumpSince == std::chrono::steady_clock::time_point{}) {
+        return 0;
+    }
+    return std::chrono::steady_clock::now() - replay.jumpSince > std::chrono::milliseconds(200) ? 2 : 1;
 }
 
 void Port::Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels, bool notices) const {

@@ -16,6 +16,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <future>
 #include <map>
@@ -74,6 +75,7 @@ struct Replay {
     uint32_t takenAt = 0;
     Pads takenNow{};
     int skip = 0;          // frames to run unseen, on the way to a place
+    std::chrono::steady_clock::time_point jumpSince{}; // when the jump under way began (none: the epoch)
     bool outOfStep = false; // a hash was not the match's
     bool over = false;      // its last frame has been played
     uint16_t lastPads[2] = {0xFFFF, 0xFFFF}; // (the controls' edges)

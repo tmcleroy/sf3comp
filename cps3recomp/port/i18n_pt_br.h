@@ -54,6 +54,7 @@ inline constexpr recomp::i18n::Entry kPortuguese[] = {
     {"Practice point", "Ponto de treino"},
     {"] (a gamepad's left shoulder held half a second) keeps the game as it is that instant; Backspace (the shoulder tapped) puts it back, at once and as often as you like; Backslash (the shoulder with the left trigger held) shows your last attempt from it again, the controls as you pressed them, until you press a button. Until a point is set, Backspace does what it does without it (training's Start over). Not online.", "] (o ombro esquerdo de um controle segurado meio segundo) guarda o jogo como está naquele instante; Backspace (o ombro tocado) volta para ele, na hora e quantas vezes quiser; Barra invertida (o ombro com o gatilho esquerdo segurado) mostra de novo a sua última tentativa a partir dele, com os controles como você os apertou, até você apertar um botão. Enquanto não houver um ponto, Backspace faz o de sempre (Recomeçar do treino). Não online."},
     {"NO FURTHER BACK", "NÃO DÁ PARA VOLTAR MAIS"},
+    {"Loading", "Carregando"},
     {"REWINDING", "VOLTANDO NO TEMPO"},
     {"PRACTICE POINT SET", "PONTO DE TREINO GUARDADO"},
     {"BACK TO THE PRACTICE POINT", "DE VOLTA AO PONTO DE TREINO"},
