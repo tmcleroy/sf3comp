@@ -1,14 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Red Earth's and JoJo's stages in 3rd Strike**: Stage choice has Red Earth's nine fight stages and 21 places from
-  Heritage for the Future, each with its own music, in training, the arcade game, the stage viewer and the modes. They
-  are drawn by those games' own code, translated as New Generation's and 2nd Impact's is, so reaching one no longer
-  slows the game, and need the `redearthn` or `jojoban` set beside 3rd Strike's. Their layers stay together, their
-  ground goes by under the fighters as 3rd Strike's does, and their camera goes up with 3rd Strike's (Red Earth's to 42
-  lines, JoJo's to 32, as far as those games go). Nothing of them comes in front of the fighters.
-
 ## 1.0.0
 
 **The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection.** Online, both players need
@@ -22,6 +13,15 @@ this version.
   art, a custom soundtrack, online with rollback, and a training mode (hit boxes, frame data and frame meter, input
   display, combo damage, a dummy with record and replay, health and gauge refills). JoJo's Venture also has cheats.
   Need the `jojon` and `jojoban` sets.
+- **Red Earth's and JoJo's stages in 3rd Strike**: Stage choice has Red Earth's nine fight stages and 21 places from
+  Heritage for the Future, each with its own music, in training, the arcade game, the stage viewer and the modes. They
+  are drawn by those games' own code, translated as New Generation's and 2nd Impact's is, so reaching one does not
+  slow the game, and need the `redearthn` or `jojoban` set beside 3rd Strike's. Their layers stay together, their
+  ground goes by under the fighters as 3rd Strike's does, and their camera goes up with 3rd Strike's (Red Earth's to 42
+  lines, JoJo's to 32, as far as those games go). Nothing of them comes in front of the fighters. They
+  reach their fight in under a second and a half.
+- **3rd Strike's own stages change at once**: one chosen in the Stage menu during a fight or a training session is
+  drawn straight away, as the other games' stages are, instead of only from the next fight.
 - **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the
   collection's own looked in the wrong place, so a game would have begun anew. It now finds it, and where the game has
   been played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.

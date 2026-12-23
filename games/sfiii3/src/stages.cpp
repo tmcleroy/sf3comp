@@ -3048,6 +3048,19 @@ void StageChosen(int choice) {
         g_sessionChoice = 0;
     }
 }
+// ... or one of 3rd Strike's own (0-20), chosen in a fight or a training session: the stage the next fight is on is set
+// before it begins (training.cpp), so in the fight already on it is drawn from the stage board, as the modes' stage
+// behind is, until a fight begins on it (between fights the board kept, so the stage left does not show again first).
+// (Until 2026-12-23 it changed nothing until the next fight: the play-test's "can no longer switch to a different
+// character's 3rd Strike stage", next to the guest stages, which change at once.)
+void OwnStageChosen(int stage, bool inMatch) {
+    const int own = kOwnFirst + std::clamp(stage, 0, 20);
+    if (inMatch) {
+        g_sessionChoice = Ram8(sfiii3::kStage) == stage ? 0 : own;
+    } else if (g_sessionChoice != own) {
+        g_sessionChoice = 0;
+    }
+}
 // ... and a mode's (battle.cpp: the tag team battle's and the endless battle's Stage rows), the same choices, while the
 // mode is on (0: none). (Until 2026-11-11 those rows had 3rd Strike's stages only: the play-test's "can't select guest
 // stages in tag team battle".)
@@ -3292,7 +3305,13 @@ void RegisterStages(Game &game) {
         machine->frontPriority = FrontOf;
         machine->composeNow = [] { return !g_pre.on && OnStage() && g.fought && (kChoices[g.loaded].game != &kThirdStrike || g.inFight > kBannersFor) && (kChoices[g.loaded].stage != kOpponents || g.stage >= 0); };
         // (on its way to its fight: eight frames a frame; in it one, its own pace (its animations and music))
-        machine->stageFramesNow = [] { return g_booting ? kBootFrames : g.fought || Comparing() ? 1 : 8; }; // (the check: one, the two boards in step)
+        // (on its way to its fight 8 of its frames a frame; a game of another engine, which has no modes' routine to start
+        // from and goes the whole way from its start-up, 16: about 160 of 3rd Strike's frames to its fight at 8, 2.7 s, too
+        // slow in the play-test (2026-12-23), and about 1 ms of the frame more each 8)
+        machine->stageFramesNow = [] {
+            const bool foreign = g.loaded && kChoices[g.loaded].game->foreign;
+            return g_booting ? kBootFrames : g.fought || Comparing() ? 1 : foreign ? 16 : 8; // (the check: one, the two boards in step)
+        };
     }
 }
 
