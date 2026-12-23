@@ -51,6 +51,8 @@ toaplan = "Toaplan"
 psikyo = "Psikyo"
 kaneko = "Kaneko"
 seibu = "Seibu Kaihatsu"
+seta = "Seta"
+taito = "Taito"
 
 # board key = { label, family }
 [board]
@@ -70,6 +72,8 @@ psikyo = { label = "Psikyo 68EC020", family = "psikyo" }
 psikyosh = { label = "Psikyo SH-2", family = "psikyo" }
 skns = { label = "Kaneko Super Nova", family = "kaneko" }
 seibuspi = { label = "Seibu SPI", family = "seibu" }
+ssv = { label = "Seta SSV", family = "seta" }
+taitof2 = { label = "Taito F2", family = "taito" }
 
 [orientation]
 horizontal = "Yoko"
