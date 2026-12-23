@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Frame time graph** (Display, off by default): how long this machine works on each frame, as bars against the board's
+  own frame time, in the top right corner: green with time to spare, yellow, then red at the line where frames begin to
+  drop, so how close a game is to that shows while it still runs at full speed.
 - **A loading screen** while the game is run unseen to where something begins (straight to the title, a training session or
   another mode's start, a long jump in a replay), in place of the game seen racing there.
 - **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was

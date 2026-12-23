@@ -367,6 +367,13 @@ void RegisterPortFeatures() {
                                   "(its screen's 59.6). Fewer means this machine is not keeping up (run-ahead's frames, a heavy "
                                   "shader, a slow processor). Slow motion and fast forward count as shown; the speed itself is "
                                   "said at the bottom."});
+    // (Port::FrameShown, recomp-common/frame_time.h)
+    TheGame().features.push_back({"frame_time_graph", "Display", "Frame time graph",
+                                  "In the top right corner: how long this machine works on each frame, in milliseconds, as bars "
+                                  "against the time the board's screen gives one (the line, 16.8 ms): green with time to spare, "
+                                  "yellow, then red where frames begin to drop. The FPS counter shows a frame once it is late; "
+                                  "this shows how near it is. It is the processor's time: where the graphics chip is what falls "
+                                  "behind, the late frame is marked red over the line."});
     TheGame().features.push_back({"online_ping", "Online", "Ping",
                                   "During an online match, the time a packet takes to the other player and back, at the bottom of "
                                   "the picture (\"PING 42 ms\").",
@@ -1950,6 +1957,15 @@ void Port::ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panel
             panels->push_back({static_cast<int>(x) - 2, static_cast<int>(y), static_cast<int>(width) + 5, 7});
         }
     }
+    // (the Frame time graph, under it)
+    if (notices && FeatureOn("frame_time_graph")) {
+        using Graph = recomp::FrameTimeGraph;
+        const int x = across - 2 - Graph::kSmallWidth, y = FeatureOn("fps_counter") ? 11 : 2;
+        frameTime.DrawSmall({pixels.data(), across, Video::kHeight}, static_cast<float>(x), static_cast<float>(y));
+        if (panels) {
+            panels->push_back({x, y, Graph::kSmallWidth, Graph::kSmallHeight});
+        }
+    }
     // (online: the match's menu (Port::OpenOnlineMenu), over the game, which goes on; the port's own, not the readout,
     // which the game's sources set every frame. Esc's question when there is no match to choose for (--net-arcade's
     // wait: whether to stop hosting, the game stopped meanwhile)
@@ -1992,7 +2008,7 @@ bool Port::ShownPlain() const {
             return false;
         }
     }
-    if (!Boxes().empty() || replay.playing || FeatureOn("input_lag") || FeatureOn("fps_counter")) {
+    if (!Boxes().empty() || replay.playing || FeatureOn("input_lag") || FeatureOn("fps_counter") || FeatureOn("frame_time_graph")) {
         return false;
     }
     const bool hurried = hurry && !paused && !MultiGame().empty();
@@ -3055,7 +3071,16 @@ void Port::LagPressed(uint64_t ns) {
     }
 }
 
-void Port::FrameShown(uint64_t ns) {
+void Port::FrameShown(uint64_t ns, uint64_t workNs) {
+    if (workNs) {
+        // (Early frame starts a frame up to one before its turn, so the next comes late by the clock and is not: no gaps told)
+        const double gapMs = frameTimeAt && !FeatureOn("early_frame") ? static_cast<double>(ns - frameTimeAt) / 1e6 : 0;
+        frameTime.Frame(static_cast<double>(workNs) / 1e6, 1000.0 / Machine::kFramesPerSecond, gapMs);
+        frameTimeAt = ns;
+    } else {
+        frameTime.Frame(0, 0);
+        frameTimeAt = 0;
+    }
     if (!fpsFrom || ns < fpsFrom) {
         fpsFrom = ns;
         fpsFrames = 0;
