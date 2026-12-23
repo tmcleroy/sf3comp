@@ -30,6 +30,7 @@ void ScenarioHud(std::vector<HudLine> &lines);
 
 int WorldShift(); // widescreen.cpp
 void StageChosen(int choice);                    // stages.cpp
+void OwnStageChosen(int stage, bool inMatch);    // stages.cpp
 std::vector<const char *> GuestStageNames(); // stages.cpp
 
 namespace {
@@ -592,10 +593,14 @@ void TrainingBeforeFrame(Machine &m) {
     // of its own to say sets it after this)
     {
         const int stage = FeatureValue("stage");
-        if (stage > 0 && stage <= kOwnStages && !InMatch()) {
-            SetRam8(sfiii3::kStage, static_cast<uint8_t>(stage - 1));
+        if (stage > 0 && stage <= kOwnStages) {
+            if (!InMatch()) {
+                SetRam8(sfiii3::kStage, static_cast<uint8_t>(stage - 1));
+            }
+            OwnStageChosen(stage - 1, InMatch()); // (in the fight already on, at once)
+        } else {
+            StageChosen(stage > kOwnStages ? stage - kOwnStages : 0);
         }
-        StageChosen(stage > kOwnStages ? stage - kOwnStages : 0);
     }
     session::BeforeFrame(m);
     // Played by the game: player 2's record says the computer works it (byte 3: 0 the computer, 1 a player; seen in
