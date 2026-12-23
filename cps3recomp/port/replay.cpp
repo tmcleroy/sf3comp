@@ -4,6 +4,8 @@
 // Match replays (replay.h): the files, and the port's part (keeping a match as it is played, playing one back).
 #include "replay.h"
 
+#include "replay_head.h"
+
 #include "game.h"
 #include "game_info.h"
 #include "port.h"
@@ -20,9 +22,6 @@ using namespace cps3recomp;
 namespace port {
 
 namespace {
-    constexpr char kMagic[4] = {'S', '3', 'R', 'P'};
-    constexpr uint32_t kFormat = 1;
-
     struct Out {
         std::vector<uint8_t> bytes;
         void Raw(const void *p, size_t size) {
@@ -42,40 +41,7 @@ namespace {
             Raw(text.data(), text.size());
         }
     };
-    struct In {
-        const std::vector<uint8_t> &bytes;
-        size_t at = 0;
-        bool ok = true;
-        bool Raw(void *p, size_t size) {
-            if (!ok || size > bytes.size() - at) {
-                ok = false;
-                return false;
-            }
-            memcpy(p, bytes.data() + at, size);
-            at += size;
-            return true;
-        }
-        uint32_t U32() {
-            uint8_t b[4] = {};
-            Raw(b, 4);
-            return b[0] | (b[1] << 8) | (b[2] << 16) | (static_cast<uint32_t>(b[3]) << 24);
-        }
-        uint16_t U16() {
-            uint8_t b[2] = {};
-            Raw(b, 2);
-            return static_cast<uint16_t>(b[0] | (b[1] << 8));
-        }
-        std::string Text() {
-            const uint32_t size = U32();
-            if (!ok || size > bytes.size() - at) {
-                ok = false;
-                return {};
-            }
-            std::string text(reinterpret_cast<const char *>(bytes.data() + at), size);
-            at += size;
-            return text;
-        }
-    };
+    using In = ReplayIn;
 
     bool Pack(const std::vector<uint8_t> &raw, std::vector<uint8_t> &packed, int level) {
         uLongf size = compressBound(static_cast<uLong>(raw.size()));
@@ -128,16 +94,13 @@ namespace {
 } // namespace
 
 std::string Replay::Length(uint32_t frames) {
-    const uint32_t seconds = frames / 60;
-    char text[24];
-    snprintf(text, sizeof(text), "%u:%02u", seconds / 60, seconds % 60);
-    return text;
+    return ReplayLength(frames);
 }
 
 bool Replay::Write(const std::string &path, const Data &data) {
     Out head;
-    head.Raw(kMagic, 4);
-    head.U32(kFormat);
+    head.Raw(kReplayMagic, 4);
+    head.U32(kReplayFormat);
     head.Text(data.game);
     head.Text(data.version);
     head.U32(data.stateVersion);
@@ -184,37 +147,26 @@ bool Replay::Write(const std::string &path, const Data &data) {
 
 bool Replay::Read(const std::string &path, Data &data, bool headOnly, std::string &error) {
     std::vector<uint8_t> bytes;
-    if (!ReadAll(path, bytes, headOnly ? 16384 : SIZE_MAX)) {
+    if (!ReadAll(path, bytes, headOnly ? kReplayHeadMost : SIZE_MAX)) {
         error = "cannot read " + path;
         return false;
     }
-    In in{bytes};
-    char magic[4] = {};
-    in.Raw(magic, 4);
-    if (!in.ok || memcmp(magic, kMagic, 4) != 0 || in.U32() != kFormat) {
-        error = "not a replay this build reads";
+    In in(bytes);
+    ReplayHead head;
+    if (!ReadReplayHead(in, head, error)) {
         return false;
     }
     data = {};
-    data.game = in.Text();
-    data.version = in.Text();
-    data.stateVersion = in.U32();
-    const uint64_t low = in.U32(), high = in.U32();
-    data.when = static_cast<int64_t>(low | (high << 32));
-    data.frames = in.U32();
-    data.fought = in.U32();
-    data.online = in.U32() != 0;
-    data.label = in.Text();
-    const uint32_t features = in.U32();
-    for (uint32_t n = 0; n < features && in.ok; n++) {
-        std::string name = in.Text();
-        data.features.push_back({std::move(name), static_cast<int>(in.U32())});
-    }
-    const uint32_t rawSize = in.U32(), packedSize = in.U32();
-    if (!in.ok) {
-        error = "the replay's file is cut short";
-        return false;
-    }
+    data.game = std::move(head.game);
+    data.version = std::move(head.version);
+    data.stateVersion = head.stateVersion;
+    data.when = head.when;
+    data.frames = head.frames;
+    data.fought = head.fought;
+    data.online = head.online;
+    data.label = std::move(head.label);
+    data.features = std::move(head.features);
+    const uint32_t rawSize = head.rawSize, packedSize = head.packedSize;
     if (headOnly) {
         return true;
     }
@@ -223,7 +175,7 @@ bool Replay::Read(const std::string &path, Data &data, bool headOnly, std::strin
         error = "the replay's file is cut short";
         return false;
     }
-    In body{raw};
+    In body(raw);
     data.state.resize(body.U32());
     body.Raw(data.state.data(), data.state.size());
     const uint32_t changes = body.U32();
@@ -255,7 +207,7 @@ std::vector<Replay::Entry> Replay::List(const std::string &folder) {
     std::vector<Found> found;
     std::error_code ignored;
     for (const auto &file : std::filesystem::directory_iterator(TextPath(folder), ignored)) {
-        if (file.path().extension() != ".s3r") {
+        if (file.path().extension() != kReplayExtension) {
             continue;
         }
         Data data;
@@ -264,14 +216,9 @@ std::vector<Replay::Entry> Replay::List(const std::string &folder) {
         if (!Read(path, data, true, error)) {
             continue;
         }
-        char stamp[32] = "";
-        const std::time_t when = static_cast<std::time_t>(data.when);
-        if (const std::tm *local = std::localtime(&when)) {
-            std::strftime(stamp, sizeof(stamp), "%b %d %H:%M", local);
-        }
         Entry entry;
         entry.path = path;
-        entry.title = std::string(stamp) + "  " + Length(data.frames) + (data.label.empty() ? "" : "  " + data.label);
+        entry.title = ReplayTitle(data.when, data.frames, data.label);
         if (data.game != GAME_ID || data.version != RECOMP_VERSION || data.stateVersion != Port::StateVersion()) {
             entry.detail = "Kept by version " + data.version + ": only the version that kept a match can play it again.";
         } else {
@@ -348,7 +295,7 @@ void Port::ReplayEnd(bool keep) {
     if (const std::tm *local = std::localtime(&when)) {
         std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", local);
     }
-    const std::string path = folder + stamp + ".s3r";
+    const std::string path = folder + stamp + kReplayExtension;
     if (Replay::Write(path, made)) {
         fprintf(stderr, "replay: kept %s (%s, %zu changes of the controls)\n", path.c_str(), Replay::Length(made.frames).c_str(), made.changes.size());
     } else {
@@ -359,7 +306,7 @@ void Port::ReplayEnd(bool keep) {
     std::vector<std::string> files;
     std::error_code ignored;
     for (const auto &file : std::filesystem::directory_iterator(TextPath(folder), ignored)) {
-        if (file.path().extension() == ".s3r") {
+        if (file.path().extension() == kReplayExtension) {
             files.push_back(PathText(file.path()));
         }
     }
