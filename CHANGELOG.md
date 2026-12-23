@@ -32,6 +32,8 @@ this version.
   mode, a Tate/Yoko filter, Date added and Date released sorts, covers downloaded when missing, Reset filters first in
   Filter & Sort, and a Library that opens and scrolls faster with many games.
 - **A ROM set DAT in every download** (`sf3comp.dat`, for clrmamepro or ROMVault) to check your sets against.
+- **Tools tab: Saved scenes and Replays**: every game's saved scenes and clips open in the diorama from the launcher, and the
+  matches kept (Keep my matches) are listed to watch again.
 
 ## 0.5.0-beta.1
 
