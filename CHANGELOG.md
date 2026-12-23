@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Red Earth's and JoJo's stages in 3rd Strike**: Stage choice has Red Earth's nine fight stages and 21 places from
+  Heritage for the Future, each with its own music, in training, the arcade game, the stage viewer and the modes. They
+  are drawn by those games' own code, translated as New Generation's and 2nd Impact's is, so reaching one no longer
+  slows the game, and need the `redearthn` or `jojoban` set beside 3rd Strike's. Their layers stay together, their
+  ground goes by under the fighters as 3rd Strike's does, and their camera goes up with 3rd Strike's (Red Earth's to 42
+  lines, JoJo's to 32, as far as those games go). Nothing of them comes in front of the fighters.
+
 ## 1.0.0
 
 **The rest of Capcom's CPS-3 library: Red Earth and both JoJo games join the collection.** Online, both players need

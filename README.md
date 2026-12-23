@@ -25,7 +25,7 @@ Generation) and `sfiii2n` (2nd Impact), any of them; `sfiii3n` too for 3rd Strik
 
 ## What sf3comp does that I haven't found in any other 3rd Strike port
 ### I'm aware there are other 3rd strike decomp/recomp projects, this is what I believe makes mine unique
-- **New Generation's and 2nd Impact's stages and music, playable in 3rd Strike.** With those ROM sets beside 3rd Strike's, you can fight on any of their stages. They are drawn by those games' own stage code running beside 3rd Strike's, not converted into another engine.
+- **New Generation's, 2nd Impact's, Red Earth's and JoJo's stages and music, playable in 3rd Strike.** With those ROM sets beside 3rd Strike's, you can fight on any of their stages. They are drawn by those games' own stage code running beside 3rd Strike's, not converted into another engine.
   <img width="3584" height="1764" alt="sf3comp-all-stages" src="https://github.com/user-attachments/assets/16e71b6d-c4bf-48a9-a300-9d661f491c4b" />
 - **It's based on the arcade version (CPS-3):**  The other native ports are either matching decomps meant to compile to the CPS-3 ROM (which is very cool) or built from the console versions that aren't played competitively.
 - **Arcade code with a full console-like feature set:** Rollback online play, a full training mode (hit boxes, frame data and frame meter, a dummy that parries, record and replay) and save states, all on the arcade program itself, so there is no console behaviour to correct.
@@ -96,11 +96,11 @@ apart from 3rd Strike's) and replays. It is made on the 990608 revision.
 
 ## The definitive version's stages (3rd Strike)
 
-With New Generation's and 2nd Impact's ROM sets beside 3rd Strike's,
-a fight can be on any of their stages, or on each opponent's own, with that game's
+With New Generation's, 2nd Impact's, Red Earth's and JoJo's (Heritage for the Future) ROM sets beside 3rd Strike's,
+a fight can be on any of their stages, or on each opponent's own (New Generation's and 2nd Impact's), with that game's
 music: in arcade fights, training, the stage viewer and the modes. In the arcade game each opponent's stage can also
 come from any of the three SF3 games at random. Their stages are drawn by their own games' code, run beside 3rd
-Strike's. Red Earth's and JoJo's stages are coming in a later version.
+Strike's. Red Earth's and JoJo's are drawn behind everything (nothing of them comes in front of the fighters).
 
 ## Alternative modes (3rd Strike, both revisions, and 4rd Strike)
 
@@ -156,7 +156,7 @@ playable by either player.
 1. Download the build for your system from the [releases page](https://github.com/tmcleroy/sf3comp/releases) and
    unpack it.
 2. Open the launcher (`SF3comp.app`, `sf3comp-launcher`, `sf3comp-launcher.exe`, the SF3comp app), pick a game and choose its ROM set
-   (or drop it on the launcher). With `sfiiin.zip` and `sfiii2n.zip` beside
+   (or drop it on the launcher). With `sfiiin.zip`, `sfiii2n.zip`, `redearthn.zip` and `jojoban.zip` beside
    `sfiii3nr1.zip`, 3rd Strike has the other games' stages too. Your ROM sets are only ever read.
 3. Press **Play**.
 
@@ -178,7 +178,8 @@ Settings, save states and the board's settings memory are kept in your user fold
   its files. The launcher checks every file and says which is missing or different. Other revisions don't work: the
   port is made from this one's program.
 - **`sfiiin`**: New Generation (Asia 970204, NO CD), and **`sfiii2n`**: 2nd Impact (Asia 970930, NO CD). Each plays
-  as a game of its own, and beside `sfiii3nr1` gives 3rd Strike its stages.
+  as a game of its own, and beside `sfiii3nr1` gives 3rd Strike its stages, as **`redearthn`** (Red Earth) and
+  **`jojoban`** (JoJo's Heritage for the Future) do too.
 - Optional: **`sfiii3n`** (3rd Strike, Japan 990608, NO CD) and **`sfiii4n`** (4rd Strike), each a game of its own.
 - [`dat/sf3comp.dat`](dat/sf3comp.dat) (also included in every release download) lists these sets and the files the
   games read, with their sizes and checksums: use a ROM manager (**clrmamepro**, **ROMVault**) to check your sets or
