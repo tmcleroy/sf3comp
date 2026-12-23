@@ -367,6 +367,13 @@ void RegisterPortFeatures() {
                                   "(its screen's 59.6). Fewer means this machine is not keeping up (run-ahead's frames, a heavy "
                                   "shader, a slow processor). Slow motion and fast forward count as shown; the speed itself is "
                                   "said at the bottom."});
+    // (Port::FrameShown, recomp-common/frame_time.h)
+    TheGame().features.push_back({"frame_time_graph", "Display", "Frame time graph",
+                                  "In the top right corner: how long this machine works on each frame, in milliseconds, as bars "
+                                  "against the time the board's screen gives one (the line, 16.8 ms): green with time to spare, "
+                                  "yellow, then red where frames begin to drop. The FPS counter shows a frame once it is late; "
+                                  "this shows how near it is. It is the processor's time: where the graphics chip is what falls "
+                                  "behind, the late frame is marked red over the line."});
     TheGame().features.push_back({"online_ping", "Online", "Ping",
                                   "During an online match, the time a packet takes to the other player and back, at the bottom of "
                                   "the picture (\"PING 42 ms\").",
@@ -531,6 +538,10 @@ void RegisterPortFeatures() {
             choices.push_back("Dreamcast arranged");
         }
         TheGame().features.push_back({"custom_soundtrack", "Sound", "Custom soundtrack", about.c_str(), kFeatureEnhanced, choices});
+        TheGame().features.push_back({"custom_soundtrack_volume", "Sound", "Custom music volume",
+                                      "How loud your own music plays beside the game's sound effects and voices, on top of any volume in "
+                                      "soundtrack.ini.",
+                                      recomp::kFeatureSlider, {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}});
     }
 }
 
@@ -947,6 +958,7 @@ bool Port::DreamcastThere() {
 
 // The feature switched on or off (in the menu, or at the start): the folder looked in again
 void Port::SoundtrackFollow() {
+    soundtrack.percent = TheGame().songCount ? 100 - 10 * std::clamp(FeatureValue("custom_soundtrack_volume"), 0, 10) : 100;
     const int value = TheGame().songCount ? FeatureValue("custom_soundtrack") : 0;
     if (value == soundtrackValue) {
         return;
@@ -1546,6 +1558,12 @@ bool Port::Tick() {
         return true;
     }
     ReplayControls();
+    // (a jump under way, for the loading screen: Port::Jumping)
+    if (!replay.playing || replay.skip <= 0) {
+        replay.jumpSince = {};
+    } else if (replay.jumpSince == std::chrono::steady_clock::time_point{}) {
+        replay.jumpSince = std::chrono::steady_clock::now();
+    }
     if (replay.playing && replay.skip > 0) {
         // (on the way to a place in a replay: unheard, some frames a tick)
         for (int n = 0; n < Replay::kSkipATick && replay.skip > 0; n++) {
@@ -1583,6 +1601,13 @@ bool Port::Tick() {
         RunFrame();
     }
     return true;
+}
+
+int Port::Jumping() const {
+    if (!replay.playing || replay.skip <= 0 || replay.jumpSince == std::chrono::steady_clock::time_point{}) {
+        return 0;
+    }
+    return std::chrono::steady_clock::now() - replay.jumpSince > std::chrono::milliseconds(200) ? 2 : 1;
 }
 
 void Port::Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels, bool notices) const {
@@ -1932,6 +1957,15 @@ void Port::ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panel
             panels->push_back({static_cast<int>(x) - 2, static_cast<int>(y), static_cast<int>(width) + 5, 7});
         }
     }
+    // (the Frame time graph, under it)
+    if (notices && FeatureOn("frame_time_graph")) {
+        using Graph = recomp::FrameTimeGraph;
+        const int x = across - 2 - Graph::kSmallWidth, y = FeatureOn("fps_counter") ? 11 : 2;
+        frameTime.DrawSmall({pixels.data(), across, Video::kHeight}, static_cast<float>(x), static_cast<float>(y));
+        if (panels) {
+            panels->push_back({x, y, Graph::kSmallWidth, Graph::kSmallHeight});
+        }
+    }
     // (online: the match's menu (Port::OpenOnlineMenu), over the game, which goes on; the port's own, not the readout,
     // which the game's sources set every frame. Esc's question when there is no match to choose for (--net-arcade's
     // wait: whether to stop hosting, the game stopped meanwhile)
@@ -1974,7 +2008,7 @@ bool Port::ShownPlain() const {
             return false;
         }
     }
-    if (!Boxes().empty() || replay.playing || FeatureOn("input_lag") || FeatureOn("fps_counter")) {
+    if (!Boxes().empty() || replay.playing || FeatureOn("input_lag") || FeatureOn("fps_counter") || FeatureOn("frame_time_graph")) {
         return false;
     }
     const bool hurried = hurry && !paused && !MultiGame().empty();
@@ -3037,7 +3071,16 @@ void Port::LagPressed(uint64_t ns) {
     }
 }
 
-void Port::FrameShown(uint64_t ns) {
+void Port::FrameShown(uint64_t ns, uint64_t workNs) {
+    if (workNs) {
+        // (Early frame starts a frame up to one before its turn, so the next comes late by the clock and is not: no gaps told)
+        const double gapMs = frameTimeAt && !FeatureOn("early_frame") ? static_cast<double>(ns - frameTimeAt) / 1e6 : 0;
+        frameTime.Frame(static_cast<double>(workNs) / 1e6, 1000.0 / Machine::kFramesPerSecond, gapMs);
+        frameTimeAt = ns;
+    } else {
+        frameTime.Frame(0, 0);
+        frameTimeAt = 0;
+    }
     if (!fpsFrom || ns < fpsFrom) {
         fpsFrom = ns;
         fpsFrames = 0;

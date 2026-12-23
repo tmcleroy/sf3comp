@@ -13,13 +13,13 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Alternative modes | Survival, endless battle, ring out, tag team battle (tag, knock-out, co-op and 2 vs 2), bonus games, stage viewer, model viewer, colour editor, attract mode |
 | Board | Difficulty, damage, timer speed, rounds, event, bonus games, continue, demo sound, sound output (stereo or the cabinet's mono); the board's test menu |
 | Display | Scaling, picture shape (4:3 or square pixels), a Bezels and side art page (bezels, side art: the game's own pictures, or a blur of the game, beside the picture: below), RetroArch shaders (and your own presets, from one shaders folder every game shares, chosen by name), zoom on a fighter or both, vsync, window size |
-| Sound | Custom soundtrack (your own files, by song or as a playlist) |
+| Sound | Custom soundtrack (your own files, by song or as a playlist); Custom music volume |
 | Screenshots | F12, as PNG; SVG pictures too |
 | Pictures | Export pictures (the game's own pictures, Side art's, as PNG files), show the pictures folder |
 | Scene export | Save scene (Shift+F12), record clip (Ctrl+F12) and its length, show the scenes folder |
 | Video | Record video (Alt+F12), video size, save replay (Alt+Shift+F12) and its length, show the videos folder |
 | Online | Ping and input delay shown, names hidden |
-| Display | Input lag readout, FPS counter |
+| Display | Input lag readout, FPS counter, Frame time graph |
 | Replays | Keep my matches (the Replays page lists them to watch and to play on from) |
 
 The table is the definitive version's (3rd Strike, 990512). 3rd Strike 990608 and 4rd Strike have

@@ -53,8 +53,8 @@ namespace {
         static const char *const kOrder[] = {
             "free_play", "run_ahead", "early_frame", "one_frame_less", "rewind", "rewind_countdown", "practice_point", "rapid_fire", "play_as_gill",       // Game
             "display_shader", "display_shape", "display_scaling", "widescreen", "widescreen_walls", "zoom",
-            "display_bezel", "input_lag",                                                                         // Display
-            "custom_soundtrack", "fight_music",                                                                   // Sound
+            "display_bezel", "input_lag", "fps_counter", "frame_time_graph",                                                                         // Display
+            "custom_soundtrack", "custom_soundtrack_volume", "fight_music",                                                                   // Sound
             "hit_boxes", "frame_data", "frame_meter", "input_display", "damage_readout", "health_refill", "gauge_refill",
             "parry_readout", "stun_readout", "red_parry_drill", "hit_confirm_drill", "restart_at", "frame_log",                                                                         // Training
         };
@@ -190,7 +190,8 @@ void Menu::Configure(bool withStates) {
         const cps3recomp::Feature &feature = game.features[i];
         m_ids.push_back(feature.name);
         const bool beside = !strcmp(feature.name, "display_bezel") || !strncmp(feature.name, "side_art", 8);
-        config.features.push_back({beside ? kBezelsPage : feature.category, feature.title, feature.description, {feature.choices.begin(), feature.choices.end()}});
+        config.features.push_back({beside ? kBezelsPage : feature.category, feature.title, feature.description, {feature.choices.begin(), feature.choices.end()},
+                                   false, (feature.flags & recomp::kFeatureSlider) != 0});
     }
     // (the shader's settings rows, after all the game's: a row from `shaderAt` on is theirs)
     const size_t shaderAt = config.features.size();

@@ -22,6 +22,15 @@ this version.
   reach their fight in under a second and a half.
 - **3rd Strike's own stages change at once**: one chosen in the Stage menu during a fight or a training session is
   drawn straight away, as the other games' stages are, instead of only from the next fight.
+- **Frame time graph** (Display, off by default): how long this machine works on each frame, as bars against the board's
+  own frame time, in the top right corner: green with time to spare, yellow, then red at the line where frames begin to
+  drop, so how close a game is to that shows while it still runs at full speed.
+- **A loading screen** while the game is run unseen to where something begins (straight to the title, a training session or
+  another mode's start, a long jump in a replay), in place of the game seen racing there.
+- **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
+  there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
+- **Custom music volume** (Sound): how loud a custom soundtrack plays beside the game's effects and voices, from 100% down to
+  off, changed as you play and kept for each game. It is on top of any `volume` in `soundtrack.ini`.
 - **Saves and settings from before stay**: the launcher's step that moves each game's earlier folder into the
   collection's own looked in the wrong place, so a game would have begun anew. It now finds it, and where the game has
   been played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.

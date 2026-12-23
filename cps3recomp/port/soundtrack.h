@@ -64,6 +64,7 @@ public:
         return m_rate;
     }
     int volume = 100; // (percent) every song
+    int percent = 100; // the Custom music volume feature's, on top of the folder's own volumes (the port sets it each frame)
 
 private:
     struct File {
