@@ -314,6 +314,8 @@ struct Port {
     void ReplayMake(double budget = 4);
     // One tick; true if the game ran (so that there is a new picture and sound)
     bool Tick();
+    // A replay's jump under way: 0 none, 1 the last picture stays up, 2 long enough for the loading screen
+    int Jumping() const;
     // The keys that work while playing: 'p' stops and starts, 'o' goes on by a frame, '-' and '=' change the
     // speed, 'k' does the game's command with the key `n` (runtime/game.h, kKeyRestart...), 'n' asks a
     // Multi game run for its next game ('h': its fast forward on and off, for tests; 'z' the zoom pressed for player
