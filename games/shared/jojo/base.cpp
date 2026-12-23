@@ -124,6 +124,8 @@ void RegisterGame() {
         game.features.push_back(feature);
     }
     RegisterMusic(game);
+    game.boardSound = true; // (no sound driver of this game's own feeds the native mixer: it played nothing; the board's
+                            // mixer, pcm.cpp, is what is heard, as for New Generation and 2nd Impact: shared/sf3/base.cpp)
     game.beforeFrame = BeforeFrame;
     if (facts.player[0]) {
         RegisterTraining(game);

@@ -175,6 +175,8 @@ void RegisterGame() {
     game.features.push_back({"board_demo_sound", "Board", "Demo sound", "Whether the attract mode plays sound. Takes effect when the game is reset.",
                              0, {"As the board is set", "On", "Off"}});
     RegisterMusic(game);
+    game.boardSound = true; // (no sound driver of this game's own feeds the native mixer: it played nothing; the board's
+                            // mixer, pcm.cpp, is what is heard, as for New Generation and 2nd Impact: shared/sf3/base.cpp)
     game.beforeFrame = BeforeFrame;
     game.state = State;
     game.frame = RedEarthTrainingAfterFrame;

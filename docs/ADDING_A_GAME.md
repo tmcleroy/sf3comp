@@ -86,8 +86,8 @@ GAME=<id> bash cps3recomp/tools/check.sh path/to/<set>.zip 6000 1500 # the trans
   checks it holds nothing else. The code and the block database go to `work/<id>/` and are never committed.
 - If `GAME` is not given the first game in the collection is used: always give it.
 - `translate_prefix = NAME INDEX-BASE` names this game's translated code when another game links it in (`stage_games`),
-  with a number base no other game uses (`sfiiin 10000`, `sfiii2n 20000`); `translate_prefix = none` when no other
-  game does. `games/sfiii3/game.cfg` shows the other end: `stage_games = sfiiin sfiii2n`.
+  with a number base no other game uses (`sfiiin 10000`, `sfiii2n 20000`, `redearthn 30000`, `jojoban 40000`); `translate_prefix = none` when no other
+  game does. `games/sfiii3/game.cfg` shows the other end: `stage_games = sfiiin sfiii2n redearthn jojoban`.
 - Without translated code a game still runs, in the interpreter, at a fraction of the speed.
 - The checks say block by block where the translation differs from the interpreter. Zero differences is the bar.
 

@@ -15,3 +15,4 @@ orientation = "horizontal"
 controls = { stick = "8-way", buttons = 6 }
 status = "beta"
 features = ["online", "rollback", "training", "widescreen", "soundtrack", "side-art", "replays", "modes", "hit-boxes", "colour-editor", "model-viewer", "stages", "crt", "save-states"]
+mod_of = "sfiii3"

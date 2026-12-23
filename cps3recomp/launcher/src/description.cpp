@@ -16,12 +16,14 @@
 #include "../../port/dreamcast.h"
 #include "../../port/netplay.h"
 #include "../../port/own_shader.h"
+#include "../../port/replay_head.h"
 
 #include <algorithm>
 #include <chrono>
 #include <map>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -55,6 +57,10 @@ struct GameInfo {
     // The Library's Genre filter and its sorts by date (game.cfg's genre, and released: the board's own year,
     // YYYY[-MM[-DD]]; empty: not known)
     const char *genre, *released;
+    // The game it is another version of (game.cfg's version_of: another revision of its program; empty: none): in that game's
+    // tile, in its Version list. Or the game it is a mod of (mod_of: a community change of its set), with the mod's maker and
+    // page (mod_author, mod_url), listed under that game's tile in the same way. One or the other (launcher::CollectionGame)
+    const char *version_of, *mod_of, *mod_author, *mod_url;
 };
 
 // (the words made for each game, kept for as long as the launcher runs: the descriptions point into them)
@@ -368,6 +374,38 @@ const GameInfo* game_of_id(const std::string& id) {
     }
     return nullptr;
 }
+
+// The matches a game kept (port/replay.h), for the Tools tab: a game's id, this version and the file's head are all
+// there is to tell by here (the state's version is the game program's own, port/main.cpp, and not in this launcher)
+std::vector<launcher::SavedReplay> KeptReplays(const std::filesystem::path& saves) {
+    std::vector<launcher::SavedReplay> list;
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(saves / "replays", error), end; !error && it != end; it.increment(error)) {
+        if (it->path().extension() != port::kReplayExtension) {
+            continue;
+        }
+        std::ifstream in(it->path(), std::ios::binary);
+        std::vector<uint8_t> bytes(port::kReplayHeadMost);
+        in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        bytes.resize(static_cast<size_t>(in.gcount()));
+        port::ReplayIn from(bytes);
+        port::ReplayHead head;
+        std::string why;
+        if (!port::ReadReplayHead(from, head, why)) {
+            continue;
+        }
+        launcher::SavedReplay one;
+        one.path = it->path();
+        one.when = head.when;
+        one.playable = game_of_id(head.game) != nullptr && head.version == LAUNCHER_VERSION;
+        one.detail = port::ReplayTitle(head.when, head.frames, head.label);
+        if (!one.playable) {
+            one.detail += "\nKept by version " + head.version + ": only the version that kept a match can play it again.";
+        }
+        list.push_back(std::move(one));
+    }
+    return list;
+}
 }  // namespace
 
 const launcher::Collection& launcher::describe_collection() {
@@ -405,6 +443,10 @@ const launcher::Collection& launcher::describe_collection() {
             c.games.back().genre = *game.genre ? game.genre : nullptr;
             c.games.back().cover_name = *game.cover ? game.cover : nullptr;
             c.games.back().released = *game.released ? game.released : nullptr;
+            c.games.back().version_of = *game.version_of ? game.version_of : nullptr;
+            c.games.back().mod_of = *game.mod_of ? game.mod_of : nullptr;
+            c.games.back().mod_author = *game.mod_author ? game.mod_author : nullptr;
+            c.games.back().mod_url = *game.mod_url ? game.mod_url : nullptr;
         }
         // (the Library's link above its filters: the source)
         c.repo_url = "https://github.com/tmcleroy/sf3comp";
@@ -441,6 +483,14 @@ const launcher::Collection& launcher::describe_collection() {
                     "made already is passed over. The titles can be the Library's pictures too: Filter & Sort > Pictures > Title "
                     "screen.",
                     "Make side art", nullptr, {"--make-side-art-here"}, 2, 2}};
+        // (the Tools tab's lists, every game's: the saved scenes, each opened in the diorama, and the matches kept, played again
+        // by --replay. No video export: the games' --record-video is a window's recording, not an unseen export with progress)
+        c.scene_viewer = "diorama.html";
+        c.scenes_hint = "Save one in a game: the in-game menu's Capture tab has Save scene and Record clip. They open in "
+                        "your browser as 3D cut-outs, to turn, pull apart and photograph.";
+        c.replays = KeptReplays;
+        c.replay_argument = "--replay";
+        c.replays_hint = "Turn on Keep my matches (the in-game menu's Replays page) and play a match: it's kept when it's over.";
         c.online_features = "Online"; // (the ping and the input delay on the screen: port/main.cpp)
         c.online_host_features = "online_first_to"; // (the set's format, under Host: Netplay::BeginSet)
         c.online_intro = "Play someone on another machine: join a match a player is hosting, or host one in any of your games for others to "
