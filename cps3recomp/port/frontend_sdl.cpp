@@ -177,6 +177,9 @@ namespace {
         return button == SDL_GAMEPAD_BUTTON_DPAD_UP || button == SDL_GAMEPAD_BUTTON_DPAD_DOWN || button == SDL_GAMEPAD_BUTTON_DPAD_LEFT ||
                button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
     }
+    bool LeftStick(int axis) {
+        return recomp::IsStickInput(axis) && recomp::StickInputAxis(axis) <= SDL_GAMEPAD_AXIS_LEFTY;
+    }
     bool KeyZoomHeld(const bool *keys) {
         return Zoom::Possible() && keys[SDL_SCANCODE_LSHIFT] && !KeyBound(SDL_SCANCODE_LSHIFT);
     }
@@ -209,20 +212,19 @@ namespace {
         const bool zoomHeld = ZoomHeld(gp);
         for (int action = 0; action < Table().table.count; action++) {
             const PadInput input = g_bindings.pad[player][action];
-            if (zoomHeld && (Shoulder(input.button) || DPad(input.button))) {
+            if (zoomHeld && (Shoulder(input.button) || DPad(input.button) || LeftStick(input.axis))) {
                 continue;
             }
-            if ((input.button >= 0 && SDL_GetGamepadButton(gp, static_cast<SDL_GamepadButton>(input.button))) ||
-                (input.axis >= 0 && SDL_GetGamepadAxis(gp, static_cast<SDL_GamepadAxis>(input.axis)) > kDead)) {
+            if (recomp::PadInputHeld(gp, input)) {
                 pad |= Table().bits[action];
             }
         }
-        const int x = zoomHeld ? 0 : SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX);
-        const int y = zoomHeld ? 0 : SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTY);
-        if (x < -kDead) pad |= kLeft;
-        if (x > kDead) pad |= kRight;
-        if (y < -kDead) pad |= kUp;
-        if (y > kDead) pad |= kDown;
+        // (the left stick, but for a way of it given to something: recomp-common's bindings.h)
+        const recomp::StickHeld stick = zoomHeld ? recomp::StickHeld() : recomp::LeftStickHeld(gp, g_bindings, Table().table, player);
+        if (stick.left) pad |= kLeft;
+        if (stick.right) pad |= kRight;
+        if (stick.up) pad |= kUp;
+        if (stick.down) pad |= kDown;
         return pad;
     }
 
@@ -379,6 +381,7 @@ int RunWindowed(Port &port) {
         const std::string mine = port.PlayerFolder();
         recomp::AddGamepadMappings({base ? std::filesystem::u8path(base) : std::filesystem::path(), LauncherFolder(),
                                     mine.empty() ? std::filesystem::path() : std::filesystem::u8path(mine)});
+        recomp::MapUnknownJoysticks(); // (and any still unknown: an arcade stick in DirectInput mode)
     }
     // (the window: so many times the board's 224 lines, --scale's or the Display page's)
     const int scale = port.opt.scale > 0 ? port.opt.scale : WindowSize();
@@ -1292,12 +1295,19 @@ int RunWindowed(Port &port) {
                 }
                 break;
             }
-            case SDL_EVENT_GAMEPAD_ADDED:
-                if (SDL_Gamepad *gp = SDL_OpenGamepad(ev.gdevice.which)) {
+            case SDL_EVENT_JOYSTICK_ADDED:
+            case SDL_EVENT_GAMEPAD_ADDED: {
+                // (a joystick SDL has no mapping for is given a generic one: a gamepad from now on, and maybe told of twice)
+                const SDL_JoystickID id = ev.type == SDL_EVENT_GAMEPAD_ADDED ? ev.gdevice.which : ev.jdevice.which;
+                if ((ev.type == SDL_EVENT_JOYSTICK_ADDED && !recomp::MapUnknownJoystick(id) && !SDL_IsGamepad(id)) || SDL_GetGamepadFromID(id)) {
+                    break;
+                }
+                if (SDL_Gamepad *gp = SDL_OpenGamepad(id)) {
                     gamepads.push_back(gp);
                     padsGivenFor = -1;
                 }
                 break;
+            }
             case SDL_EVENT_GAMEPAD_REMOVED:
                 for (auto it = gamepads.begin(); it != gamepads.end(); ++it) {
                     if (SDL_GetGamepadID(*it) == ev.gdevice.which) {

@@ -7,14 +7,14 @@
 //
 //   [keyboard1]         a key by SDL's name for it ("Up", "A", "Return"), or "none"
 //   up = Up
-//   [gamepad1]          a button or a trigger by SDL's name ("a", "leftshoulder", "righttrigger"), or "none"
+//   [gamepad1]          a button or a trigger by SDL's name ("a", "leftshoulder", "righttrigger"), a stick's way ("-righty": up), or "none"
 //   lp = x
 //   ppp = leftshoulder  all three punches at once (kkk: kicks), for a fighting game's moves that take them
 //
 // (and [keyboard2], [gamepad2] for player 2, and so on for a game with more). What is not in the file is the usual
 // layout (MakeBoundTable). Which gamepad is which player's is [controllers] (the launcher's Controllers page:
 // recomp::LoadPadChoices, AssignPads); left at Automatic, the first is player 1's, the second player 2's, and so on;
-// a gamepad's left stick always works as the directions.
+// a gamepad's left stick works as the directions, but for a way of it given to something else.
 #pragma once
 
 #include <SDL3/SDL.h>
