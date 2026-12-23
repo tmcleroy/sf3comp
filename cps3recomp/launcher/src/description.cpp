@@ -55,6 +55,10 @@ struct GameInfo {
     // The Library's Genre filter and its sorts by date (game.cfg's genre, and released: the board's own year,
     // YYYY[-MM[-DD]]; empty: not known)
     const char *genre, *released;
+    // The game it is another version of (game.cfg's version_of: another revision of its program; empty: none): in that game's
+    // tile, in its Version list. Or the game it is a mod of (mod_of: a community change of its set), with the mod's maker and
+    // page (mod_author, mod_url), listed under that game's tile in the same way. One or the other (launcher::CollectionGame)
+    const char *version_of, *mod_of, *mod_author, *mod_url;
 };
 
 // (the words made for each game, kept for as long as the launcher runs: the descriptions point into them)
@@ -405,6 +409,10 @@ const launcher::Collection& launcher::describe_collection() {
             c.games.back().genre = *game.genre ? game.genre : nullptr;
             c.games.back().cover_name = *game.cover ? game.cover : nullptr;
             c.games.back().released = *game.released ? game.released : nullptr;
+            c.games.back().version_of = *game.version_of ? game.version_of : nullptr;
+            c.games.back().mod_of = *game.mod_of ? game.mod_of : nullptr;
+            c.games.back().mod_author = *game.mod_author ? game.mod_author : nullptr;
+            c.games.back().mod_url = *game.mod_url ? game.mod_url : nullptr;
         }
         // (the Library's link above its filters: the source)
         c.repo_url = "https://github.com/tmcleroy/sf3comp";

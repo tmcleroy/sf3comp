@@ -51,7 +51,7 @@ def first_game():
 # What the collection's launcher is told of each game (launcher/src/description.cpp, GameInfo), in its order
 COLLECTION_KEYS = ["id", "name", "rom_set", "rom_parent", "rom_name", "bios", "simm1", "simm2", "simm3", "simm4", "simm5", "simm6",
                    "program_enciphered", "launcher_extra_sets", "guests", "display", "launcher_name",
-                   "cover", "genre", "released"]
+                   "cover", "genre", "released", "version_of", "mod_of", "mod_author", "mod_url"]
 
 
 def collection_order(game):
@@ -82,6 +82,12 @@ def main():
         for game in sorted(args[2:], key=collection_order):
             cfg = load(game)
             cfg.setdefault("id", game)
+            # (another version of a game, or a mod of one, is a game of the collection; one or the other)
+            for key in ("version_of", "mod_of"):
+                if cfg.get(key) and cfg[key] not in args[2:]:
+                    sys.exit("games/%s/game.cfg: %s = %s is not a game of the collection" % (game, key, cfg[key]))
+            if cfg.get("version_of") and cfg.get("mod_of"):
+                sys.exit("games/%s/game.cfg: mod_of and version_of: one or the other" % game)
             lines.append("    {" + ", ".join(quoted(cfg.get(key, "")) for key in COLLECTION_KEYS) + "},")
         lines.append("};")
         write_if_changed(args[1], "\n".join(lines) + "\n")
