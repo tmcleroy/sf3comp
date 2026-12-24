@@ -9,6 +9,8 @@
 // 0x08-0x0F: seen by leaving each range out), and player 1's drawn by itself over the stage, at its size.
 // The colour editor is the same with a panel of its own, the whole picture zoomed about the character's feet.
 #include "game.h"
+#include "lift.h"
+#include "program.h"
 #include "session.h"
 #include "sfiii3.h"
 #include "state.h"
@@ -30,10 +32,11 @@
 #include <random>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 namespace cps3recomp {
+
+bool ModelViewerOn();
 
 namespace {
     const char *const kCharacters[] = {"Gill", "Alex", "Ryu", "Yun", "Dudley", "Necro", "Hugo", "Ibuki", "Elena", "Oro", "Yang",
@@ -91,6 +94,7 @@ namespace {
     // the animation playing, +0x204 the cell (in fours of bytes), +0x214 the frames left of it (0x06089848 advances it).
     constexpr int kLists = 10, kMostInList = 160;
     constexpr uint32_t kAnimation = 0x200, kCell = 0x204, kCellLeft = 0x214, kCellType = 0x215, kFacing = 0x0A, kPicture = 0x21A, kCellCancel = 0x221, kCellCancels = 0x230;
+    constexpr uint32_t kAfterHitStopOk = 0x45C;
     constexpr int kBeside = 120;           // how far right of the character the viewer keeps player 2 (not seen)
     constexpr uint32_t kNamedFor = 120;    // frames an animation's name is shown for after it changes (the CPS-2 ports' viewer's)
     constexpr uint32_t kLongestFrame = 180; // frames a frame is held before it counts as the animation's end
@@ -799,8 +803,6 @@ namespace {
         int width = 0, anchorX = 0, anchorY = 0;
         bool seen = false;
         uint32_t placed = 0; // the frame last put in the character's record
-        bool take = false;   // ... and the game is to take up the frame put in the record (ModelTakes)
-        uint16_t takeCell = 0;
     } w;
     enum ViewerRow { kViewCharacter, kViewBackground, kViewSize, kViewAnimation, kViewFrame, kViewAll, kViewSpeed, kViewRepeat, kViewPicture,
                      kViewSave, kViewRows };
@@ -967,32 +969,51 @@ namespace {
     // game's char_move takes it up, with all that comes with it; and then held there
     void PutFrame() {
         const uint32_t base = sfiii3::kPlayer[0];
+        // (in place, and facing right: a dash or a jump does not take the character, or the camera, away, and a throw does not
+        // turn it round, where it would have player 2's palettes; nor is it cancelled into anything)
+        SetRam8(base + kFacing, 1);
+        SetRam16(base + sfiii3::kX, static_cast<uint16_t>(v.holdX));
+        SetRam16(base + sfiii3::kY, 0);
+        SetRam8(base + kCellType, 0);
+        SetRam8(base + kCellCancel, 0);
+        SetRam16(base + kCellCancels, 0);
+    }
+    // The game's own char_move, about to go on a frame with an animation: with the character shown, the viewer's frame is what
+    // it finds. One not there yet is put before it, to be taken up now; one that is, is kept (its time never up). So whatever
+    // the game has done with the record since (another animation begun in it, a light attack sent back to its start), the
+    // frame shown is the viewer's. A hook, and not in the rewrites, which do not run with the arcade timing on.
+    void AnimationHook(Guest &g) {
+        const uint32_t base = sfiii3::kPlayer[0];
+        if (g.R(4) != base || !w.choice || !v.arrived || v.editing || !ModelViewerOn()) {
+            return;
+        }
         const AnimationFrame &shown = w.frames[static_cast<size_t>(w.frame)];
         const uint32_t animation = Peek32(Ram32(base + 0x1AC + 4 * static_cast<uint32_t>((shown.choice - 1) / kMostInList)) +
                                           4 * static_cast<uint32_t>((shown.choice - 1) % kMostInList));
         const bool here = Ram32(base + kAnimation) == animation;
-        if (!here || w.placed != shown.at || w.take) { // (or put there a frame ago, and not taken up)
-            if (!here) {
-                BeginAnimation(base, shown.choice, animation);
-            }
-            w.placed = shown.at;
-            w.takeCell = static_cast<uint16_t>(shown.cell - static_cast<int16_t>(Ram16(base + kFrameSize)));
-            SetRam16(base + kCell, w.takeCell);
-            SetRam8(base + kNextFrame, 0);
-            SetRam8(base + kCellLeft, 1);
-            w.take = true;
-        } else {
+        SetRam8(base + kNextFrame, 0);
+        SetRam8(base + kAfterHitStopOk, 0); // (the animation a move goes on with after its hit's stop)
+        if (here && w.placed == shown.at && static_cast<int16_t>(Ram16(base + kCell)) == shown.cell) {
             SetRam8(base + kCellLeft, 2);
-            SetRam8(base + kCellType, 0);
-            SetRam8(base + kCellCancel, 0); // (nor is it cancelled into anything)
-            SetRam16(base + kCellCancels, 0);
-            SetRam16(base + kCell, static_cast<uint16_t>(shown.cell)); // (a repeated light attack's code goes back to its start)
+            return;
         }
-        // (in place, and facing right: a dash or a jump does not take the character, or the camera, away, and a throw does not
-        // turn it round, where it would have player 2's palettes)
-        SetRam8(base + kFacing, 1);
-        SetRam16(base + sfiii3::kX, static_cast<uint16_t>(v.holdX));
-        SetRam16(base + sfiii3::kY, 0);
+        if (!here) {
+            BeginAnimation(base, shown.choice, animation);
+        }
+        w.placed = shown.at;
+        SetRam16(base + kCell, static_cast<uint16_t>(shown.cell - static_cast<int16_t>(Ram16(base + kFrameSize))));
+        SetRam8(base + kCellLeft, 1);
+    }
+    // Player 2's fighter, kept unseen beside the character, is met by nothing of the character's (an attack that hit it would
+    // stop them both). Lifts of their own beside the rewrites' own test for it (fight_hits.cpp), as with the arcade timing on
+    // the rewrites do not run. (false: the game's own test)
+    bool Unmet(Guest &g) {
+        if ((g.R(4) != sfiii3::kPlayer[1] && g.R(5) != sfiii3::kPlayer[1]) || !ModelViewerOn()) {
+            return false;
+        }
+        g.R(0) = 0;
+        g.Return(20);
+        return true;
     }
     void ShowAnimation(Machine &m, bool ahead) {
         const bool all = FeatureOn("model_all") && !ui.playing;
@@ -1590,17 +1611,6 @@ bool ModelViewerOn() {
     return v.on && session::InSession();
 }
 
-// The viewer shows an animation in this record: the game's routines begin none of their own in it (fight_boxes.cpp)
-bool ModelHolds(uint32_t record) {
-    return record == sfiii3::kPlayer[0] && w.choice && v.arrived && !v.editing && ModelViewerOn();
-}
-// ... and its char_move takes up a frame only when the viewer has put one there (once), counting none down itself
-// (`cell`: what the game's place in the animation is to be then; a repeated light attack's code goes back to its start)
-bool ModelTakes(uint16_t &cell) {
-    cell = w.takeCell;
-    return std::exchange(w.take, false);
-}
-
 // The viewer (and the colour editor) on its way to the round: shown black, the intro of a versus fight not seen
 bool ModelVeiled() {
     return ModelViewerOn() && !v.arrived;
@@ -1795,6 +1805,14 @@ namespace {
 } // namespace
 
 void RegisterModel(Game &game) {
+    constexpr auto &move = sfiii3::program::kCharMove;
+    AddHook("ModelAnimation", move.address, move.size, move.hash, AnimationHook);
+    constexpr auto &after = sfiii3::program::kCharMoveAfterHit;
+    AddHook("ModelAnimationAfterHit", after.address, after.size, after.hash, AnimationHook);
+    constexpr auto &boxes = sfiii3::program::kBoxesMeet, &bodies = sfiii3::program::kBodiesMeet;
+    static const Lift kUnmet[] = {{"ModelUnmet", boxes.address, boxes.size, boxes.hash, Unmet},
+                                  {"ModelBodiesUnmet", bodies.address, bodies.size, bodies.hash, Unmet}};
+    RegisterLifts(kUnmet, std::size(kUnmet));
     static const char *const kPage = "Model viewer";
     game.commands.push_back({"model_start", kPage, "Start",
                              "Shows the character chosen below alone, on a stage or a plain colour, with a panel worked with player 1's "

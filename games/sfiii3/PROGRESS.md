@@ -48,8 +48,8 @@
   playing, +0x204 its cell (in fours of bytes), +0x214 the frames left of it, +0x20C the step; 0x06089848 advances it.
   The model viewer (2026-12-24, neogecomp's) is worked from a panel (cps3recomp/runtime/model_panel.h, drawn by the port):
   an animation (A0..J159, the ones a character lacks passed over) played, stepped a frame at a time, or all in turn, and
-  saved. The game's own routines begin nothing in the record while one is shown (ModelHolds, fight_boxes.cpp), and its
-  char_move takes up only the frame put there. checkmodel.sh runs every animation of every character.
+  saved. A hook at the game's char_move (AnimationHook) has it find the viewer's frame, whatever the game has begun in the
+  record meanwhile. checkmodel.sh runs every animation of every character (GAME=sfiii3n and sfiii4n too).
 - Stage viewer (the Alternative modes' mode; the training page's own entry removed 2026-11-06): Machine::onlyStage draws
   the board's own stage objects and no text layer (or the stage board's picture alone). 3rd Strike's 20 stages and New
   Generation's and 2nd Impact's 28 (2026-11-08; checkviewer.sh).

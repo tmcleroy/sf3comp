@@ -43,9 +43,6 @@
 
 namespace cps3recomp {
 
-bool ModelHolds(uint32_t record); // model.cpp
-bool ModelTakes(uint16_t &cell);
-
 namespace fighting {
 
 namespace {
@@ -566,17 +563,6 @@ namespace {
     int g_commandDepth = 0, g_commands = 0;
     bool CharMove(Guest &g) {
         const uint32_t record = g.R(4);
-        if (ModelHolds(record)) { // (the model viewer's: the frame it put there taken up, or the one there kept)
-            uint16_t cell = 0;
-            if (!ModelTakes(cell)) {
-                g.Write8(record + kStepped, 1);
-                g.Return(10);
-                return true;
-            }
-            g.Write16(record + kFrame, cell);
-            g.Write8(record + kNextFrame, 0);
-            g.Write8(record + kHold_, 1);
-        }
         g.Write8(record + kStepped, 1);
         g.R(3) = static_cast<uint32_t>(g.Read8(record + kHold_)) - 1;
         g.Write8(record + kHold_, static_cast<uint8_t>(g.R(3)));
@@ -677,25 +663,12 @@ namespace {
         }
     }
 
-    // (while the model viewer shows an animation, the character's record is the viewer's: the game's routines, which take
-    // the character for standing, begin none of their own in it)
-    bool Held(Guest &g) {
-        if (!ModelHolds(g.R(4))) {
-            return false;
-        }
-        g.Return(20);
-        return true;
-    }
-
     // 060890E0 (set_char_move_init): an animation begun at its start (r5 the routine's list, r6 the index): the frame
     // before the first (so char_move takes up the first), shown one frame; the place to come back to, the pictures'
     // and the hits' counts cleared; cmoa noted; the kind of attack; for a fighter tc_1st_flag and ja_nmj_rno cleared,
     // and a normal or special move noted for its grade; then the first frame (char_move, jumped to). Leaves every
     // register as the game's code.
     bool SetMove(Guest &g) {
-        if (Held(g)) {
-            return true;
-        }
         const uint32_t record = g.R(4);
         const uint32_t routine = g.R(5), index = g.R(6);
         BeginAnimation(g, record, routine, index);
@@ -744,9 +717,6 @@ namespace {
     // the long on the stack not 0 to keep the pose and the kind of move it had): as set_char_move_init, but cmoa noted
     // only if none is, nothing for a fighter. Leaves every register as the game's code.
     bool SetMoveAt(Guest &g) {
-        if (Held(g)) {
-            return true;
-        }
         const uint32_t record = g.R(4);
         const uint32_t routine = g.R(5), index = g.R(6), frameNumber = g.R(7);
         const bool keep = Word(g, g.R(15) + 2) != 0;
@@ -816,9 +786,6 @@ namespace {
     // 06089350 (char_move_z): the frame shown again from its first frame (the next frame forgotten with test_flag
     // on), then char_move
     bool CharMoveZ(Guest &g) {
-        if (Held(g)) {
-            return true;
-        }
         const uint32_t record = g.R(4);
         g.R(5) = 1;
         g.R(3) = kTestFlag;
@@ -853,9 +820,6 @@ namespace {
 
     // 06089378 (char_move_wca): the animation taken up again at the place to come back to (cg_wca_ix), then char_move
     bool CharMoveWca(Guest &g) {
-        if (Held(g)) {
-            return true;
-        }
         const uint32_t record = g.R(4);
         uint32_t size = 0;
         g.R(2) = FrameAt(g, record, Extended(Word(g, record + kComeBackFrame)), size);
@@ -867,9 +831,6 @@ namespace {
     // 060893D8 (char_move_index): the animation taken up again at the frame r5 (from 1), then char_move; r6 left the
     // frame size
     bool CharMoveIndex(Guest &g) {
-        if (Held(g)) {
-            return true;
-        }
         const uint32_t record = g.R(4);
         uint32_t size = 0;
         FrameAt(g, record, g.R(5), size);
