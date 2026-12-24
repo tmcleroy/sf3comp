@@ -100,7 +100,7 @@ with SDL built in and the licences beside the programs:
 | Script | Where | Makes |
 | --- | --- | --- |
 | `macos.sh` | macOS | `build/release/SF3comp-macOS.zip` holding `SF3comp.app` (Apple silicon and Intel) |
-| `linux.sh` | Linux, x86_64 or ARM64 (Docker: cps2recomp's `cps2recomp-build` image) | `SF3comp-linux-x86_64.tar.gz` |
+| `linux.sh` | Linux, x86_64 or ARM64 (Docker: cps2recomp's `cps2recomp-build` image, or `cps2recomp-build-arm64`) | `SF3comp-linux-x86_64.tar.gz` or `-arm64` |
 | `windows.sh` | Linux with MinGW-w64 (the same image) | `SF3comp-windows-x64.zip` |
 | `android.sh` | macOS or Linux with a JDK 17 and the Android SDK (platform 34, NDK 27.2) | `SF3comp-android.apk` (ARM64, Android 9 and later) |
 

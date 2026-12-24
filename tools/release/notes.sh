@@ -34,6 +34,7 @@ merged and non-merged sets work and why files may be missing.
 | macOS 13 or later, Apple silicon or Intel | **SF3comp-macOS.zip** |
 | Windows 10 or 11, 64-bit | **SF3comp-windows-x64.zip** |
 | Linux x86_64, Steam Deck, Steam Machine | **SF3comp-linux-x86_64.tar.gz** |
+| Linux ARM64 (aarch64) | **SF3comp-linux-arm64.tar.gz** |
 | Android 9 or later, 64-bit ARM phones and tablets | **SF3comp-android.apk** |
 
 ## Install
@@ -58,7 +59,8 @@ merged and non-merged sets work and why files may be missing.
 
 ### Linux, Steam Deck and Steam Machine
 1. Unpack it where it can stay: \`tar xzf SF3comp-linux-x86_64.tar.gz -C ~/Applications\` (on a Steam Deck, in
-   Desktop Mode: right-click the file in Dolphin, **Extract → Extract archive here**).
+   Desktop Mode: right-click the file in Dolphin, **Extract → Extract archive here**). On ARM64 the file is
+   \`SF3comp-linux-arm64.tar.gz\`.
 2. Run \`SF3comp/sf3comp-launcher\`. It needs only an X11 or Wayland desktop and the usual sound libraries (SDL 3
    is built in).
 3. Choose your ROM sets as above. **Add to Steam** on a game's page puts it in your Steam library (under

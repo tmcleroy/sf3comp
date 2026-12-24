@@ -6,6 +6,7 @@
 # build/release/SF3comp-linux-x86_64.tar.gz or -arm64 (the launcher, the three games, librashader and the shaders,
 # licences). Run on Linux with cps2recomp's tools/release/Dockerfile's packages (its image cps2recomp-build):
 #   docker run --rm --platform linux/amd64 -v "$PWD":"$PWD" -w "$PWD" cps2recomp-build tools/release/linux.sh
+# (ARM64: --platform linux/arm64 and the image cps2recomp-build-arm64)
 # SDL 3 is built in; the programs need only the system's usual X11 or Wayland, sound and zlib libraries.
 set -eu
 . "$(dirname "$0")/lib.sh"
