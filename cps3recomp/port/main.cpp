@@ -523,6 +523,11 @@ void RegisterPortFeatures() {
                                   {std::begin(recomp::sdl::kCrtOutputNames), std::end(recomp::sdl::kCrtOutputNames)}});
     TheGame().features.push_back({"crt_display", "Arcade monitor", "CRT screen", recomp::sdl::kCrtScreenDescription, kFeatureLauncherOnly,
                                   {std::begin(recomp::sdl::kCrtScreenNames), std::end(recomp::sdl::kCrtScreenNames)}});
+    // (mono_sound: mono_sound.h, in the frontend; only what is heard, so it is each player's own online)
+    TheGame().features.push_back({"mono_sound", "Sound", "Mono sound",
+                                  "Left and right played together, the same in both ears, so that with one earbud in you hear everything (many "
+                                  "games send some sounds to one side only). Off: stereo, as the board plays it.",
+                                  0, {}});
     // (custom_soundtrack: soundtrack.h; for a game whose sources follow its music driver: runtime/soundtrack.h)
     if (TheGame().songCount) {
         static std::string about; // (the feature keeps a pointer to it)
