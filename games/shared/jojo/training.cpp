@@ -229,7 +229,25 @@ static int MatchResult() {
     return 0;
 }
 
+// What an object of the frame is, for the scene export's parts (Game::scenePart), by its palette: each side has 25 of its
+// own, the fighter's, its Stand's and what they flash in (player 1's from 0x11, player 2's from 0x2A); from 0x43 the shadows
+// and sparks; from 0x50 the stage's, and what a super puts in the stage's place. The panel is the text layer, not objects
+int ScenePartOf(const uint32_t *words, bool guest) {
+    const uint32_t palette = words[0] & 0x1FF;
+    if (guest || (words[2] & 3) == 0) { // (a guest stage's, or a tilemap)
+        return kPartStage;
+    }
+    if (palette >= 0x11 && palette < 0x2A) {
+        return kPartPlayer1;
+    }
+    if (palette >= 0x2A && palette < 0x43) {
+        return kPartPlayer2;
+    }
+    return palette >= 0x50 ? kPartStage : kPartOther;
+}
+
 void RegisterTraining(Game &game) {
+    game.scenePart = ScenePartOf;
     const jojo::Facts &f = TheFacts();
     session::Description d;
     d.player[0] = f.player[0];

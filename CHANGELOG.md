@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
+  (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
 - **Mono sound** (Sound): left and right played together, the same in both ears, so that with one earbud in nothing is
   missed. Recordings stay stereo.
 - **A Linux ARM64 download**: `SF3comp-linux-arm64.tar.gz`, for ARM boards and handhelds that run Linux.
