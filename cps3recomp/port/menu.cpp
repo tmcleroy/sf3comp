@@ -54,7 +54,7 @@ namespace {
             "free_play", "run_ahead", "early_frame", "one_frame_less", "rewind", "rewind_countdown", "practice_point", "rapid_fire", "play_as_gill",       // Game
             "display_shader", "display_shape", "display_scaling", "widescreen", "widescreen_walls", "zoom",
             "display_bezel", "input_lag", "fps_counter", "frame_time_graph",                                                                         // Display
-            "custom_soundtrack", "custom_soundtrack_volume", "fight_music",                                                                   // Sound
+            "custom_soundtrack", "custom_soundtrack_volume", "fight_music", "mono_sound",                                                                   // Sound
             "hit_boxes", "frame_data", "frame_meter", "input_display", "damage_readout", "health_refill", "gauge_refill",
             "parry_readout", "stun_readout", "red_parry_drill", "hit_confirm_drill", "restart_at", "frame_log",                                                                         // Training
         };
