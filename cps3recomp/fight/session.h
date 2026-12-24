@@ -51,6 +51,8 @@ struct Description {
     void (*guardView)(Machine &machine, bool &inRange, bool &standing) = nullptr;
     // The game's own readouts, beside the toolkit's (lines and boxes of the HUD)
     void (*hud)(Machine &machine, std::vector<HudLine> &lines, std::vector<HudBox> &boxes) = nullptr;
+    // Text while no round is fought (a decided one's end: a mode's result, where hud is not asked)
+    void (*endHud)(Machine &machine, std::vector<HudLine> &lines) = nullptr;
     // The session's aids (readouts, inputs, frames, the dummy's line) left out now, the game's `hud` alone shown (a
     // model viewer run in a session)
     bool (*aidsOff)() = nullptr;

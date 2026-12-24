@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Online Tag team battle is played in rounds** (3rd Strike), in both styles: when a team has nobody left it wins the
+  round, and the next one begins with both teams whole again, up to the board's rounds between two players (two to win).
+  It was a match by itself, and the board started again after it. The rounds won are shown at the top. Online, both
+  players need this version.
+- **How a mode ended is shown again** (3rd Strike): which team won, and survival's and ring out's results, were never
+  seen, as the text over the picture went when the last round was decided.
 - **A Linux ARM64 download**: `SF3comp-linux-arm64.tar.gz`, for ARM boards and handhelds that run Linux.
 - Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
 

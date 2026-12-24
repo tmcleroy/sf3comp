@@ -219,6 +219,17 @@ namespace {
         bool attacked[2] = {};      // (coming) its jump attack made
         int16_t lastY[2] = {};      // (coming) its height at the last frame
     } b;
+    // (the online tag team battle's rounds: each a whole fight of the teams, everybody back in it, as many to win as
+    // the board has between two people. Saved after the rest, from state version 9 on)
+    struct TeamRounds {
+        uint8_t won[2] = {};
+        bool next = false;          // the round is over and the match not: the next being made on g_next
+        uint8_t meterCount[2] = {}, meterFill[2] = {}; // (the tag style: the teams' gauges, kept as the board keeps them)
+        uint32_t meterAt = 0;       // ... to put back the frame after this one (0: none)
+        uint32_t shownFrom = 0;     // the frame its round began (its name shown for a while; 0: the first)
+    } g_rounds;
+    static_assert(std::is_trivially_copyable_v<TeamRounds>);
+    constexpr uint32_t kRoundNameFor = 120; // frames a round's name is shown
     // (the tag style) the fights a tag can put on, made ready: one for each pair of characters the teams can have on at
     // once (side 1's, side 2's), on the stage fought on, its round on. Made before the first fight is shown, unseen
     // (PrepareTags), so that no frame of the fight has a spare's work in it: made while the fight went on, both sides'
@@ -383,6 +394,7 @@ namespace {
         session::StartSession(machine); // (the board reset, the way to character select for two players)
         SetFeature("training_mode", false);
         b = {};
+        g_rounds = {};
         b.mode = mode;
         b.random = g_onlineSeed ? g_onlineSeed : Seed(frame);
         b.online = g_onlineSeed != 0;
@@ -476,9 +488,9 @@ namespace {
             LogTeams();
         }
     }
-    // Online, a tag team battle won: the next one at once, the same teams on both machines (their fighters, super arts,
-    // size and style as the last one had them), as the next round of the set; new dice from the last ones, so both
-    // machines make the same. (The board was started again before, which lost the mode: the players were back at
+    // Online, a tag team battle's match won (its rounds: TeamWins): the next one at once, the same teams on both machines
+    // (their fighters, super arts, size and style as the last one had them), as the next game of the set; new dice from
+    // the last ones, so both machines make the same. (The board was started again before, which lost the mode: the players were back at
     // character select with no tag team battle, from a round's end as they saw it.) "Pick characters again" or the
     // host's menu leaves it.
     void RematchOnline(Machine &machine) {
@@ -522,6 +534,44 @@ namespace {
         return -1;
     }
 
+    // Rounds to win a match between two people, as the board is set (Battle_Number's second byte: rounds to win, less one)
+    int RoundsToWin() {
+        constexpr uint32_t kRounds = 0x02016D7D;
+        return std::clamp(Ram8(kRounds + 1) + 1, 1, 4);
+    }
+    // A team with nobody left: the battle is over; online that is a round, and unless it wins the match the next is made
+    // on the spare from character select, both teams whole again and their first fighters on
+    void TeamWins(int winner) {
+        b.over = true;
+        b.winner = static_cast<int8_t>(winner);
+        b.overAt = b.frames;
+        if (!b.online) {
+            return;
+        }
+        g_rounds.won[winner]++;
+        g_rounds.next = g_rounds.won[winner] < RoundsToWin();
+        if (getenv("SFIII3_BATTLE_LOG")) { // (check_online_team.sh reads it)
+            fprintf(stderr, "battle: online, team %d wins round %d: %d-%d of %d%s\n", winner + 1, g_rounds.won[0] + g_rounds.won[1],
+                    g_rounds.won[0], g_rounds.won[1], RoundsToWin(), g_rounds.next ? "" : ", and the match");
+        }
+        if (!g_rounds.next) {
+            return;
+        }
+        for (int side = 0; side < 2; side++) {
+            g_rounds.meterCount[side] = Ram8(sfiii3::kMeterCount[side]);
+            g_rounds.meterFill[side] = Ram8(sfiii3::kGauge[side]);
+            for (int n = 0; n < kMost; n++) {
+                b.kept[side][n] = n < b.size ? sfiii3::kFullLife : 0;
+            }
+            b.next[side] = 0;
+            b.health[side] = 0;
+            b.want[side] = b.member[side][0];
+            b.wantArt[side] = b.memberArt[side][0];
+        }
+        g_next.Clear();
+        g_next.state = g_atChoice;
+    }
+
     void PlayTimeAfter();
     // The match on decided: who goes on, and the next match begun on the spare
     void Decided(int winner) {
@@ -549,9 +599,7 @@ namespace {
                 // (a time over: one round decides it, the team with more health in all the winner, as TimeOver gave the
                 // game's time over)
                 if (Ram8(sfiii3::kPlayer[loser] + sfiii3::kKnockedOut) == 0) {
-                    b.over = true;
-                    b.winner = static_cast<int8_t>(winner);
-                    b.overAt = b.frames;
+                    TeamWins(winner);
                     return;
                 }
                 // (the one knocked out is down; the side's next standing comes on with the health it rested with)
@@ -559,9 +607,7 @@ namespace {
                 b.kept[winner][b.next[winner]] = b.health[winner] ? b.health[winner] : sfiii3::kFullLife;
                 const int next = NextUp(loser);
                 if (next < 0) {
-                    b.over = true;
-                    b.winner = static_cast<int8_t>(winner);
-                    b.overAt = b.frames;
+                    TeamWins(winner);
                     return;
                 }
                 b.next[loser] = static_cast<uint8_t>(next);
@@ -571,9 +617,7 @@ namespace {
                 break;
             }
             if (++b.next[loser] >= b.size) {
-                b.over = true;
-                b.winner = static_cast<int8_t>(winner);
-                b.overAt = b.frames;
+                TeamWins(winner);
                 return;
             }
             b.want[loser] = b.member[loser][b.next[loser]];
@@ -661,6 +705,41 @@ namespace {
         if (getenv("SFIII3_BATTLE_LOG")) { // (checkmodes.sh reads it)
             fprintf(stderr, "battle: frame %u, ring outs %u: the computer's play time %d next (now %d, at most %d)\n", b.frames, b.won,
                     b.playTime, static_cast<int16_t>(Ram16(kPlayTime)), most);
+        }
+    }
+    // The online team battle's next round on, in the machine of the last one's end
+    void NextRound(Machine &m) {
+        Promote(m, g_next);
+        g_rounds.next = false;
+        g_rounds.shownFrom = b.frames;
+        g_rounds.meterAt = b.tagStyle ? b.frames : 0; // (knocked out for good, each fight begins with empty gauges)
+        b.over = b.decided = false;
+        b.winner = -1;
+        b.taggedAt = 0;
+        b.panelFor = -1;
+        for (int side = 0; side < 2; side++) {
+            b.move[side] = 0;
+            b.moveFor[side] = b.landedAt[side] = b.freeFor[side] = b.busyFor[side] = 0;
+            b.jumped[side] = b.attacked[side] = false;
+            b.tagCool[side] = b.frames + 30;
+        }
+        MatchBegins();
+        if (getenv("SFIII3_BATTLE_LOG")) {
+            fprintf(stderr, "battle: frame %u, online, round %d on: %s against %s\n", b.frames, g_rounds.won[0] + g_rounds.won[1] + 1,
+                    kCharacters[b.want[0] % kCharacterCount], kCharacters[b.want[1] % kCharacterCount]);
+        }
+    }
+    // ... and the teams' gauges put back the frame after, as MeterFrame's
+    void RoundMeterFrame() {
+        if (!g_rounds.meterAt || b.frames == g_rounds.meterAt) {
+            return;
+        }
+        g_rounds.meterAt = 0;
+        for (int p = 0; p < 2; p++) {
+            const uint8_t most = Ram8(sfiii3::kMaxMeterCount[p]), count = std::min(g_rounds.meterCount[p], most);
+            SetRam8(sfiii3::kMeterCount[p], count);
+            SetRam8(sfiii3::kGauge[p], count < most ? std::min(g_rounds.meterFill[p], Ram8(sfiii3::kMaxGauge[p])) : 0);
+            SetRam8(sfiii3::kMeterUpdate[p], 1);
         }
     }
     // (survival, ring out) The player's gauge carried over, the frame after the next match is on: no more than its super art's
@@ -1362,12 +1441,12 @@ bool BattleOn() {
 }
 
 // Online, the tag team battle's result for the set's score (Game::matchResult): 0 while it is fought, then the winning
-// player's number (1 or 2) while the end is shown; -1 in any other mode
+// player's number (1 or 2) while the match's end is shown; -1 in any other mode
 int OnlineBattleResult() {
     if (b.mode != kTeam || !b.online) {
         return -1;
     }
-    return b.over && b.winner >= 0 ? b.winner + 1 : 0;
+    return b.over && !g_rounds.next && b.winner >= 0 ? b.winner + 1 : 0; // (a round that is not the match's last: still fought)
 }
 
 // The ring out's frame (before the port's machine's): the next match made ready; a fighter past the picture's edge at
@@ -1754,6 +1833,18 @@ void ModesFrame(Machine &m) {
         for (int p = 0; p < Machine::kMaxPlayers; p++) {
             m.players[p] = 0;
         }
+        if (g_rounds.next) {
+            // (online, a round of the match: the next one put on in its place, with no way back through the board's reset)
+            if (!g_next.ready) {
+                RunSpareFrames(m, g_next, kSpareFramesAFrame, [](Machine &spare) {
+                    g_next.ready = ToRound(spare, static_cast<uint32_t>(g_next.frames), true);
+                });
+            }
+            if (g_next.ready && b.frames - b.overAt >= kShownFor) {
+                NextRound(m);
+            }
+            return;
+        }
         if (b.frames - b.overAt > kShownFor + 60) {
             b.mode = kNone;
             StageBehind(-1);
@@ -1841,6 +1932,18 @@ void ModesFrame(Machine &m) {
         }
         if (RingOutFrame(m)) {
             return;
+        }
+    }
+    if (b.mode == kTeam) {
+        RoundMeterFrame();
+        // (SFIII3_BATTLE_LIFE=N, for check_online_team.sh: nobody on has more health than that. Here, in the frame, so
+        // that a frame run again online has it alike: --poke is put in outside it)
+        static const int most = getenv("SFIII3_BATTLE_LIFE") ? atoi(getenv("SFIII3_BATTLE_LIFE")) : 0;
+        for (int p = 0; p < 2 && most > 0 && Fought() && !b.decided; p++) {
+            const uint8_t life = Ram8(sfiii3::kPlayer[p] + sfiii3::kLife);
+            if (life > most && life <= sfiii3::kFullLife) {
+                SetRam8(sfiii3::kPlayer[p] + sfiii3::kLife, static_cast<uint8_t>(most));
+            }
         }
     }
     if (b.mode == kTeam && b.tagStyle && !b.decided) {
@@ -1967,6 +2070,16 @@ void BattleHud(Machine &m, std::vector<HudLine> &lines) {
         break;
     }
     case kTeam:
+        if (b.online && RoundsToWin() > 1) {
+            // (the match's rounds: the count all the while, and the name of the one begun)
+            snprintf(text, sizeof(text), "Rounds: %d - %d", g_rounds.won[0], g_rounds.won[1]);
+            lines.push_back({0.5f, 0.21f, 0, text});
+            if (!b.over && g_rounds.shownFrom && b.frames - g_rounds.shownFrom < kRoundNameFor) {
+                const bool last = g_rounds.won[0] == RoundsToWin() - 1 && g_rounds.won[1] == RoundsToWin() - 1;
+                snprintf(text, sizeof(text), "ROUND %d", g_rounds.won[0] + g_rounds.won[1] + 1);
+                lines.push_back({0.5f, 0.36f, 0, last ? "FINAL ROUND" : text});
+            }
+        }
         if (b.over) {
             const bool people = FeatureValue("team_opponent") == 1 || PeopleStyle();
             lines.push_back({0.5f, 0.26f, 0, b.winner < 0 ? "DRAW" : b.winner == 0 ? (people ? "TEAM 1 WINS" : "YOUR TEAM WINS") :
@@ -2004,6 +2117,13 @@ void BattleHud(Machine &m, std::vector<HudLine> &lines) {
     }
 }
 
+// ... and once the round is decided, the game past its fight: the mode's result, while it is said
+void BattleEndHud(Machine &m, std::vector<HudLine> &lines) {
+    if (b.over) {
+        BattleHud(m, lines);
+    }
+}
+
 void BattleState(Archive &ar) {
     ar.Mark(0x4241544C); // BATL
     ar.Pod(b);
@@ -2011,6 +2131,11 @@ void BattleState(Archive &ar) {
     ar.Vec(g_next.state);
     ar.Pod(g_next.ready);
     ar.Pod(g_next.frames);
+    if (ar.version == 0 || ar.version >= 9) { // (0: this build's own)
+        ar.Pod(g_rounds);
+    } else {
+        g_rounds = {}; // (a state from before the online rounds)
+    }
 }
 
 void RegisterBattle(Game &game) {
