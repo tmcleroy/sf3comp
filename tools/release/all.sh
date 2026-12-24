@@ -4,8 +4,9 @@
 #
 # All release builds on a Mac with Docker: macOS and the Android APK here, Linux x86_64 and Windows in cps2recomp's
 # x86_64 build image (cps2recomp-build: cps2recomp's tools/release/Dockerfile), Linux ARM64 in its ARM64 one
-# (cps2recomp-build-arm64: the same Dockerfile). Writes build/release/ with the five downloads and SHA256SUMS.txt. Needs the translated code, made from the builder's own ROM sets (docs/BUILDING.md); the full
-# translated code takes a long time to compile in the x86_64 image on an ARM Mac (use nice, and few jobs).
+# (cps2recomp-build-arm64: the same Dockerfile). Writes build/release/ with the five downloads and SHA256SUMS.txt.
+# Needs the translated code, made from the builder's own ROM sets (docs/BUILDING.md); the full translated code takes a
+# long time to compile in the x86_64 image on an ARM Mac (use nice, and few jobs).
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
