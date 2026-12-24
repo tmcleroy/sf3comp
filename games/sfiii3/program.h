@@ -18,6 +18,10 @@ struct Routine {
 };
 
 constexpr Routine kWall = {0x0611DFB8, 0x8, 0x2E0F9B3860C660B1ull}; // a fighter kept inside a wall (set_field_hosei_flag): battle.cpp
+constexpr Routine kCharMoveAfterHit = {0x06089812, 0x36, 0xFDD2DC45AFE5B91Dull}; // the same as a hit's stop ends (char_move_cmhs), which goes on into it
+constexpr Routine kCharMove = {0x06089848, 0x74, 0x6888F6634000EDB3ull}; // a character's animation gone on a frame (char_move): model.cpp
+constexpr Routine kBoxesMeet = {0x0608E908, 0x82, 0x4B446CC884A7C1DCull}; // whether two records' boxes meet (hit_check_subroutine): model.cpp
+constexpr Routine kBodiesMeet = {0x0608E98A, 0x46, 0x6EF38A0E21A52C1Eull}; // ... and their bodies, across only (hit_check_x_only)
 constexpr Routine kKnockOut = {0x06117D28, 0x8, 0x5E15D2C766C200CDull}; // the round's knock-out (settle_check): battle.cpp
 constexpr Routine kExitThird = {0x060A0912, 0x3A, 0xC43BE36AB973FC63ull}; // character select's third step out (Exit_3rd): bonus.cpp
 constexpr Routine kCheckBonusStage = {0x060A2E66, 0x44, 0x293772A0F1200530ull}; // (Check_Bonus_Stage)
