@@ -545,6 +545,7 @@ void WidescreenState(Archive &ar);
 void BattleState(Archive &ar);
 void BonusState(Archive &ar);
 void BattleHud(Machine &m, std::vector<HudLine> &lines);
+void BattleEndHud(Machine &m, std::vector<HudLine> &lines);
 void ModelHud(std::vector<HudLine> &lines, std::vector<HudBox> &boxes);
 bool ModelViewerOn();
 
@@ -713,6 +714,7 @@ void RegisterTraining(Game &game) {
                              (Ram8(sfiii3::kSelectState[0]) < 5 || Ram8(sfiii3::kSelectState[1]) < 5); };
     d.facingLeft = [](int p) { return Ram8(sfiii3::kPlayer[p] + sfiii3::kFacing) == 0; };
     d.aidsOff = ModelViewerOn; // (the model viewer and the colour editor: none of training's aids)
+    d.endHud = BattleEndHud;
     d.hud = [](Machine &m, std::vector<HudLine> &lines, std::vector<HudBox> &boxes) {
         if (ModelViewerOn()) {
             ModelHud(lines, boxes);

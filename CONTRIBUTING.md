@@ -53,6 +53,7 @@ only someone with the ROM sets can run:
   code on every call; `checknative.sh` and `checksound.sh`: the native picture and sound against the board's;
   `checkguests.sh`, `checkmodes.sh`, `checktraining.sh`: the guest stages, the modes and training mode;
 - `ROM=<sfiii3nr1.zip> bash cps3recomp/tools/check_online.sh`: online play over a bad connection, with rollback;
+- `games/sfiii3/check_online_team.sh <sfiii3nr1.zip>`: the online tag team battle's rounds, in both styles;
 - with every feature off the game must run exactly as before: the same movie must give the same hashes
   (`--movie`, `--hash-log`).
 
