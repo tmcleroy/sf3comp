@@ -330,6 +330,8 @@ void RegisterPortFeatures() {
                                   "The picture drawn through one of RetroArch's shaders. CRT Geom: a curved arcade monitor. CRT "
                                   "Lottes and CRT Guest: flat monitors, sharp and bright. CRT Royale: the closest to a real "
                                   "monitor's glass and the slowest. CRT Light: lines and a faint mask, for a slow computer. "
+                                  "CRT DOS (by Retro Crisis, for a 4K screen): a sharp computer monitor, "
+                                  "clean, dirty (softer, the colours bleeding) or with scanlines. "
                                   "Scanlines: the lines alone, light, strong, or dark (a black line between each two, best "
                                   "with Whole pixels). xBRZ and ScaleFX: the pixels' edges made smooth "
                                   "lines and curves. Your own: the first .slangp preset in the shaders folder beside the "
@@ -338,13 +340,14 @@ void RegisterPortFeatures() {
                                   "through. The picture's "
                                   "shape and size stay as set; the shader draws its pixels in place of Scaling.",
                                   kFeatureMenuChoices,
-                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines: light",
+                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light",
+                                   "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines", "Scanlines: light",
                                    "Scanlines: strong", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
                                   // (kept by name since OSSC's scanlines were taken out on 2026-11-26: a RetroArch preset
                                   // for that box's "Full" aspect, it drew the picture 4:3 with the sides smeared; a saved
                                   // OSSC is Off)
-                                  {"off", "crt", "crt_lottes", "crt_royale", "crt_guest", "crt_light", "scanlines_light",
-                                   "scanlines_strong", "scanlines_dark", "xbrz", "scalefx", "own"},
+                                  {"off", "crt", "crt_lottes", "crt_royale", "crt_guest", "crt_light", "crt_dos_clean", "crt_dos_dirty",
+                                   "crt_dos_scanlines", "scanlines_light", "scanlines_strong", "scanlines_dark", "xbrz", "scalefx", "own"},
                                   {"off", "crt", "crt_lottes", "crt_royale", "crt_guest", "crt_light", "scanlines_light",
                                    "scanlines_strong", "", "scanlines_dark", "xbrz", "scalefx", "own"}});
     // (zoom: the camera, port/zoom.h, from the menu as well as the zoom's buttons; for this run only, as they are)
@@ -768,7 +771,10 @@ bool Port::Init(std::string &error) {
 namespace {
     const char *const kShaderPresets[] = {
         "crt/crt-geom-mini.slangp", "crt/crt-lottes.slangp", "crt/crt-royale.slangp", "crt/crt-guest-advanced-fast.slangp",
-        "crt/zfast-crt.slangp", "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp",
+        "crt/zfast-crt.slangp",
+        "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
+        "retro-crisis/crt-dos-scanlines.slangp",
+        "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp",
         "scanlines/integer-scaling-scanlines.slangp",
         "edge-smoothing/xbrz/xbrz-freescale-multipass.slangp", "edge-smoothing/scalefx/scalefx.slangp",
     };
