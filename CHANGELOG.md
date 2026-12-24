@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
+  a frame at a time (each with how long the game shows it), move the view, hide the panel, and save the picture or the
+  whole animation (PNGs, a sheet, an animated PNG and a GIF). Start hands you the character, and Start again gives the panel
+  back. White, black, grey and green backgrounds, sizes up to 25x, and the viewer starts afresh each time.
 - **Mono sound** (Sound): left and right played together, the same in both ears, so that with one earbud in nothing is
   missed. Recordings stay stereo.
 - **A Linux ARM64 download**: `SF3comp-linux-arm64.tar.gz`, for ARM boards and handhelds that run Linux.

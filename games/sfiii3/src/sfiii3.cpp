@@ -184,7 +184,9 @@ void RegisterGame() {
     game.focusLift = 44;
     game.focusTall = 120;
     RegisterColours(game);
-    game.noRunAhead = BattleOn; // (a mode with a spare machine: its frames are not run ahead)
+    // (a mode with a spare machine, or the model viewer, which keeps its own place in an animation: their frames are not run
+    // ahead)
+    game.noRunAhead = [] { return BattleOn() || ModelViewerOn(); };
     // (with arcade timing: the readable rewrites where the port's own features work inside them)
     game.rewritesNeeded = [] { return BattleOn() || session::InSession(); };
     // The menu's pages for the ways of playing beyond the board's own (as the CPS-2 ports have them)
