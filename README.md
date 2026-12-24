@@ -185,7 +185,7 @@ Settings, save states and the board's settings memory are kept in your user fold
   games read, with their sizes and checksums: use a ROM manager (**clrmamepro**, **ROMVault**) to check your sets or
   rebuild them from what you have. See [MAME's guide to ROM sets](https://docs.mamedev.org/usingmame/aboutromsets.html)
   for how split, merged and non-merged sets work and why files may be missing.
-- macOS 13 or later (Apple silicon or Intel), Linux x86_64 (SteamOS included), Windows 10 or 11, 64-bit, or
+- macOS 13 or later (Apple silicon or Intel), Linux x86_64 or ARM64 (SteamOS included), Windows 10 or 11, 64-bit, or
   Android 9 or later on a 64-bit ARM phone or tablet.
 - A gamepad or stick is recommended (six buttons).
 

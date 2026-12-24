@@ -29,7 +29,7 @@ them and attaches them to the draft that the tag opens.
    git status --short            # must print nothing: build exactly what was tagged
    bash cps3recomp/tools/translate.sh path/to/sfiii3nr1.zip 0    # and the other four's: GAME=sfiiin, sfiii2n, sfiii4n and
                                                                   # sfiii3n (docs/BUILDING.md)
-   tools/release/all.sh          # audit, then macOS, Linux x86_64, Windows, Android, then SHA256SUMS.txt
+   tools/release/all.sh          # audit, then macOS, Linux x86_64 and ARM64, Windows, Android, then SHA256SUMS.txt
    ```
 
    Each download is the collection: `sf3comp-launcher` and the programs `sfiii3`, `sfiii3n`, `sfiii4n`, `sfiiin` and `sfiii2n` (on macOS
@@ -44,7 +44,7 @@ them and attaches them to the draft that the tag opens.
 
    ```sh
    cd build/release
-   gh release upload "v$(cat ../../VERSION)" SF3comp-macOS.zip SF3comp-linux-x86_64.tar.gz \
+   gh release upload "v$(cat ../../VERSION)" SF3comp-macOS.zip SF3comp-linux-x86_64.tar.gz SF3comp-linux-arm64.tar.gz \
        SF3comp-windows-x64.zip SF3comp-android.apk SHA256SUMS.txt
    gh release edit "v$(cat ../../VERSION)" --draft=false
    ```
