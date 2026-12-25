@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The online text is larger, and you choose its size**: names, the score, network stats, notices and chat, and the FPS counter, were in tiny
+  letters. **Overlay text** (Display) has Small, Medium (the usual), Large and Extra large, all made of the game's own
+  pixels, so they read on a CRT too, each letter with a dark outline.
+- **Network stats take up less room**: Simple is one line at the bottom, the ping and how much it varies (JIT). Detailed adds
+  the rollbacks and the input delay.
 - **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
   (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
 - **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation

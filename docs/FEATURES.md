@@ -19,7 +19,7 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Scene export | Save scene (Shift+F12), record clip (Ctrl+F12) and its length, show the scenes folder |
 | Video | Record video (Alt+F12), video size, save replay (Alt+Shift+F12) and its length, show the videos folder |
 | Online | Ping and input delay shown, names hidden |
-| Display | Input lag readout, FPS counter, Frame time graph |
+| Display | Input lag readout, FPS counter, Frame time graph, Overlay text |
 | Replays | Keep my matches (the Replays page lists them to watch and to play on from) |
 
 The table is the definitive version's (3rd Strike, 990512). 3rd Strike 990608 and 4rd Strike have

@@ -9,6 +9,10 @@
 namespace port {
 
 inline constexpr recomp::i18n::Entry kSpanish[] = {
+    {"Overlay text", "Texto de las superposiciones"},
+    {"Extra large", "Muy grande"},
+    {"Simple", "Simple"},
+    {"Detailed", "Detallado"},
     {"Video", "Vídeo"},
     {"What you play and hear, recorded as an MP4 video that plays anywhere.", "Lo que juegas y oyes, grabado como un vídeo MP4 que se reproduce en cualquier parte."},
     {"SOCD cleaner", "Limpieza SOCD"},
