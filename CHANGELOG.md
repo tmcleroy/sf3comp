@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
+  (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
 - **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
   a frame at a time (each with how long the game shows it), move the view, hide the panel, and save the picture or the
   whole animation (PNGs, a sheet, an animated PNG and a GIF). Start hands you the character, and Start again gives the panel
