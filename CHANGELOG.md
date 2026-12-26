@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The online text is larger, and you choose its size**: names, the score, network stats, notices and chat, and the FPS counter, were in tiny
+  letters. **Overlay text** (Display) has Small, Medium (the usual), Large and Extra large, all made of the game's own
+  pixels, so they read on a CRT too, each letter with a dark outline.
+- **Network stats take up less room**: Simple is one line at the bottom, the ping and how much it varies (JIT). Detailed adds
+  the rollbacks and the input delay.
 - **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
   a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
