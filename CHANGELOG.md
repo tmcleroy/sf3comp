@@ -5,6 +5,10 @@
 - **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
   a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
+- **New Generation and 2nd Impact start with Widescreen and Arcade timing both on** (issue #125): the screen stayed black,
+  the board started again every second. Found and traced by marvin-jung.
+- **Window size 1x** (Display, issue #55): the board's own 224 lines, for a program that enlarges the window itself.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
 - **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
   (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
 - **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
