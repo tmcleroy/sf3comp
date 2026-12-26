@@ -210,7 +210,7 @@ class Game(Judge):
         edges = sorted({0} | {e for presses in (one, two) for start, count, _ in presses for e in (start, start + count)})
         movie = self.out / f'{name}.movie'
         movie.write_text(''.join(f'{n} {held(n, one):04x} {held(n, two):04x}\n' for n in edges))
-        for old in ('settings.ini', f'{name}.eeprom'):
+        for old in ('settings.ini', f'{name}.ini', f'{name}.eeprom'):
             (self.out / old).unlink(missing_ok=True)
         command = [self.program, '--rom', self.rom, '--headless', '--frames', frames, '--movie', movie, '--settings', self.out / f'{name}.ini',
                    '--eeprom', self.out / f'{name}.eeprom', '--features', 'free_play', *more]
