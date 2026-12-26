@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **New Generation and 2nd Impact start with Widescreen and Arcade timing both on** (issue #125): the screen stayed black,
+  the board started again every second. Found and traced by marvin-jung.
+- **Window size 1x** (Display, issue #55): the board's own 224 lines, for a program that enlarges the window itself.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
 - **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
   (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
 - **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
