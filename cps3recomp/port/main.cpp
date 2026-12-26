@@ -22,6 +22,8 @@
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/folders.h"
+#include "../recomp-common/menu_sdl.h"
+#include "../recomp-common/menu_theme_file.h"
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/proxy.h"
 #include "../recomp-common/settings.h"
@@ -713,6 +715,12 @@ bool Port::Init(std::string &error) {
         opt.features = kept;
     }
     LoadFeatures(opt.settingsPath, opt.features);
+    // (the menu's colours, its cog: one choice for the collection's games, kept beside the launcher's settings)
+#ifdef __ANDROID__
+    recomp::KeepTheme(opt.settingsPath); // (no desktop to show the themes' folder on)
+#else
+    recomp::KeepTheme(opt.settingsPath, recomp::sdl::OpenFolder);
+#endif
     if (std::filesystem::path launcher = LauncherFolder(); !launcher.empty() && !opt.settingsPath.empty()) {
         // (the launcher's first-page switches, which the menu changes too: a collection's are in its own folder. Only
         // for the settings.ini the launcher gives, in the game's folder beside it: a check's own settings never
