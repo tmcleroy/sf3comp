@@ -740,6 +740,7 @@ inline constexpr Entry kPortuguese[] = {
     {"Series: {}", "Série: {}"},
     {"Shader settings", "Ajustes do shader"},
     {"The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. Kept for each shader.", "Os ajustes próprios do shader, com os nomes que seu autor deu: a intensidade das scanlines, a máscara, a curvatura e o resto. Guardados para cada shader."},
+    {"The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. Kept for each shader, the same in every game.", "Os ajustes próprios do shader, com os nomes que seu autor deu: a intensidade das scanlines, a máscara, a curvatura e o resto. Guardados para cada shader, iguais em todos os jogos."},
     {"{} in the shader. Its own value is {}; Default puts it back.", "{} no shader. Seu valor próprio é {}; Padrão o restaura."},
     {"Slot", "Slot"},
     {"Menu", "Menu"},

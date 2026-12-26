@@ -737,6 +737,7 @@ inline constexpr Entry kKorean[] = {
     {"Series: {}", "시리즈: {}"},
     {"Shader settings", "셰이더 설정"},
     {"The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. Kept for each shader.", "샤퍼의 자체 설정, 제작자들이 지칭한 것들: 스캔라인의 강도, 마스크, 곡선 및 그 외 설정. 각 샤퍼마다 유지됨."},
+    {"The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. Kept for each shader, the same in every game.", "샤퍼의 자체 설정, 제작자들이 지칭한 것들: 스캔라인의 강도, 마스크, 곡선 및 그 외 설정. 각 샤퍼마다 유지되며 모든 게임에 동일하게 적용됨."},
     {"{} in the shader. Its own value is {}; Default puts it back.", "{} 샐러드에서. 자체 값은 {}; 기본값으로 되돌립니다."},
     {"Sticks", "스틱"},
     {"Joystick", "조이스틱"},

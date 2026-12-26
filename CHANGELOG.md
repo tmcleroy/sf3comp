@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Shader settings are the same in every game**: what you change under Display > Shader settings is kept for that shader in
+  the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
+  first game you play with that shader.
 - **The online text is larger, and you choose its size**: names, the score, network stats, notices and chat, and the FPS counter, were in tiny
   letters. **Overlay text** (Display) has Small, Medium (the usual), Large and Extra large, all made of the game's own
   pixels, so they read on a CRT too, each letter with a dark outline.
