@@ -17,6 +17,8 @@
   back. White, black, grey and green backgrounds, sizes up to 25x, and the viewer starts afresh each time.
 - **Model viewer**: with the arcade timing on, and in 3rd Strike 990608 and 4rd Strike, attacks and throws no longer meet the
   other player, kept unseen beside the character, which stopped an animation in the middle.
+- **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
+  (softer, the colours bleeding) and with scanlines.
 - **Mono sound** (Sound): left and right played together, the same in both ears, so that with one earbud in nothing is
   missed. Recordings stay stereo.
 - **A Linux ARM64 download**: `SF3comp-linux-arm64.tar.gz`, for ARM boards and handhelds that run Linux.

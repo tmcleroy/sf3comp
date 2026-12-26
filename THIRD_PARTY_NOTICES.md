@@ -134,7 +134,7 @@ parry windows, the stun gauge) were taken as facts from Grouflon's
 | [Switchres](https://github.com/antonioginer/switchres) 2.2.2 | GPL-2.0-or-later (used here under GPL-3.0). Copyright 2010-2021 Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse | The Windows games' Arcade monitor modes made at the board's exact rate (`cps3recomp/recomp-common/arcade_screen.h`): its common and Windows sources, as published, compiled into the program |
 | [zlib](https://zlib.net) | zlib | Reading a ROM set's zip, screenshots |
 | [librashader](https://github.com/SnowflakePowered/librashader) 0.12.1 | MPL-2.0 or GPL-3.0 (used under GPL-3.0) | The Display page's shaders |
-| [slang-shaders](https://github.com/libretro/slang-shaders) | each file its own, stated at its top | The shader presets |
+| [slang-shaders](https://github.com/libretro/slang-shaders) | each file its own, stated at its top; CRT DOS (`shaders/retro-crisis/`): presets by [Retro Crisis](https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC) (2026.09.27) GPL-3.0, their paths changed, drawing with guest(r) and Dr. Venom's NTSC CRT Guest, GPL-2.0-or-later, whose three NTSC passes say only that they are based on Themaister's NTSC shader | The shader presets |
 
 The release archives carry these licence texts in `licenses/`, and `SOURCE.txt` points to this version's source.
 
