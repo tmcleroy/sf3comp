@@ -16,6 +16,8 @@
 #                             audit, check-common and smoke, what CI checks, no game needed
 #   make check-online GAME=<id>   online play between two copies on this machine (cps3recomp/tools/check_online.sh)
 #   make check-rewind GAME=<id>   rewind and the practice point change nothing (cps3recomp/tools/check_rewind.sh)
+#   make check-dummy [GAME=<id>]  the training dummy: what it records comes back the same, frame by frame
+#                             (tools/check_dummy.py; without GAME every game built in build/<id>/)
 #   make check-common         the copy of recomp-common is as recomp-common gave it (sync-common.sh --check)
 #   make check-catalog        every game's catalog entry (games/<id>/game.toml) as recomp-common's checker wants it
 #   make audit                nothing from a game, no keys, no personal paths, the license lines (tools/audit.sh)
@@ -43,7 +45,7 @@ else
 CCACHE_ARGS := -UCMAKE_C_COMPILER_LAUNCHER -UCMAKE_CXX_COMPILER_LAUNCHER
 endif
 
-.PHONY: all game games launcher collection app translate check check-online check-rewind check-common check-catalog audit smoke
+.PHONY: all game games launcher collection app translate check check-online check-rewind check-dummy check-dummy-self check-common check-catalog audit smoke
 
 all: game
 
@@ -71,7 +73,7 @@ ifneq ($(GAME_GIVEN),)
 check: game
 	GAME=$(GAME) bash cps3recomp/tools/check.sh $(ROM)
 else
-check: audit check-common check-catalog smoke
+check: audit check-common check-catalog check-dummy-self smoke
 endif
 
 check-online: game
@@ -79,6 +81,18 @@ check-online: game
 
 check-rewind: game
 	GAME=$(GAME) bash cps3recomp/tools/check_rewind.sh $(ROM)
+
+ifneq ($(GAME_GIVEN),)
+check-dummy: game
+	@python3 tools/check_dummy.py $(GAME) --rom "$(ROM)" --program build/$(GAME)/$(GAME)
+else
+check-dummy:
+	@python3 tools/check_dummy.py --roms "$(ROMS)"
+endif
+
+# (what judges it, on made-up frames)
+check-dummy-self:
+	@python3 tools/check_dummy.py --self-test
 
 check-common:
 	@bash cps3recomp/tools/sync-common.sh --check

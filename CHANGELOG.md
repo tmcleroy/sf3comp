@@ -24,6 +24,8 @@
   given to something does that alone, so a stick can be turned a quarter for a screen held upright.
 - **Set up buttons in the launcher keeps the right stick**, which a layout saved before has not got (Reset to default, or
   set it up again).
+- **The training dummy's Record and Replay are tested by a machine now**, in every fighting game: a
+  recording is made, replayed several times over and from both sides, and has to be the same moves frame by frame.
 
 ## 1.0.0
 

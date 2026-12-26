@@ -52,6 +52,8 @@ only someone with the ROM sets can run:
 - `games/sfiii3/checklifts.sh`, `checkfight.sh`, `checkstages.sh`: every hand-written routine against the game's own
   code on every call; `checknative.sh` and `checksound.sh`: the native picture and sound against the board's;
   `checkguests.sh`, `checkmodes.sh`, `checktraining.sh`: the guest stages, the modes and training mode;
+- `make check-dummy [GAME=<id>]`, after any change to training mode, and for every game given one: what the training dummy
+  records comes back the same, frame by frame, from either side (`tools/check_dummy.py`);
 - `ROM=<sfiii3nr1.zip> bash cps3recomp/tools/check_online.sh`: online play over a bad connection, with rollback;
 - with every feature off the game must run exactly as before: the same movie must give the same hashes
   (`--movie`, `--hash-log`).
