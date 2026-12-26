@@ -148,7 +148,7 @@ void Menu::Configure(bool withStates) {
     // Display category in the settings; only the menu's page for them is this one)
     config.pages.push_back({kBezelsPage, recomp::layout::kDisplay, "What fills the window beside the picture: bezels, the game's own pictures, or a blur of the game.", false});
     // (the shader's own settings, a page under Display; with no shader it has no rows, and is not there)
-    config.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
+    config.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageSharedDescription, false});
     rows.actions = {
         {recomp::MenuRow::Action, kCoin, recomp::layout::kInsertCoin, "Puts a coin in the first slot."},
         {recomp::MenuRow::Action, kStart2, recomp::layout::kPlayer2Joins,

@@ -686,12 +686,7 @@ bool Port::Init(std::string &error) {
             const recomp::shaders::Parameter &parameter = shaderParameters[k];
             shaderValues[k] = (*rows)[k].steps.ValueAt(v);
             setShaderParameter(parameter.name, shaderValues[k]);
-            if (!opt.settingsPath.empty()) {
-                recomp::Ini settings(opt.settingsPath);
-                settings.load();
-                recomp::shaders::Keep(settings, shaderKey, parameter, shaderValues[k]);
-                settings.save();
-            }
+            recomp::shaders::KeepValue(opt.settingsPath, shaderKey, parameter, shaderValues[k]);
         };
         return made;
     };
@@ -826,11 +821,7 @@ void Port::ShaderLoaded(const std::vector<recomp::shaders::Parameter> *parameter
         shaderKey = recomp::shaders::Utf8(recomp::shaders::PathOf(preset).stem()); // (the built-in ones: "crt-lottes")
     }
     shaderParameters = *parameters;
-    recomp::Ini settings(opt.settingsPath);
-    if (!opt.settingsPath.empty()) {
-        settings.load();
-    }
-    shaderValues = recomp::shaders::Values(settings, shaderKey, shaderParameters);
+    shaderValues = recomp::shaders::LoadValues(opt.settingsPath, shaderKey, shaderParameters);
     for (size_t i = 0; i < shaderParameters.size(); i++) {
         if (shaderValues[i] != shaderParameters[i].initial && setShaderParameter) {
             setShaderParameter(shaderParameters[i].name, shaderValues[i]);
