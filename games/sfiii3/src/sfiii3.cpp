@@ -3,6 +3,7 @@
 //
 // 3rd Strike's own sources: its features (runtime/game.h).
 #include "sfiii3.h"
+#include "../../shared/sf3/free_play.h"
 
 #include "game.h"
 #include "session.h"
@@ -77,9 +78,8 @@ namespace {
         // (attract mode: the board's show, which it runs only with no coin in)
         if (AttractOn()) {
             SetRam8(sfiii3::kCredits, 0);
-        } else if (FeatureOn("free_play") && Ram8(sfiii3::kCredits) < 2) {
-            SetRam8(sfiii3::kCredits, 2); // (two: a second player can always join)
         }
+        sf3::FreePlayBeforeFrame(m, FeatureOn("free_play") && !AttractOn(), sfiii3::kCredits);
         // (only while the byte holds a running clock: what it holds outside a fight is not known yet)
         const uint8_t clock = Ram8(sfiii3::kClock);
         if (FeatureOn("infinite_time") && clock > 0 && clock < 99) {

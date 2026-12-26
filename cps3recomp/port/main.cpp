@@ -4857,6 +4857,7 @@ int StartSideArt(port::Port &p) {
         return 0;
     }
     const size_t run = p.opt.sideArtRun < 0 ? 0 : static_cast<size_t>(p.opt.sideArtRun);
+    TheGame().sideArtRun = true;
     if (run >= runs.size()) {
         fprintf(stderr, "side art: there is no run %zu\n", run);
         return 2;
