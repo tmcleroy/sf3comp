@@ -6,8 +6,9 @@
 //
 // The settings EEPROM's byte 0x01 is the coin setting (0-17: coins and credits, 18 FREE PLAY; found by writing each value
 // and reading the words over the attract mode). The game works from its copy of the settings in main RAM, the system
-// page's at 0x02000004 in all five programs (found in RAM dumps by the EEPROM's own bytes). Only that copy is written,
-// so the player's own coin setting is still in the EEPROM when this is switched off.
+// page's at 0x02000004 in all five programs (found in RAM dumps by the EEPROM's own bytes; of the three copies there, the
+// one whose coin byte changes the words on screen). Only that copy is written, so the player's own coin setting is still
+// in the EEPROM when this is switched off.
 #pragma once
 
 #include "game.h"
@@ -31,11 +32,18 @@ inline void FreePlayBeforeFrame(const cps3recomp::Machine &m, bool on, uint32_t 
     const auto saved = [&m](uint32_t offset) {
         return static_cast<uint8_t>(m.eeprom.words[offset / 4] >> ((3 - static_cast<int>(offset % 4)) * 8));
     };
-    // (once the copy is made, after the memory checks: its bytes 0x08 and 0x0B, never 0, are the EEPROM's)
-    for (const uint32_t offset : {0x08u, 0x0Bu}) {
-        if (saved(offset) == 0 || cps3recomp::Ram8(kSystemSettings + offset) != saved(offset)) {
+    // (once the copy is made, after the memory checks: its first nine bytes are the EEPROM's, the coin setting aside, and
+    // never all 0; the ones after them are not the settings as saved)
+    bool read = false;
+    for (uint32_t offset = 0; offset < 9; offset++) {
+        const uint8_t live = cps3recomp::Ram8(kSystemSettings + offset);
+        if (offset != kCoin && live != saved(offset)) {
             return;
         }
+        read |= offset != kCoin && live != 0;
+    }
+    if (!read) {
+        return;
     }
     const uint8_t now = cps3recomp::Ram8(kSystemSettings + kCoin);
     if (on && now != kFreePlay) {
