@@ -98,6 +98,9 @@
   the two pictures). Checks: checkguests.sh (the jitter, the layers against each stage game's own match, the sessions),
   checkpictures.sh (3rd Strike's own stages: the jitter in training sessions and the endless battle's stage behind, the
   layers against its own fights), both run by checkstages.sh.
+- The coin setting (test menu, system settings): EEPROM byte 0x01, 0-17 coins and credits, 18 FREE PLAY; the game's live copy
+  of the system settings is at 0x02000004 in main RAM, the same in all five Street Fighter III programs. Free play writes
+  18 there and nowhere else (`games/shared/sf3/free_play.h`).
 - The board's sound (test menu, system settings, SOUND): EEPROM byte 0x07, 1 JAMMA (mono, the default) or 0 EXTERNAL
   (stereo), read at start-up into the driver's stereo byte 0x02079C5B. The port sets EXTERNAL (board_sound: Stereo) since
   2026-11-06: in JAMMA the driver gives every voice both sides, so the knock-out's boom (voices 10 and 11, one sample
