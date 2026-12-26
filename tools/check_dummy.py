@@ -49,7 +49,7 @@ KEYS = ('fight', 'mode', 'at', 'len', 'one', 'two', 'x1', 'x2', 'y', 'act1', 'ac
 # JoJo games it is the Stand's button, which calls the Stand out and sends it back, and a pass that began with the other of the
 # two would be other moves (a jump with the Stand out is another jump), as it would by hand
 MOVES = [(30, 3, DOWN), (60, 4, UP), (150, 20, RIGHT), (190, 20, LEFT), (230, 30, DOWN), (290, 4, DOWN), (294, 4, DOWN | LEFT),
-         (298, 6, LEFT), (301, 3, LEFT | A), (400, 3, B), (470, 3, C), (540, 3, C), (620, 3, DOWN)]
+         (298, 6, LEFT), (301, 3, LEFT | A), (400, 3, B), (470, 3, C), (600, 3, C), (680, 3, DOWN)]
 FIRST = MOVES[0][0]
 LENGTH = MOVES[-1][0] + MOVES[-1][1]
 PASS = LENGTH - FIRST  # (a replay starts at the first press)
