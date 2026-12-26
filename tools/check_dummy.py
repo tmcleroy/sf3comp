@@ -41,8 +41,8 @@ FREE = 0  # (fight::Doing: 1 to 3 are a move's start-up, active and recovery fra
 RECORDING, PLAYING = 1, 2
 PAUSE = 60  # (between two passes of a replay: training.cpp's kReplayPause)
 LINE = re.compile(r'^dummy-frame \d+ fight (\d) mode (\d) slot \d at (\d+) len (\d+) held \w+ one (\w+) two (\w+) x (-?\d+) (-?\d+) '
-                  r'y (-?\d+) act (\d) (\d) ram (\w+)', re.M)
-KEYS = ('fight', 'mode', 'at', 'len', 'one', 'two', 'x1', 'x2', 'y', 'act1', 'act', 'ram')
+                  r'y (-?\d+)\.(\w+) act (\d) (\d) ram (\w+)', re.M)
+KEYS = ('fight', 'mode', 'at', 'len', 'one', 'two', 'x1', 'x2', 'y', 'part', 'act1', 'act', 'ram')
 
 # What is recorded: the frame from the recording's first, for how many, and what is held (the dummy stands on the right:
 # left is towards player 1). It ends as it begins, with a tap of down once the last attack is over. The kick is pressed twice: in the
@@ -114,7 +114,12 @@ class Judge:
         rec = self.recording
         if len(log) < begin + PASS:
             return []
-        bad = [n for n in range(PASS) if (log[begin + n]['y'] - log[begin]['y']) != (rec[n]['y'] - rec[0]['y'])]
+        # Heights to the fraction the game keeps: the first jump of a round begins with another left over than those after it
+        # (JoJo's Venture), and the same jump is a pixel lower then. On the ground the fraction does not matter
+        up = lambda f: f['y'] * 0x10000 + f['part']
+        ground = lambda f, start: f['y'] == start['y']
+        bad = [n for n in range(PASS) if up(log[begin + n]) - up(log[begin]) != up(rec[n]) - up(rec[0]) and
+               not (ground(log[begin + n], log[begin]) and ground(rec[n], rec[0]))]
         return [f'at another height than recorded in {len(bad)} frames ({runs(bad)})'] if bad else []
 
     def begins(self, log, where):
@@ -218,7 +223,7 @@ class Game(Judge):
         (self.out / f'{name}.log').write_text(done.stdout + done.stderr)
         if done.returncode:
             raise RuntimeError(f'{name}: the program stopped: ' + (done.stderr.strip().splitlines() or ['nothing said'])[-1])
-        return [dict(zip(KEYS, (int(v, 16) if k in ('one', 'two') else v if k == 'ram' else int(v) for k, v in zip(KEYS, row)))) for row in LINE.findall(done.stderr)]
+        return [dict(zip(KEYS, (int(v, 16) if k in ('one', 'two', 'part') else v if k == 'ram' else int(v) for k, v in zip(KEYS, row)))) for row in LINE.findall(done.stderr)]
 
     def state(self, name):
         return self.out / f'{name}.state'
@@ -295,7 +300,7 @@ def switched(*rows):
 def self_test():
     """The judging on a made-up game that does what it is told, and on ones broken in the ways a replay has been"""
     def play(at, replayed, shift=0, drop=0, turn=True, beat=False, away=1, first=0, lead=None, mode=None):
-        log = [dict(fight=1, mode=0, at=0, len=LENGTH, one=0, two=0, x1=100 if away > 0 else 250, x2=250 if away > 0 else 100, y=0, act1=0, act=0, ram='')
+        log = [dict(fight=1, mode=0, at=0, len=LENGTH, one=0, two=0, x1=100 if away > 0 else 250, x2=250 if away > 0 else 100, y=0, part=0, act1=0, act=0, ram='')
                for _ in range(at + LENGTH - first + PAUSE)]
         place = 0
         for n in range(first, LENGTH):
