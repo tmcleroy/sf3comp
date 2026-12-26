@@ -506,7 +506,7 @@ void RegisterPortFeatures() {
     TheGame().features.push_back({"window_size", "Display", "Window size",
                                   "How large the window opens, in times the board's 224 lines (it can be made any size by "
                                   "dragging its edges; full screen is on the launcher's first page and F11).",
-                                  0, {"3x", "2x", "4x", "5x", "6x"}});
+                                  0, {"3x", "2x", "4x", "5x", "6x", "1x"}});
     // (crt_output, crt_display: an arcade monitor or a TV of 15 kHz (frontend_sdl.cpp, recomp-common's arcade_screen.h),
     // set on the launcher (kFeatureLauncherOnly), so a mode the monitor may not take is never chosen in the menu while
     // playing. Everything else follows from them: full screen on that screen, a super resolution at the board's exact
@@ -589,8 +589,8 @@ bool CompactMenuChosen() {
     return false; // (compact on the CRT itself, by itself)
 }
 int WindowSize() {
-    static const int kTimes[] = {3, 2, 4, 5, 6};
-    return kTimes[std::clamp(FeatureValue("window_size"), 0, 4)];
+    static const int kTimes[] = {3, 2, 4, 5, 6, 1}; // (1x last: the choices are kept by their number)
+    return kTimes[std::clamp(FeatureValue("window_size"), 0, static_cast<int>(std::size(kTimes)) - 1)];
 }
 
 bool Port::Init(std::string &error) {

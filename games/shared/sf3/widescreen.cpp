@@ -37,6 +37,9 @@ namespace {
     constexpr int kBoardWidth = 495;      // (the board's wide picture: its timing registers' 0x76 to 0x265)
     constexpr uint32_t kWideSetting = 0x20; // (the settings' byte: 1 the board's wide picture, Facts::boardWide)
     constexpr uint64_t kSettingsRead = 60;  // (the game's RAM copy of its settings made by then: at frame 42, traced)
+    // ... and with the arcade timing, whose start-up takes longer: at frame 60 in 2nd Impact and 61 in New Generation
+    // (issue #125: asked at 60, New Generation's was not made yet, and the board was started again for ever)
+    constexpr uint64_t kSettingsReadTimed = 90;
     struct State {
         int16_t left = 0, right = 0;       // the stage's own camera limits, as the game set them
         int16_t setLeft = 0, setRight = 0; // what they were made
@@ -81,16 +84,17 @@ void WidescreenBeforeFrame(Machine &m) {
     const bool on = FeatureOn("widescreen");
     if (f.boardWide) {
         // The setting written as the board starts, only when it is not what is asked (with widescreen never on, nothing
-        // is changed). Once the game has read its settings (frame 42 in both games, after the memory checks that go
-        // through all of RAM), what it runs with is its RAM copy: not what is asked (switched in the menu, or a first
+        // is changed). Once the game has read its settings (frame 42 in both games, later with the arcade timing, after
+        // the memory checks that go through all of RAM), what it runs with is its RAM copy: not what is asked (switched in the menu, or a first
         // start, whose settings the game writes its defaults over as it reads them), the setting is written and the
         // board started again, as a training session's start does; one started then is still choosing its way through
         // the start-up, and goes on. (A choice made from the state and the features alone: rollback and run-ahead make
         // the same.)
         const uint8_t wide = on ? 1 : 0;
+        const uint64_t read = FeatureOn("arcade_timing") ? kSettingsReadTimed : kSettingsRead;
         if (m.frame == 0 && sf3::SettingsByte(m, kWideSetting) != wide) {
             sf3::SetSettingsByte(m, kWideSetting, wide);
-        } else if (m.frame >= kSettingsRead && Ram8(f.boardWide) != wide) {
+        } else if (m.frame >= read && Ram8(f.boardWide) != wide) {
             sf3::SetSettingsByte(m, kWideSetting, wide);
             m.Reset();
         }
