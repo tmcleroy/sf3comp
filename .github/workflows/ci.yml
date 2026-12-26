@@ -41,6 +41,7 @@ jobs:
       - run: bash cps3recomp/tools/sync-common.sh --check
       - run: python3 cps3recomp/recomp-common/launcher/catalog/check_manifest.py --require . # (every game's catalog entry, games/<id>/game.toml)
       - run: tools/romdat.py --check # (and dat/sf3comp.dat, for ROM managers)
+      - run: python3 tools/check_dummy.py --self-test # (what judges the training dummy's replays, on made-up frames)
       - run: cps3recomp/tools/check_core_names.py # (the toolkit names no game: each game's facts are in games/<id>/)
 
   # Whether anything but words changed (the README, docs/, a changelog): the builds are skipped when not

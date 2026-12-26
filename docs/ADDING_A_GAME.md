@@ -123,6 +123,9 @@ and commit the new list.
 - A build with no game's code: `tools/ci_smoke.sh`, and `tools/audit.sh` for the files. Both need no ROM set.
 - A build of your game: [BUILDING.md](BUILDING.md) (`cmake -S . -B build/<id> -G Ninja -DGAME=<id>`). The collection
   build, `cps3recomp/tools/collection.sh`, picks the game up from `games/`.
+- **`make check-dummy GAME=<id>`, once the game has a training mode**: the dummy records and replays the same moves, pass
+  after pass, from either side, and after Start over. The training mode is not finished until it says ok; mend the
+  game's facts or `cps3recomp/fight/`, not the check.
 - The checks of [CONTRIBUTING.md](../CONTRIBUTING.md) that apply to the change (translated code against the
   interpreter, online play with rollback, the same movie giving the same hashes with every feature off). Say in the
   pull request which ran.
