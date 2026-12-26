@@ -13,13 +13,14 @@ frame: a recording made with player 1's controls must come back as the same move
 
 A training session is started and a state kept once the two may move. From it:
   record   the menu's Record switched on and player 1's controls worked: down, a jump, a step back and
-           one forward, a crouch, a quarter circle and three attacks, down. Player 2 must be given every press on its frame,
+           one forward, a crouch, a quarter circle and four attacks (the last two the same), down. Player 2 must be given every press on its frame,
            and jump and attack; the recording must be as long as what was pressed. Another state is kept, the recording in it
   replay   three passes over from that state: every press on its frame (left and right turned round while the dummy
            stands on player 1's other side), its jump as high as recorded on every frame. Then the same frames with the dummy left to player 2's
            own pad, which presses the recording: main RAM must be the same, byte for byte, through all three passes
   later    the replay begun 1, 2 and 3 frames later (a game that reads the stick only every few frames answers a replay
-           off that beat otherwise): off the ground, in each move and moved across on the recording's frames
+           off that beat otherwise): off the ground, in each move and moved across on the recording's frames, and both
+           fighters where they are in the replay begun on time
   side     the dummy on player 1's other side: the presses turned round, the jump as recorded, the first step back going
            the other way
   restart  Start over in the middle of a replay: once the two may move again the replay is from its first press, whole
@@ -44,9 +45,11 @@ LINE = re.compile(r'^dummy-frame \d+ fight (\d) mode (\d) slot \d at (\d+) len (
 KEYS = ('fight', 'mode', 'at', 'len', 'one', 'two', 'x1', 'x2', 'y', 'act1', 'act', 'ram')
 
 # What is recorded: the frame from the recording's first, for how many, and what is held (the dummy stands on the right:
-# left is towards player 1). It ends as it begins, with a tap of down once the last attack is over
+# left is towards player 1). It ends as it begins, with a tap of down once the last attack is over. The kick is pressed twice: in the
+# JoJo games it is the Stand's button, which calls the Stand out and sends it back, and a pass that began with the other of the
+# two would be other moves (a jump with the Stand out is another jump), as it would by hand
 MOVES = [(30, 3, DOWN), (60, 4, UP), (150, 20, RIGHT), (190, 20, LEFT), (230, 30, DOWN), (290, 4, DOWN), (294, 4, DOWN | LEFT),
-         (298, 6, LEFT), (301, 3, LEFT | A), (400, 3, B), (470, 3, C), (560, 3, DOWN)]
+         (298, 6, LEFT), (301, 3, LEFT | A), (400, 3, B), (470, 3, C), (540, 3, C), (620, 3, DOWN)]
 FIRST = MOVES[0][0]
 LENGTH = MOVES[-1][0] + MOVES[-1][1]
 PASS = LENGTH - FIRST  # (a replay starts at the first press)
@@ -90,10 +93,11 @@ def runs(frames):
 
 
 class Judge:
-    """One game's parts and what was wrong with each. `recording`: the frames of the recording from its first press"""
+    """One game's parts and what was wrong with each. `recording`: the frames of the recording from its first press; `on_time`: the
+    replay's first pass"""
 
     def __init__(self):
-        self.bad, self.lines, self.recording = [], [], []
+        self.bad, self.lines, self.recording, self.on_time = [], [], [], []
 
     def say(self, name, wrong, right=''):
         self.lines.append(f'    {name}: ' + (f"FAIL: {'; '.join(wrong)}" if wrong else f'ok{right and ": " + right}'))
@@ -138,6 +142,7 @@ class Judge:
         for n in range(3):
             begin = at + n * (PASS + PAUSE)
             self.say(f'replay, pass {n + 1}', (self.begins(log, at) if n == 0 else []) + self.presses(log, begin) + self.jump(log, begin))
+        self.on_time = log[at:at + PASS]
         end = at + 3 * (PASS + PAUSE) - PAUSE
         bad = [n for n in range(end) if log[n]['ram'] != by_hand[n]['ram']]
         self.say("replay beside player 2's own pad", [f'the game is not the same in {len(bad)} frames of {end}, from {bad[0] - at} of the replay on'] if bad else [])
@@ -148,10 +153,14 @@ class Judge:
             bad = [n for n in range(PASS) if log[at + n]['act'] != rec[n]['act']]
             if bad:
                 wrong.append(f'in its moves on other frames than recorded ({runs(bad)})')
-            apart = [abs((log[at + n]['x2'] - log[at + n]['x1']) - (log[at]['x2'] - log[at]['x1'])
-                         - (rec[n]['x2'] - rec[n]['x1']) + (rec[0]['x2'] - rec[0]['x1'])) for n in range(PASS)]
-            if max(apart) > 1:
-                wrong.append(f'up to {max(apart)} pixels from where it went as recorded, from frame {next(n for n in range(PASS) if apart[n] > 1)} on')
+            # Its own way across (not its distance from player 1, whom its attacks knock back, from where that one stands now)
+            moved = [abs((log[at + n]['x2'] - log[at]['x2']) - (rec[n]['x2'] - rec[0]['x2'])) for n in range(PASS)]
+            if max(moved) > 1:
+                wrong.append(f'up to {max(moved)} pixels from where it went as recorded, from frame {next(n for n in range(PASS) if moved[n] > 1)} on')
+            # ... and the replay begun on time, from the same state: both fighters where they were in it, on every frame
+            bad = [n for n in range(min(PASS, len(self.on_time))) if any(log[at + n][k] != self.on_time[n][k] for k in ('x1', 'x2', 'y', 'act'))]
+            if bad or not self.on_time:
+                wrong.append(f'not as the replay begun on time in {len(bad)} frames ({runs(bad)})')
         self.say(f'later, {late} frames', wrong)
 
     def side(self, log, at):
@@ -303,6 +312,7 @@ def self_test():
         it = Judge()
         it.record(play(LEAD, False), LEAD, LEAD + LENGTH + 5)
         same = play(LEAD, True, first=FIRST)
+        it.on_time = play(LEAD, True, first=FIRST)[LEAD:LEAD + PASS]
         it.later(play(LEAD, True, first=FIRST, **broken), 1, LEAD)
         it.side(play(LEAD, True, first=FIRST, away=-1, **broken), LEAD)
         one = play(LEAD, True, first=FIRST, **broken)
