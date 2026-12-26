@@ -22,6 +22,8 @@
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/folders.h"
+#include "../recomp-common/menu_sdl.h"
+#include "../recomp-common/menu_theme_file.h"
 #include "../recomp-common/overlay_text.h"
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/proxy.h"
@@ -333,6 +335,8 @@ void RegisterPortFeatures() {
                                   "The picture drawn through one of RetroArch's shaders. CRT Geom: a curved arcade monitor. CRT "
                                   "Lottes and CRT Guest: flat monitors, sharp and bright. CRT Royale: the closest to a real "
                                   "monitor's glass and the slowest. CRT Light: lines and a faint mask, for a slow computer. "
+                                  "CRT DOS (by Retro Crisis, for a 4K screen): a sharp computer monitor, "
+                                  "clean, dirty (softer, the colours bleeding) or with scanlines. "
                                   "Scanlines: the lines alone, light, strong, or dark (a black line between each two, best "
                                   "with Whole pixels). xBRZ and ScaleFX: the pixels' edges made smooth "
                                   "lines and curves. Your own: the first .slangp preset in the shaders folder beside the "
@@ -341,13 +345,14 @@ void RegisterPortFeatures() {
                                   "through. The picture's "
                                   "shape and size stay as set; the shader draws its pixels in place of Scaling.",
                                   kFeatureMenuChoices,
-                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines: light",
+                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light",
+                                   "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines", "Scanlines: light",
                                    "Scanlines: strong", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
                                   // (kept by name since OSSC's scanlines were taken out on 2026-11-26: a RetroArch preset
                                   // for that box's "Full" aspect, it drew the picture 4:3 with the sides smeared; a saved
                                   // OSSC is Off)
-                                  {"off", "crt", "crt_lottes", "crt_royale", "crt_guest", "crt_light", "scanlines_light",
-                                   "scanlines_strong", "scanlines_dark", "xbrz", "scalefx", "own"},
+                                  {"off", "crt", "crt_lottes", "crt_royale", "crt_guest", "crt_light", "crt_dos_clean", "crt_dos_dirty",
+                                   "crt_dos_scanlines", "scanlines_light", "scanlines_strong", "scanlines_dark", "xbrz", "scalefx", "own"},
                                   {"off", "crt", "crt_lottes", "crt_royale", "crt_guest", "crt_light", "scanlines_light",
                                    "scanlines_strong", "", "scanlines_dark", "xbrz", "scalefx", "own"}});
     // (zoom: the camera, port/zoom.h, from the menu as well as the zoom's buttons; for this run only, as they are)
@@ -513,7 +518,7 @@ void RegisterPortFeatures() {
     TheGame().features.push_back({"window_size", "Display", "Window size",
                                   "How large the window opens, in times the board's 224 lines (it can be made any size by "
                                   "dragging its edges; full screen is on the launcher's first page and F11).",
-                                  0, {"3x", "2x", "4x", "5x", "6x"}});
+                                  0, {"3x", "2x", "4x", "5x", "6x", "1x"}});
     // (crt_output, crt_display: an arcade monitor or a TV of 15 kHz (frontend_sdl.cpp, recomp-common's arcade_screen.h),
     // set on the launcher (kFeatureLauncherOnly), so a mode the monitor may not take is never chosen in the menu while
     // playing. Everything else follows from them: full screen on that screen, a super resolution at the board's exact
@@ -596,8 +601,8 @@ bool CompactMenuChosen() {
     return false; // (compact on the CRT itself, by itself)
 }
 int WindowSize() {
-    static const int kTimes[] = {3, 2, 4, 5, 6};
-    return kTimes[std::clamp(FeatureValue("window_size"), 0, 4)];
+    static const int kTimes[] = {3, 2, 4, 5, 6, 1}; // (1x last: the choices are kept by their number)
+    return kTimes[std::clamp(FeatureValue("window_size"), 0, static_cast<int>(std::size(kTimes)) - 1)];
 }
 
 bool Port::Init(std::string &error) {
@@ -720,6 +725,12 @@ bool Port::Init(std::string &error) {
         opt.features = kept;
     }
     LoadFeatures(opt.settingsPath, opt.features);
+    // (the menu's colours, its cog: one choice for the collection's games, kept beside the launcher's settings)
+#ifdef __ANDROID__
+    recomp::KeepTheme(opt.settingsPath); // (no desktop to show the themes' folder on)
+#else
+    recomp::KeepTheme(opt.settingsPath, recomp::sdl::OpenFolder);
+#endif
     if (std::filesystem::path launcher = LauncherFolder(); !launcher.empty() && !opt.settingsPath.empty()) {
         // (the launcher's first-page switches, which the menu changes too: a collection's are in its own folder. Only
         // for the settings.ini the launcher gives, in the game's folder beside it: a check's own settings never
@@ -776,7 +787,10 @@ bool Port::Init(std::string &error) {
 namespace {
     const char *const kShaderPresets[] = {
         "crt/crt-geom-mini.slangp", "crt/crt-lottes.slangp", "crt/crt-royale.slangp", "crt/crt-guest-advanced-fast.slangp",
-        "crt/zfast-crt.slangp", "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp",
+        "crt/zfast-crt.slangp",
+        "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
+        "retro-crisis/crt-dos-scanlines.slangp",
+        "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp",
         "scanlines/integer-scaling-scanlines.slangp",
         "edge-smoothing/xbrz/xbrz-freescale-multipass.slangp", "edge-smoothing/scalefx/scalefx.slangp",
     };
@@ -4881,6 +4895,7 @@ int StartSideArt(port::Port &p) {
         return 0;
     }
     const size_t run = p.opt.sideArtRun < 0 ? 0 : static_cast<size_t>(p.opt.sideArtRun);
+    TheGame().sideArtRun = true;
     if (run >= runs.size()) {
         fprintf(stderr, "side art: there is no run %zu\n", run);
         return 2;

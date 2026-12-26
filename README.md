@@ -128,7 +128,7 @@ playable by either player.
 - **Covers**: the launcher's Library as tall covers, each game's arcade flyers (a choice of them for 3rd Strike),
   downloaded for you from the libretro project's thumbnails; or your own pictures.
 - **An in-game menu** (Esc or F1; on a gamepad Guide, or Start and Select together): save states (also from
-  a key or gamepad button, each slot labelled), speed, the cheats, the board's own settings and test menu, every feature. Pure plays exactly as the board does;
+  a key or gamepad button, each slot labelled), speed, the cheats, the board's own settings and test menu, every feature. Its colours are yours to change, by theme or one by one. Pure plays exactly as the board does;
   Enhanced (the default) adds free play, arcade timing, integer scaling and, in widescreen, invisible walls.
 - **Scene export**: any moment of any game saved as its layers, each a see-through PNG (the board's tilemaps, the
   objects between them, the text layer; a guest stage's too), for a frame or a few seconds of them, and shown as 3D

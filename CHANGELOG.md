@@ -7,6 +7,13 @@
   pixels, so they read on a CRT too, each letter with a dark outline.
 - **Network stats take up less room**: Simple is one line at the bottom, the ping and how much it varies (JIT). Detailed adds
   the rollbacks and the input delay.
+- **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
+  a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
+  these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
+- **New Generation and 2nd Impact start with Widescreen and Arcade timing both on** (issue #125): the screen stayed black,
+  the board started again every second. Found and traced by marvin-jung.
+- **Window size 1x** (Display, issue #55): the board's own 224 lines, for a program that enlarges the window itself.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
 - **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
   (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
 - **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
@@ -15,6 +22,8 @@
   back. White, black, grey and green backgrounds, sizes up to 25x, and the viewer starts afresh each time.
 - **Model viewer**: with the arcade timing on, and in 3rd Strike 990608 and 4rd Strike, attacks and throws no longer meet the
   other player, kept unseen beside the character, which stopped an animation in the middle.
+- **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
+  (softer, the colours bleeding) and with scanlines.
 - **Mono sound** (Sound): left and right played together, the same in both ears, so that with one earbud in nothing is
   missed. Recordings stay stereo.
 - **A Linux ARM64 download**: `SF3comp-linux-arm64.tar.gz`, for ARM boards and handhelds that run Linux.
@@ -25,6 +34,9 @@
   given to something does that alone, so a stick can be turned a quarter for a screen held upright.
 - **Set up buttons in the launcher keeps the right stick**, which a layout saved before has not got (Reset to default, or
   set it up again).
+- **Free play is the board's own** in the Street Fighter III games (issue #92): the attract mode plays again, with FREE PLAY
+  over it. Credits held in did it before, and with a credit in the board stays at its title. The coin setting of the
+  game's test menu is kept, for when Free play is switched off.
 
 ## 1.0.0
 
