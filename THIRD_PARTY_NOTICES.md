@@ -136,6 +136,7 @@ parry windows, the stun gauge) were taken as facts from Grouflon's
 | [zlib](https://zlib.net) | zlib | Reading a ROM set's zip, screenshots |
 | [librashader](https://github.com/SnowflakePowered/librashader) 0.12.1 | MPL-2.0 or GPL-3.0 (used under GPL-3.0) | The Display page's shaders |
 | [slang-shaders](https://github.com/libretro/slang-shaders) | each file its own, stated at its top; CRT DOS (`shaders/retro-crisis/`): presets by [Retro Crisis](https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC) (2026.09.27) GPL-3.0, their paths changed, drawing with guest(r) and Dr. Venom's NTSC CRT Guest, GPL-2.0-or-later, whose three NTSC passes say only that they are based on Themaister's NTSC shader | The shader presets |
+| [Cathode](https://github.com/jeff-strutb/nativeshvc), nativeshvc 6.43.1 (commit `4bd8899`) | **AGPL-3.0**. Copyright (C) 2026 Jeffrey Wilbur. Its license and notice are beside it (`LICENSE`, `NOTICE`) and go with every build | The Shader's Cathode: `cps3recomp/shaders/cathode/`, its CRT made into a slang preset (`cathode.slangp` says what changed). Shader files read as the game runs, not compiled into any program; the GPL-3.0's section 13 allows the two together |
 
 The release archives carry these licence texts in `licenses/`, and `SOURCE.txt` points to this version's source.
 
