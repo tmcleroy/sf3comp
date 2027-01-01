@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Online Tag team battle is played in rounds** (3rd Strike), in both styles: when a team has nobody left it wins the
+  round, and the next one begins with both teams whole again, up to the board's rounds between two players (two to win).
+  It was a match by itself, and the board started again after it. The rounds won are shown at the top. Online, both
+  players need this version.
+- **How a mode ended is shown again** (3rd Strike): which team won, and survival's and ring out's results, were never
+  seen, as the text over the picture went when the last round was decided.
 - **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
   for a button on it again. A button on another controller chooses that one.
 - **Menu button can be Off** (Controllers page): no gamepad button opens the in-game menu, Start and Select together included.

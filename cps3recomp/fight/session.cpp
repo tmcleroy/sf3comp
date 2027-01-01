@@ -343,7 +343,11 @@ void Frame(Machine &machine) {
     g_roundFought = fighting;
     if (!fighting || !g_fighting) {
         Afresh(fighting);
-        SetHud({});
+        std::vector<HudLine> lines;
+        if (d.endHud) {
+            d.endHud(machine, lines);
+        }
+        SetHud(std::move(lines));
         SetBoxes({});
         return;
     }
