@@ -418,6 +418,12 @@ void Dummy::BeforeFrame(uint16_t &one, uint16_t &two, const DummyView &view) {
     two = static_cast<uint16_t>(keep | held);
 }
 
+Dummy::At Dummy::Now() const {
+    const int mode = m_g.recording ? 1 : m_g.reversal ? 4 : !m_g.replaying ? 0 : m_g.replayPause > 0 ? 3 : 2;
+    const int slot = m_g.recording ? m_g.recordSlot : m_g.replaySlot;
+    return {mode, slot, m_g.replayAt, static_cast<uint32_t>(m_recordings[slot].size())};
+}
+
 void Dummy::Serialize(Archive &ar) {
     ar.Mark(0x44554D59);
     ar.Pod(m_g);

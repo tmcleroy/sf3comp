@@ -289,6 +289,13 @@ public:
     bool Recording() const {
         return m_g.recording;
     }
+    // (checks, tools/check_dummy.py: what it is at after BeforeFrame, 0 nothing, 1 recording, 2 replaying, 3 the pause
+    // between two replays, 4 its answer; its slot, the next place in it, and its length)
+    struct At {
+        int mode, slot;
+        uint32_t at, length;
+    };
+    At Now() const;
     // The dummy's dice (kept with its state, so that a rollback or a match online throws the same): true `percent` times
     // in a hundred
     bool Chance(int percent) {
