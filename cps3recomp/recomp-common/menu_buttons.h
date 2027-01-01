@@ -6,9 +6,10 @@
 //   guide-stick   Guide, the left stick's click, or Start and Select together
 //   guide         Guide, or Start and Select together (the left stick's click is the game's)
 //   chord         Start and Select together only
+//   off           none of them
 //
-// Start and Select together always open it: on a Steam Deck or a Steam Machine, Steam often takes Guide. The keyboard's
-// keys (Esc, F1) are not this choice's. A port whose players should start with another of them builds both its game
+// Start and Select together are in every choice but off: on a Steam Deck or a Steam Machine, Steam often takes Guide. The
+// keyboard's keys (Esc, F1) are not this choice's, nor a key or button the player gave to Open the menu (hotkey.h). A port whose players should start with another of them builds both its game
 // and its launcher with RECOMP_MENU_BUTTON_DEFAULT set to its key (the launcher's LAUNCHER_MENU_BUTTON does that for
 // the launcher; launcher/launcher.cmake). No SDL here: menu_sdl.h asks it for each button.
 #pragma once
@@ -22,7 +23,7 @@
 
 namespace recomp {
 
-enum class MenuButtons { GuideStick, Guide, Chord };
+enum class MenuButtons { GuideStick, Guide, Chord, Off };
 
 struct MenuButtonsChoice {
     MenuButtons value;
@@ -34,6 +35,7 @@ inline constexpr MenuButtonsChoice kMenuButtonsChoices[] = {
     {MenuButtons::GuideStick, "guide-stick", "Guide, left-stick click or Start+Select"},
     {MenuButtons::Guide, "guide", "Guide or Start+Select"},
     {MenuButtons::Chord, "chord", "Start+Select only"},
+    {MenuButtons::Off, "off", "Off"},
 };
 
 // The choice a key names, or `otherwise` (no key, or one not known)

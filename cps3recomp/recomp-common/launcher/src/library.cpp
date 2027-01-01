@@ -199,7 +199,7 @@ void App::library_grid(float width) {
 #ifdef LAUNCHER_UPDATE_REPO
         drawer("##update-drawer", Tr("Update"), update_open_, update_news());
 #endif
-        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !library_developer_.empty() || !hardware_chosen().empty() || !orientation_chosen().empty() || library_mods_ || library_favorites_;
+        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !library_developer_.empty() || !hardware_chosen().empty() || !orientation_chosen().empty() || !category_chosen().empty() || library_mods_ || library_favorites_;
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
         line_y += px(28 + 10);
 #ifdef LAUNCHER_UPDATE_REPO
@@ -228,6 +228,7 @@ void App::library_grid(float width) {
                 library_favorites_ = false;
                 prefs_.set("games", "hardware", "");
                 prefs_.set("games", "orientation", "");
+                prefs_.set("games", "category", "");
                 prefs_.set("games", "installed_only", "0");
                 forget_filters();
                 prefs_.save();
@@ -307,6 +308,19 @@ void App::library_grid(float width) {
                     ImGui::PushID(static_cast<int>(100 + i));
                     if (pill("##screen", Tr(ways[i].c_str()), now == ways[i])) {
                         choose(ways[i]);
+                    }
+                    ImGui::PopID();
+                }
+            }
+            // Category: the official releases or the homebrew only, where the collection has both
+            if (categories()) {
+                static const char* const kCategories[][2] = {{"", "All"}, {"official", "Official releases"}, {"homebrew", "Homebrew"}};
+                const std::string now = category_chosen();
+                heading("CATEGORY");
+                for (const auto& one : kCategories) {
+                    ImGui::PushID(one[1]);
+                    if (pill("##category", Tr(one[1]), now == one[0])) {
+                        choose_category(one[0]);
                     }
                     ImGui::PopID();
                 }

@@ -76,6 +76,12 @@ struct Launch {
     std::function<std::string(const char *)> file_of;
 };
 
+// A disc FolderChoice::make_argument can make a folder from
+struct MakeDisc {
+    std::string system;  // "Neo Geo CD", as the player reads it
+    std::string name;    // the disc's name, as the program's list of those it finds has it (Collection::disc_scan_argument)
+};
+
 // A folder the player may choose for the game (a custom soundtrack's music files, say): a row of the Sound card with
 // Choose… and Clear, kept in launcher.ini beside the game's file, given to the game as `argument FOLDER` while one
 // is chosen (after the port's own arguments). The folder is only ever read by the launcher.
@@ -94,6 +100,9 @@ struct FolderChoice {
     const char *make_folder = nullptr;   // "Neo Geo CD soundtrack"
     SDL_DialogFileFilter make_filter = {"File", "*"};
     const char *make_detail = nullptr;   // what it makes it from (the row's words while no folder is chosen, after `detail`)
+    // ... and the discs it can be, the best for this game first, for a collection that makes every game's in one go
+    // (Collection::disc_scan_argument)
+    std::vector<MakeDisc> make_discs{};
     // Optional, Android only: in place of Choose… (which needs the port's activity to have pickFolder, and its game to
     // read a tree), a button that copies the files the player picks into `add_folder` in the game's folder, as Add ROM
     // sets… does into the launcher's. `add_folder` is where the game looks with no folder chosen. nullptr: Choose….
@@ -132,6 +141,12 @@ struct Online {
     bool delay_own = false;
     // The delay the row shows, and Host, Invite and Join add, until the player chooses one (the game's own default)
     int delay_default = 2;
+    // ... or Automatic, first in the row's list and what it says until the player chooses a number: nothing is passed, and
+    // the game fits the delay to the connection (delay_default is not used)
+    bool delay_auto = false;
+    // Netcode: the host's choice between rollback (the default) and delay-based play ([online] netcode, under Host), for
+    // which Host and Invite add this. nullptr: no such choice.
+    const char *delay_based_argument = nullptr; // "--net-delay-based"
     // Inviting a player from the waiting room (Collection::room): Host with `invite_argument THEIRS:MINE` (the two
     // players' ids) and `invite_name_argument NAME` (theirs), and the player's own name with `name_argument`; the match
     // isn't listed. nullptr: no Invite.
@@ -404,6 +419,13 @@ struct CollectionGame {
     // entry's (games/<id>/game.toml's `developer`, with LAUNCHER_CATALOG set: launcher.cmake), else, for a version or a
     // mod, its game's. The Library's Filter & Sort has a pill for each developer of two games or more.
     const char *developer = nullptr;
+    // A game with no official one behind it, made by players (homebrew), not a release of its time. Where a collection has
+    // both, the Games page and the Library's Filter & Sort have a choice of which to list: all, the official releases or
+    // the homebrew. A mod or a version counts as its game does: leave it false there.
+    bool homebrew = false;
+    // The turn, in degrees clockwise (90, 270), that stands the board's picture up, for a game made for a monitor on its side
+    // (a "Tate" one); 0: none. A last screen or screenshot saved as the board sends it, wider than tall, is shown turned by it.
+    int upright_turn = 0;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under
@@ -470,6 +492,15 @@ struct SavedReplay {
 };
 
 struct Collection {
+    // A card on the Tools tab that makes every game's folder (FolderChoice::make_discs) from a folder of the player's
+    // discs: any one game's program, run with `disc_scan_argument FOLDER`, looks in it and the folders inside it and writes
+    // a line for each step, its parts apart by tabs: "look N TOTAL FILE" (the image being opened), "disc NAME PATH" (one of
+    // the discs, by MakeDisc::name), "bad PATH WHY" (an image that can't be read); it ends with 0. The card lists the games
+    // that are ready and the discs that are missing, and makes each ready game's folder with its make_argument, one at a
+    // time. A folder the player has chosen is never replaced. Not on Android. nullptr: no card.
+    const char *disc_scan_argument = nullptr; // "--soundtrack-discs-in"
+    const char *disc_title = "";              // the card's heading: "SOUNDTRACKS FROM DISCS"
+    const char *disc_detail = "";             // the folder's row while none is chosen
     const char *subtitle = "";
     const char *intro = "";       // the Games page's first lines
     // A game's title screen as a picture the game makes, in its saves folder ("side-art/title.png"): Filter & Sort then

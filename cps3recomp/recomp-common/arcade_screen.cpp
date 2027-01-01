@@ -43,6 +43,8 @@ namespace {
     // (the geometry the next mode has: SwitchresGeometry; and the mode made, to make again: SwitchresAdjust)
     double geometrySize = 1.0;
     int geometryAcross = 0, geometryDown = 0;
+    int geometryBoard = 0;               // (the board's columns, for the steps)
+    int usedAcross = 0, usedDown = 0;    // (as Switchres used them: held where the mode has no room)
     int madeWidth = 0, madeHeight = 0;
     double madeRate = 0;
     void SetGeometryOptions() {
@@ -79,6 +81,13 @@ namespace {
         sr_set_option("doublescan", "0");
         SetGeometryOptions();
     }
+    // (after a mode is worked out, Switchres still up)
+    void ReadUsed() {
+        sr_state state{};
+        sr_get_state(&state);
+        usedAcross = static_cast<int>(state.h_shift);
+        usedDown = static_cast<int>(state.v_shift);
+    }
     void SetMade(const sr_mode &mode, double rate, MadeMode &made) {
         made.width = mode.width;
         made.height = mode.height;
@@ -96,6 +105,11 @@ void SwitchresGeometry(const CrtGeometry &geometry, int columns, int boardWidth)
     geometrySize = CrtHSize(geometry);
     geometryAcross = CrtHShift(geometry, columns, boardWidth);
     geometryDown = geometry.down;
+    geometryBoard = boardWidth;
+}
+
+CrtGeometry SwitchresHeld(const CrtGeometry &asked) {
+    return SwitchresActive() ? CrtGeometryHeld(asked, madeWidth, geometryBoard, usedAcross, usedDown) : asked;
 }
 
 #endif
@@ -138,6 +152,7 @@ bool SwitchresMake(int screen, const char *monitor, int width, int height, doubl
         SwitchresRestore();
         return false;
     }
+    ReadUsed();
     switchresMade = true;
     madeWidth = width;
     madeHeight = height;
@@ -159,6 +174,7 @@ bool SwitchresAdjust(MadeMode &made, std::string &error) {
         error = "Switchres could not make the mode again";
         return false;
     }
+    ReadUsed();
     SetMade(mode, madeRate, made);
     fprintf(stderr, "full screen: switchres made the mode again (h_size %.2f, h_shift %d, v_shift %d) in %.0f ms\n", geometrySize,
             geometryAcross, geometryDown, (SDL_GetTicksNS() - start) / 1e6);
@@ -194,6 +210,9 @@ namespace {
         // (sr_deinit whatever comes of it; a mode of other lines than the picture's is no use, and may be none the CRT takes)
         const bool got = sr_init_disp("dummy", nullptr) >= 0 && sr_add_mode(width, height, rate, 0, &mode) && mode.width == width &&
                          mode.height == height && mode.pclock > 0;
+        if (got) {
+            ReadUsed();
+        }
         sr_deinit();
         if (!got) {
             error = "Switchres has no such mode for the monitor";
@@ -277,6 +296,9 @@ bool SwitchresMake(int, const char *, int, int, double, MadeMode &, std::string 
     return false;
 }
 void SwitchresGeometry(const CrtGeometry &, int, int) {}
+CrtGeometry SwitchresHeld(const CrtGeometry &asked) {
+    return asked;
+}
 bool SwitchresAdjust(MadeMode &, std::string &error) {
     error = "this build has no Switchres";
     return false;
@@ -767,10 +789,7 @@ CrtGeometry LoadCrtGeometry() {
         }
     }
     fclose(file);
-    geometry.width = std::clamp(geometry.width, -kCrtGeometrySteps, kCrtGeometrySteps);
-    geometry.across = std::clamp(geometry.across, -kCrtGeometrySteps, kCrtGeometrySteps);
-    geometry.down = std::clamp(geometry.down, -kCrtGeometrySteps, kCrtGeometrySteps);
-    return geometry;
+    return CrtGeometryWithin(geometry);
 }
 
 void SaveCrtGeometry(const CrtGeometry &geometry) {
@@ -784,6 +803,20 @@ void SaveCrtGeometry(const CrtGeometry &geometry) {
                   "width = %d\nacross = %d\ndown = %d\n",
             kCrtGeometrySteps, geometry.width, geometry.across, geometry.down);
     fclose(file);
+}
+
+CrtGeometry CrtGeometryWithin(const CrtGeometry &geometry) {
+    return {std::clamp(geometry.width, -kCrtGeometrySteps, kCrtWiderSteps), std::clamp(geometry.across, -kCrtGeometrySteps, kCrtGeometrySteps),
+            std::clamp(geometry.down, -kCrtGeometrySteps, kCrtGeometrySteps)};
+}
+
+CrtGeometry CrtGeometryHeld(const CrtGeometry &asked, int columns, int boardWidth, int usedAcross, int usedDown) {
+    CrtGeometry held = asked;
+    if (usedAcross != CrtHShift(asked, columns, boardWidth) && columns > 0) {
+        held.across = usedAcross * (boardWidth > 0 ? boardWidth : columns) / (2 * columns); // (the last whole step that fits)
+    }
+    held.down = usedDown;
+    return held;
 }
 
 double CrtHSize(const CrtGeometry &geometry) {

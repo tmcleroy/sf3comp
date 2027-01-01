@@ -19,6 +19,9 @@
 #   LAUNCHER_UPDATE_REPO  owner/name                optional: the launcher updates its own folder from this
 #   LAUNCHER_VERSION      0.5.0                     GitHub repository's releases (src/update.h); the version
 #                                                   alone (no updates: an Android app) is shown and matched online
+#   LAUNCHER_ONLINE_VERSION 0.4.0                   optional: the version matched online, where it is not
+#                                                   LAUNCHER_VERSION: a small release, most of whose games are still
+#                                                   the programs of the release before, which say that one's
 #   LAUNCHER_MESSAGES_URL https://.../messages.json optional, with LAUNCHER_UPDATE_REPO: the maintainer's messages to
 #                                                   the players (src/messages.h). recomp-common's own when not set, for
 #                                                   its maintainer's ports only; OFF: none
@@ -118,7 +121,7 @@ else()
     add_executable(launcher)
 endif()
 target_sources(launcher PRIVATE
-    ${RECOMP_LAUNCHER_DIR}/src/main.cpp ${RECOMP_LAUNCHER_DIR}/src/app.cpp ${RECOMP_LAUNCHER_DIR}/src/library.cpp ${RECOMP_LAUNCHER_DIR}/src/big_picture.cpp ${RECOMP_LAUNCHER_DIR}/src/preview.cpp ${RECOMP_LAUNCHER_DIR}/src/clips.cpp ${RECOMP_LAUNCHER_DIR}/src/game_process.cpp ${RECOMP_LAUNCHER_DIR}/src/chime.cpp ${RECOMP_LAUNCHER_DIR}/src/startup.cpp
+    ${RECOMP_LAUNCHER_DIR}/src/main.cpp ${RECOMP_LAUNCHER_DIR}/src/app.cpp ${RECOMP_LAUNCHER_DIR}/src/library.cpp ${RECOMP_LAUNCHER_DIR}/src/disc_folders.cpp ${RECOMP_LAUNCHER_DIR}/src/big_picture.cpp ${RECOMP_LAUNCHER_DIR}/src/crt_launcher.cpp ${RECOMP_LAUNCHER_DIR}/src/crt_view.cpp ${RECOMP_LAUNCHER_DIR}/src/preview.cpp ${RECOMP_LAUNCHER_DIR}/src/clips.cpp ${RECOMP_LAUNCHER_DIR}/src/game_process.cpp ${RECOMP_LAUNCHER_DIR}/src/chime.cpp ${RECOMP_LAUNCHER_DIR}/src/startup.cpp
     ${RECOMP_LAUNCHER_DIR}/src/steam.cpp ${RECOMP_LAUNCHER_DIR}/src/online.cpp ${RECOMP_LAUNCHER_DIR}/src/covers.cpp ${RECOMP_LAUNCHER_DIR}/src/jpeg_to_png.cpp ${RECOMP_LAUNCHER_DIR}/src/flags.cpp ${RECOMP_LAUNCHER_DIR}/src/run_program.cpp ${RECOMP_LAUNCHER_DIR}/src/ui.cpp ${RECOMP_COMMON_SRC}/settings.cpp
     ${LAUNCHER_PORT_SOURCES} "${LAUNCHER_FONTS}")
 set_target_properties(launcher PROPERTIES OUTPUT_NAME "${LAUNCHER_GAME_EXE}-launcher")
@@ -154,6 +157,9 @@ if(WIN32)
 endif()
 if(LAUNCHER_VERSION)
     target_compile_definitions(launcher PRIVATE LAUNCHER_VERSION="${LAUNCHER_VERSION}")
+endif()
+if(LAUNCHER_ONLINE_VERSION)
+    target_compile_definitions(launcher PRIVATE LAUNCHER_ONLINE_VERSION="${LAUNCHER_ONLINE_VERSION}")
 endif()
 if(NOT LAUNCHER_ISSUES_REPO AND LAUNCHER_UPDATE_REPO)
     set(LAUNCHER_ISSUES_REPO ${LAUNCHER_UPDATE_REPO})

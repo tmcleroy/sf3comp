@@ -13,6 +13,9 @@
 //
 //   Pick     "Press any button on the controller to set up": the gamepad pressed is the player's whose gamepad it is
 //            (the port's playerOf); a keyboard's 1 to 4 sets up that player's keys
+//   Confirm  "Player 2" and the controller's name, before anything is asked for: a button on it again (the same number,
+//            or Enter) goes on, one on another controller (another number) chooses that one instead. Its stick alone
+//            doesn't go on. Not in a game for one player.
 //   Buttons  each of the port's steps in turn, its button lit on the panel; any button, trigger or stick (a key) is taken for
 //            it. One already taken in this setup skips the step (it stays as it was, unless that was the button now
 //            taken). The directions first (a gamepad's d-pad, buttons or right stick; its left stick moves with
@@ -85,7 +88,7 @@ constexpr int kPanelTriggerPressed = kTriggerPressed; // (a trigger past halfway
 class ButtonSetup {
 public:
     enum class Result { Open, Done, Cancelled };
-    enum class Stage { Pick, Buttons, Test };
+    enum class Stage { Pick, Confirm, Buttons, Test };
 
     // `steps`: the buttons in the order asked, then Start and Coin (any can be left out), and, for a keyboard, the four
     // directions (PanelPlace Up..Right, asked first). `layout`: where the buttons' slots are. `players`: how many the game has. `playerOf`: whose a gamepad is
@@ -215,6 +218,8 @@ public:
         switch (m_stage) {
         case Stage::Pick:
             return Pick(input, from);
+        case Stage::Confirm:
+            return Confirm(input, from);
         case Stage::Buttons:
             return Press(input, from);
         case Stage::Test:
@@ -242,7 +247,10 @@ private:
     Result Stick(SDL_JoystickID from, int way) {
         PanelInput input;
         input.axis = way;
-        if (m_stage == Stage::Pick) {
+        if (m_stage == Stage::Confirm && Ours(input, from)) {
+            return Result::Open; // (a lever knocked: only a button goes on)
+        }
+        if (Choosing()) {
             const Result result = Pick(input, from);
             m_held = PanelInput(); // (StickPushes has it let go before it counts again)
             return result;
@@ -305,8 +313,9 @@ private:
         case HitKind::Back: return Close(Result::Cancelled);
         case HitKind::Keep: return Close(Result::Done);
         case HitKind::Again: Again(); return Result::Open;
+        case HitKind::Continue: Begin(); return Result::Open;
         case HitKind::Key:
-            if (m_stage != Stage::Pick && Asked(hit->step)) {
+            if (!Choosing() && Asked(hit->step)) {
                 m_stage = Stage::Buttons;
                 m_step = hit->step;
                 m_single = true;
@@ -329,6 +338,8 @@ private:
     bool Ours(const PanelInput &input, SDL_JoystickID from) const {
         return m_gamepad ? (input.key == SDL_SCANCODE_UNKNOWN && from == m_pad) : input.key != SDL_SCANCODE_UNKNOWN;
     }
+    // (whose controller it is isn't settled yet)
+    bool Choosing() const { return m_stage == Stage::Pick || m_stage == Stage::Confirm; }
     void Begin() {
         m_now.assign(m_steps.size(), PanelInput());
         for (size_t i = 0; i < m_steps.size(); i++) {
@@ -371,6 +382,26 @@ private:
             m_gamepad = true;
             m_pad = from;
             m_player = player;
+        }
+        m_held = input; // (let go before it counts for the first button)
+        m_note.clear();
+        if (m_players > 1) {
+            m_stage = Stage::Confirm;
+        } else {
+            Begin();
+        }
+        return Result::Open;
+    }
+    Result Confirm(const PanelInput &input, SDL_JoystickID from) {
+        if (!Ours(input, from)) {
+            return Pick(input, from); // (another controller, or the keyboard: that one instead)
+        }
+        if (m_held == input) {
+            return Result::Open;
+        }
+        const bool enter = input.key == SDL_SCANCODE_RETURN || input.key == SDL_SCANCODE_KP_ENTER;
+        if (!m_gamepad && !enter && input.key != SDL_SCANCODE_1 + m_player) {
+            return Pick(input, from); // (another player's keys)
         }
         m_held = input; // (let go before it counts for the first button)
         m_note.clear();
@@ -446,7 +477,7 @@ private:
     bool m_single = false;    // (a key clicked: only it is asked for)
     StickPushes m_sticks; // (a stick's push, once until it is back)
     // What the mouse can click, as last drawn (in the picture's pixels), and where it is
-    enum class HitKind { Back, Keep, Again, Key };
+    enum class HitKind { Back, Keep, Again, Continue, Key };
     struct Hit {
         float x, y, w, h;
         HitKind kind;
@@ -692,12 +723,17 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         item(rightEdge - keepW, keep, true, HitKind::Keep);
         item(rightEdge - keepW - gapItems - againW, again, false, HitKind::Again);
         rightEdge -= keepW + gapItems + againW;
+    } else if (m_stage == Stage::Confirm) {
+        const std::string go = words(i18n::Tr("Continue"));
+        const float goW = std::round(type.Width(go, dot) + 2 * itemPad);
+        item(rightEdge - goW, go, true, HitKind::Continue);
+        rightEdge -= goW;
     }
-    const std::string who = m_stage == Stage::Pick ? words(i18n::Tr("Set up buttons"))
+    const std::string who = Choosing() ? words(i18n::Tr("Set up buttons"))
                                                    : words(i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")}));
     const float whoLeft = px + (crt ? 2 * u : 10 * u) + backW, whoRoom = rightEdge - whoLeft;
     const std::string whoShown = type.Fit(who, dot, std::max(0.0f, whoRoom - 2 * itemPad));
-    centred(whoLeft + whoRoom / 2, std::round(py + (barH - 7 * dot) / 2), dot, m_stage == Stage::Pick ? look.textColor : look.dim, whoShown);
+    centred(whoLeft + whoRoom / 2, std::round(py + (barH - 7 * dot) / 2), dot, Choosing() ? look.textColor : look.dim, whoShown);
     canvas.Fill(px + (crt ? 0 : edge), py + barH, pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
 
     // What to press: the action asked for large, in the accent colour
@@ -706,6 +742,12 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     case Stage::Pick:
         ask = i18n::Tr("Press any button on the controller to set up");
         break;
+    case Stage::Confirm: {
+        const char *name = m_gamepad ? SDL_GetGamepadNameForID(m_pad) : nullptr;
+        lead = name && *name ? name : i18n::Tr(m_gamepad ? "gamepad" : "keyboard");
+        ask = i18n::TrFormat("Player {}", {std::to_string(m_player + 1)});
+        break;
+    }
     case Stage::Buttons:
         if (m_step >= 0 && m_step < static_cast<int>(m_steps.size())) {
             lead = i18n::Tr("Press the button for");
@@ -718,10 +760,10 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     }
     float y = py + barH + (crt ? 6 * u : 26 * u);
     if (!lead.empty()) {
-        centred(px + pw / 2, y, small, look.dim, words(lead));
+        centred(px + pw / 2, y, small, look.dim, type.Fit(words(lead), small, pw - 2 * edge));
         y += line * small + (crt ? 2 * u : 6 * u);
     }
-    const bool asking = m_stage == Stage::Buttons;
+    const bool asking = m_stage == Stage::Buttons || m_stage == Stage::Confirm;
     const float askDot = type.Width(words(ask), big) <= pw - 2 * edge ? big : dot;
     centred(px + pw / 2, y, askDot, asking ? look.accent : look.textColor, words(ask));
     y += 7 * askDot + (crt ? 8 * u : 30 * u);
@@ -759,7 +801,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     enum class Lit { Plain, Waiting, Set, Asked, Held };
     const auto drawKey = [&](const Spot &k, Lit lit, PanelPlace place, const std::string &label, const std::string &under, int step) {
         text::Color fill = look.strip, edgeC = look.line, ink = look.textColor;
-        if (step >= 0 && m_stage != Stage::Pick) {
+        if (step >= 0 && !Choosing()) {
             m_hits.push_back({k.x, k.y, k.w, k.h, HitKind::Key, step});
             if (hovered(k.x, k.y, k.w, k.h) && lit != Lit::Asked && lit != Lit::Held) {
                 fill = look.focusFill;
@@ -812,7 +854,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         shown[static_cast<int>(step.place)][step.place == PanelPlace::Button ? std::clamp(step.slot, 0, slots - 1) : 0] = true;
         const bool now = m_stage == Stage::Buttons && static_cast<int>(i) == m_step;
         const bool held = m_stage == Stage::Test && (Way(step.place) ? LeverHeld(step.place) : Held(i));
-        const bool set = m_stage != Stage::Pick && i < m_taken.size() && m_taken[i];
+        const bool set = !Choosing() && i < m_taken.size() && m_taken[i];
         Lit lit = Lit::Plain;
         if (now) {
             lit = Lit::Asked;
@@ -824,7 +866,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
             lit = Lit::Waiting;
         }
         std::string under;
-        if (!m_gamepad && m_stage != Stage::Pick && i < m_now.size() && m_now[i].key != SDL_SCANCODE_UNKNOWN &&
+        if (!m_gamepad && !Choosing() && i < m_now.size() && m_now[i].key != SDL_SCANCODE_UNKNOWN &&
             step.place == PanelPlace::Button) {
             const char *name = SDL_GetScancodeName(m_now[i].key);
             under = name ? words(name) : "";
@@ -863,6 +905,12 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
                   : m_players == 2 ? i18n::Tr("Keyboard: 1 or 2 for that player's keys")
                                    : i18n::Tr("Keyboard: 1 for its keys");
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave");
+        break;
+    case Stage::Confirm:
+        help[0] = m_gamepad ? i18n::Tr("Press a button on it again to continue")
+                            : i18n::TrFormat("Press {} again to continue", {std::to_string(m_player + 1)});
+        help[1] = i18n::Tr("Wrong one? Press a button on the one you want");
+        help[2] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     case Stage::Buttons:
         help[0] = i18n::Tr("A button already set skips this one");

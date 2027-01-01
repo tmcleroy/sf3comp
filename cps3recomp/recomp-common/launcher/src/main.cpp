@@ -18,6 +18,7 @@
 //   <id>-launcher --play [ID] -- ARGS...               (and ARGS given to the game after the launcher's own)
 //   <id>-launcher --page ID                            (a collection's: opens on that game's page)
 //   <id>-launcher --big-picture                        (a collection's: opens in Big Picture, big_picture.cpp)
+//   <id>-launcher --crt                                (opens in the CRT launcher, crt_launcher.cpp, whatever CRT output is)
 // <ID>_HOME=folder (LAUNCHER_HOME_ENV) uses that folder instead of the player's (settings, launcher.ini; a
 // collection's games each in a folder named by its id in it).
 // portable.txt beside the launcher (on macOS beside the app) keeps the player's folders in user/ there (folders.h).
@@ -314,7 +315,7 @@ int main(int argc, char** argv) {
     bool pressing = false;
     bool play = false, setup = false;
     std::string play_id, page_id;
-    bool big_picture = false;
+    bool big_picture = false, crt = false;
     std::vector<std::string> extra;  // (after --: the game's)
     int width = 980, height = 660;
     bool sized = false;  // (--size: exactly that, as the pictures for a test are)
@@ -342,6 +343,8 @@ int main(int argc, char** argv) {
             page_id = argv[++i];
         } else if (std::strcmp(argv[i], "--big-picture") == 0) {
             big_picture = true;
+        } else if (std::strcmp(argv[i], "--crt") == 0) {
+            crt = true;
         }
     }
     recomp::UseSystemProxy();  // (Windows' proxy, for the curl the launcher and the game start: proxy.h)
@@ -403,7 +406,9 @@ int main(int argc, char** argv) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, SDL_GetError(), nullptr);
         return 1;
     }
-    SDL_SetWindowMinimumSize(window, least_width, least_height);
+    if (!crt || !sized) {  // (a picture for a test of a CRT's 240 lines)
+        SDL_SetWindowMinimumSize(window, least_width, least_height);
+    }
     SDL_SetRenderVSync(renderer, 1);
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
@@ -471,6 +476,9 @@ int main(int argc, char** argv) {
     if (screenshot_prefix.empty()) {  // (pictures are taken with nothing put on the screen)
         SDL_ShowWindow(window);
         app.set_interactive();
+    }
+    if (crt) {
+        app.open_crt_launcher();
     }
     if (big_picture) {
         app.open_big_picture();

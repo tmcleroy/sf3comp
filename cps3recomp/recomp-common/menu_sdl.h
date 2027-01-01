@@ -5,7 +5,7 @@
 //
 //   Open and close (from any page): Esc (but in a game started from Big Picture: EscQuits), F1, a phone's Back, Tab (unless the game has it); a gamepad's Guide, its
 //     left stick's click, or Start and Back (Select) together. Which of the gamepad's is the player's choice
-//     (menu_buttons.h: the launcher's Menu button); Start and Back together always are.
+//     (menu_buttons.h: the launcher's Menu button), or none of them.
 //   In the menu: the arrows, the d-pad and the left stick choose (held: on and on, with MenuRepeat); Enter, Space
 //     and A (south) confirm; Backspace and B (east) go back a page. The tabbed menu's tabs: Q and E, the shoulder
 //     buttons (LB, RB); an option back to its default: Delete, X (west). The mouse: over a row chooses it, a click
@@ -57,9 +57,9 @@ inline bool EscQuits(SDL_Scancode key) {
 }
 
 // A gamepad button that opens and closes the menu by itself (one the game has not been given), as `buttons` has them:
-// Guide (but with Start+Select only), the left stick's click (with guide-stick only). Start and Back are MenuChord's.
+// Guide (with guide-stick and guide), the left stick's click (with guide-stick only). Start and Back are MenuChord's.
 inline bool MenuButton(SDL_GamepadButton button, MenuButtons buttons) {
-    return (button == SDL_GAMEPAD_BUTTON_GUIDE && buttons != MenuButtons::Chord) ||
+    return (button == SDL_GAMEPAD_BUTTON_GUIDE && (buttons == MenuButtons::GuideStick || buttons == MenuButtons::Guide)) ||
            (button == SDL_GAMEPAD_BUTTON_LEFT_STICK && buttons == MenuButtons::GuideStick);
 }
 
@@ -70,12 +70,14 @@ inline bool MenuButton(SDL_GamepadButton button) {
 }
 
 // Start and Back held together on a gamepad, whatever the game has them as: Step is true when they have just come
-// to be held together (once, until one is let go)
+// to be held together (once, until one is let go). Never with the player's Menu button Off: `held` stays false too, so
+// both are only the game's.
 struct MenuChord {
     bool held = false;
+    bool on = MenuButtonsFromEnvironment() != MenuButtons::Off;
     bool Step(SDL_Gamepad *const *pads, int count) {
         bool both = false;
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; on && i < count; i++) {
             both = both || (pads[i] && SDL_GetGamepadButton(pads[i], SDL_GAMEPAD_BUTTON_START) &&
                             SDL_GetGamepadButton(pads[i], SDL_GAMEPAD_BUTTON_BACK));
         }

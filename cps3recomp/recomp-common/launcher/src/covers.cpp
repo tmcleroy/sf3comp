@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 #include "covers.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -19,35 +21,66 @@ std::filesystem::path downloaded_cover(const std::filesystem::path& covers, cons
     return covers / "downloaded" / (choice > 0 ? id + "-" + std::to_string(choice + 1) + ".png" : id + ".png");
 }
 
-bool own_cover(const std::filesystem::path& covers, const std::string& id) {
-    std::error_code error;
-    return std::filesystem::is_regular_file(covers / (id + ".png"), error);
+std::filesystem::path own_cover(const std::filesystem::path& covers, const std::string& id, int choice) {
+    return covers / (choice > 0 ? id + "-" + std::to_string(choice + 1) + ".png" : id + ".png");
 }
 
-std::filesystem::path find_cover(const std::filesystem::path& covers, const std::string& id, int choice) {
-    std::error_code error;
-    for (const std::filesystem::path& one : {covers / (id + ".png"), downloaded_cover(covers, id, choice), downloaded_cover(covers, id)}) {
-        if (std::filesystem::is_regular_file(one, error)) {
-            return one;
-        }
-    }
-    return {};
-}
-
-std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, int choice, int count) {
+std::vector<std::filesystem::path> covers_there(const std::filesystem::path& covers, const std::string& id, int count) {
     std::vector<std::filesystem::path> files;
-    if (own_cover(covers, id)) {
-        files.push_back(covers / (id + ".png"));
-        return files;
-    }
     std::error_code error;
-    const int first = choice > 0 && choice < count ? choice : 0;
-    for (int n = 0; n < count; n++) {
-        const std::filesystem::path one = downloaded_cover(covers, id, (first + n) % count);
+    const auto add = [&](const std::filesystem::path& one) {
         if (std::filesystem::is_regular_file(one, error)) {
             files.push_back(one);
         }
+    };
+    for (int n = 0; n < kMostOwnCovers; n++) {
+        add(own_cover(covers, id, n));  // (a number left out is passed over)
     }
+    for (int n = 0; n < count; n++) {
+        add(downloaded_cover(covers, id, n));
+    }
+    return files;
+}
+
+size_t chosen_cover(const std::vector<std::filesystem::path>& there, const std::filesystem::path& covers, const std::string& id,
+                    const std::string& choice) {
+    if (there.empty() || choice.empty()) {
+        return 0;
+    }
+    std::filesystem::path wanted;
+    if (choice.find_first_not_of("0123456789") == std::string::npos) {
+        if (there.front().parent_path() == covers) {
+            return 0;  // (chosen before the player had their own)
+        }
+        wanted = downloaded_cover(covers, id, std::atoi(choice.c_str()) - 1);
+    } else {
+        wanted = covers / std::filesystem::u8path(choice);
+    }
+    const auto found = std::find(there.begin(), there.end(), wanted);
+    return found == there.end() ? 0 : static_cast<size_t>(found - there.begin());
+}
+
+std::string cover_choice(const std::vector<std::filesystem::path>& there, const std::filesystem::path& covers, const std::string& id, size_t at) {
+    if (at >= there.size()) {
+        return "";
+    }
+    const std::string file = there[at].filename().u8string();
+    if (there[at].parent_path() == covers) {
+        return file;
+    }
+    if (there.front().parent_path() == covers) {
+        return "downloaded/" + file;
+    }
+    int n = 0;  // (there[at] is one of those up to its own place or, where some are not there, past it)
+    while (n < 1000 && downloaded_cover(covers, id, n) != there[at]) {
+        n++;
+    }
+    return std::to_string(n + 1);
+}
+
+std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, const std::string& choice, int count) {
+    std::vector<std::filesystem::path> files = covers_there(covers, id, count);
+    std::rotate(files.begin(), files.begin() + static_cast<std::ptrdiff_t>(chosen_cover(files, covers, id, choice)), files.end());
     return files;
 }
 
