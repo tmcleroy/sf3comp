@@ -227,6 +227,7 @@ from the game, ever, and never a key). Security reports go by [SECURITY.md](SECU
 
 | Project | What |
 | --- | --- |
+| [MARE](https://github.com/tmcleroy/mare) | Native ports of Sega NAOMI, Atomiswave, ST-V and Model 2, Sony ZN, Taito G-Net and Namco System 11 and 12 arcade games, in one launcher |
 | [cps2recomp](https://github.com/tmcleroy/cps2recomp) | The same kind of port for Capcom's CPS-2 games, whose frontend, training and online play this one shares |
 | [satrecomp](https://github.com/tmcleroy/satrecomp) | The Sega Saturn toolkit, whose SH-2 translator and interpreter this one started from |
 | [recomp-common](https://github.com/tmcleroy/recomp-common) | The in-game menu, settings and launcher these projects share |
