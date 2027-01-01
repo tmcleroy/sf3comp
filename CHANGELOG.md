@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows: a log saved from the launcher is shown in its folder.** Explorer opened Documents instead, and the file, in Downloads, looked lost.
 - **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
   for a button on it again. A button on another controller chooses that one.
 - **Menu button can be Off** (Controllers page): no gamepad button opens the in-game menu, Start and Select together included.
