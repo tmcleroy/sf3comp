@@ -33,6 +33,7 @@ public:
         m_open = true;
         m_was = m_now = m_applied = now;
         m_changedAt = 0;
+        m_made = false;
     }
     bool IsOpen() const { return m_open; }
     const CrtGeometry &Now() const { return m_now; }
@@ -56,9 +57,7 @@ public:
         case CrtAction::Keep: m_open = false; return Result::Kept;
         case CrtAction::Cancel: m_open = false; return Result::Cancelled;
         }
-        to.width = std::clamp(to.width, -kCrtGeometrySteps, kCrtGeometrySteps);
-        to.across = std::clamp(to.across, -kCrtGeometrySteps, kCrtGeometrySteps);
-        to.down = std::clamp(to.down, -kCrtGeometrySteps, kCrtGeometrySteps);
+        to = CrtGeometryWithin(to);
         if (to != m_now) {
             m_now = to;
             m_changedAt = at ? at : 1;
@@ -68,11 +67,17 @@ public:
     // The geometry to make the mode with now: what is chosen, once the presses have stopped for kCrtSettleNs and it
     // isn't the one made last
     bool Due(uint64_t at, CrtGeometry &out) {
+        if (m_made && !m_changedAt) {
+            // (the mode asked for last is made: a place it had no room for says where it stopped)
+            m_made = false;
+            m_now = m_applied = SwitchresHeld(m_applied);
+        }
         if (!m_changedAt || at < m_changedAt + kCrtSettleNs || m_now == m_applied) {
             return false;
         }
         m_changedAt = 0;
         m_applied = m_now;
+        m_made = true;
         out = m_now;
         return true;
     }
@@ -137,6 +142,7 @@ private:
         return said;
     }
     bool m_open = false;
+    bool m_made = false; // (Due gave a geometry, and what became of it is not looked at yet)
     CrtGeometry m_was, m_now, m_applied;
     uint64_t m_changedAt = 0;
 };

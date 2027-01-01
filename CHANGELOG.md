@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
+  for a button on it again. A button on another controller chooses that one.
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
 - **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's exact rate as it starts, as on

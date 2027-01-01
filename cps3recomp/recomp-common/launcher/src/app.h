@@ -33,6 +33,7 @@
 #include <cstdint>
 #include "own_shaders.h"
 #include "clips.h"
+#include "crt_view.h"
 #include "preview.h"
 #include "start_cache.h"
 #include "scene_page.h"
@@ -80,6 +81,9 @@ float saved_ui_scale();
 // A title picture's pixel's width over its height (the folder's side-art.txt; 1 when it does not say)
 double title_aspect(const std::filesystem::path& picture);
 
+// A game's last screen or screenshot, stood up where it was saved on its side (CollectionGame::upright_turn), or nullptr
+SDL_Surface* load_screen(const std::filesystem::path& path, int upright);
+
 class App {
 public:
     // waiting: called again and again while the games' programs are asked for their features, on the main thread
@@ -119,6 +123,9 @@ public:
     // alone. Opened from the top bar, the Start up card ([launcher] big_picture) or --big-picture; Esc leaves it.
     void open_big_picture();
     bool in_big_picture() const { return big_picture_.on; }
+    // The CRT launcher (crt_launcher.cpp): Big Picture's games at a CRT's 240 lines. Opened with the launcher while the games'
+    // CRT output is on, by Big Picture's button then, or by --crt
+    void open_crt_launcher();
     // Text and UI scale multiplier chosen on the Settings page ([launcher] ui_scale); main.cpp multiplies the
     // display's content scale by it before each frame so changes apply immediately.
     float ui_scale() const { return ui_scale_; }
@@ -138,6 +145,7 @@ private:
     };
     struct BigPictureState {
         bool on = false;
+        bool crt = false;              // (the CRT launcher: crt_frame, crt_event)
         bool was_full_screen = false;  // (the window before it: as it was again after)
         std::string id;                // the game shown ([big_picture] game)
         unsigned held = 0;             // (the gamepads' directions held, and when they next repeat)
@@ -158,7 +166,7 @@ private:
         uint64_t live_serial = 0;
         std::vector<uint32_t> live_pixels;
     };
-    enum { kBigLeft, kBigRight, kBigUp, kBigDown, kBigPlay, kBigVersion };
+    enum { kBigLeft, kBigRight, kBigUp, kBigDown, kBigPlay, kBigVersion, kBigPageUp, kBigPageDown };
     BigPictureState big_picture_;
     void close_big_picture();
     void big_picture_frame();
@@ -176,9 +184,47 @@ private:
     void big_picture_move(int games_by, int versions_by);
     void big_picture_play();
     int big_picture_action(SDL_Scancode key, int button) const;
-    const BigPicturePicture* big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred);
+    const BigPicturePicture* big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred, int upright = 0);
     const BigPicturePicture* big_picture_title(size_t which);
     const BigPicturePicture* big_picture_screen(size_t which);
+    std::filesystem::path big_picture_title_file(size_t which) const;
+    std::filesystem::path big_picture_screen_file(size_t which) const;
+
+    // The CRT launcher (crt_launcher.cpp)
+    struct CrtState {
+        launcher::crt::View view;
+        launcher::crt::Picture picture;  // (the chosen game's, its file, and when that was last looked for)
+        std::filesystem::path picture_file;
+        std::filesystem::file_time_type picture_time{};
+        size_t picture_for = static_cast<size_t>(-1);
+        Uint64 picture_looked = 0;
+        uint64_t serial = 0;
+        std::vector<uint32_t> upright, turned;
+        SDL_Texture* texture = nullptr;
+        int texture_w = 0, texture_h = 0;
+        int fit_w = 320, fit_h = 240;  // (the picture's size when last drawn, upright)
+        int least_w = 0, least_h = 0;  // (the window's least size, as it was)
+        bool menu = false;
+        size_t line = 0;
+        int armed = -1;  // (Restart or Shut down pressed once)
+        bool sizing = false;  // (the menu's Picture size page)
+    };
+    CrtState crt_;
+    int crt_setting(const char* name) const;
+    bool crt_output_on() const;
+    bool crt_launcher_wanted() const;
+    int crt_turn() const;
+    launcher::crt::Edges crt_edges() const;
+    void crt_size_action(int action);
+    std::vector<BigPictureGame> crt_games() const;
+    void crt_move(int by, bool round);
+    void crt_play();
+    void crt_action(int action);
+    void crt_menu_action(int action);
+    bool crt_event(const SDL_Event& event);
+    const launcher::crt::Picture* crt_picture(size_t which);
+    void crt_frame();
+    void crt_close();
 
     // One game the launcher starts: a port's launcher has one, a collection's one for each of its games.
     struct Slot {
@@ -190,6 +236,8 @@ private:
         std::string series;              // a collection's game's series (launcher::CollectionGame::series), or ""
         std::string released, added, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
         std::string orientation;         // (launcher::CollectionGame's: "Tate", "Yoko" or "", for the screen choice)
+        int upright_turn = 0;            // (launcher::CollectionGame's)
+        bool homebrew = false;           // (launcher::CollectionGame's; a mod's or a version's: its game's)
         std::string developer;           // who made it, "||" between several (launcher::CollectionGame::developer), or ""
         std::string mod_of;              // the id of the game it is a mod or a version of (launcher::CollectionGame::mod_of,
                                          // version_of), or ""
@@ -309,14 +357,19 @@ private:
     // ... and the same for how the games' monitors stood ("Tate", "Yoko"; launcher.ini [games] orientation)
     std::vector<std::string> orientations() const;
     std::string orientation_chosen() const;
+    // ... and for the official releases and the homebrew (launcher.ini [games] category: "official", "homebrew"): true
+    // where the collection has both, and the one chosen
+    bool categories() const;
+    std::string category_chosen() const;
+    void choose_category(const std::string& category);
     // hardware_chosen() and installed_only(), worked out once a frame (frame() and a change of either forgets
     // them): every game's row on the pages asks for them, and each answer reads launcher.ini and every game
     void forget_filters() { filters_known_ = false; }
     mutable bool filters_known_ = false;
     mutable bool installed_only_ = false;
-    mutable std::string hardware_chosen_, orientation_chosen_;
+    mutable std::string hardware_chosen_, orientation_chosen_, category_chosen_;
     void know_filters() const;
-    // Whether the game is on the list as the hardware and the orientation chosen have it
+    // Whether the game is on the list as the hardware, the orientation and the category chosen have it
     bool on_hardware(size_t which) const;
     // order_ with each series' games together, where its first game with a page is (else its first game)
     void group_order();
@@ -504,7 +557,8 @@ private:
     bool arcade_on(const launcher::Online& online) const; // (Arcade while waiting: Online::arcade_default until switched)
     bool addresses_shown() const;  // (IP addresses: off until the player asks, Online::address_feature)
     void addresses_row(float width, bool first = false);  // (their switch, in a port whose games have none)
-    int delay_chosen(const launcher::Online& online) const;
+    int delay_chosen(const launcher::Online& online) const; // (-1: Automatic)
+    bool delay_based(const launcher::Online& online) const;
     void lobby_card(size_t which, float width, bool ready);
     // The matches on this network (launcher::LanListener, no online service: cps2recomp #751), of every game, or of
     // `only`'s; drawn when there are some, or when the online service can't be reached
@@ -552,7 +606,7 @@ private:
     void block(const std::string& id);
     // A game that can be started now (its file chosen and good, its program there, not running)
     bool can_play(size_t which) const;
-    // This launcher's version (LAUNCHER_VERSION, or ""), and whether a match's is the same (online play's must be)
+    // This launcher's version online (LAUNCHER_ONLINE_VERSION or LAUNCHER_VERSION, or ""), and whether a match's is the same (online play's must be)
     static const char* own_version();
     static bool version_matches(const std::string& version);
     void files_card(float width);
@@ -584,6 +638,35 @@ private:
         uint64_t looked = 0;  // (when the log was last read: SDL_GetTicks)
     };
     FolderMake folder_make_;
+    // The games' folders made from a folder of discs (disc_folders.cpp, Collection::disc_scan_argument): the look in it, what
+    // it found (a disc's name, its image), then the games waiting and the one whose folder is being made
+    struct Discs {
+        std::unique_ptr<GameProcess> scan, making;
+        std::filesystem::path log;
+        uint64_t looked = 0;
+        bool scanned = false, list = false;
+        std::string said, last;  // (the folder's row's second line; the look's last line that is no step: why it failed)
+        std::map<std::string, std::string> found;
+        std::vector<std::string> bad;
+        std::vector<std::pair<size_t, int>> waiting;  // (the game, its folder's place in Description::folders)
+        size_t which = 0;
+        int choice = 0;
+        int total = 0, made = 0;
+        std::map<size_t, std::string> failed;
+    };
+    Discs discs_;
+    std::string picked_discs_;   // (under mutex_) the folder of discs the system's dialog gave
+    bool browse_discs_ = false;  // (the launcher's own browser is open for it)
+    std::vector<std::pair<size_t, int>> disc_games() const;
+    const launcher::MakeDisc* disc_for(const launcher::FolderChoice& folder) const;
+    void set_disc_folder(const std::string& folder);
+    void choose_disc_folder();
+    void disc_scan_start();
+    void disc_make_start();
+    void disc_step();
+    void discs_card(float width);
+    std::vector<std::string> game_arguments(const Slot& one) const;  // (what its program is started with, as Play does)
+    static void wake_window();  // (a frame drawn soon, asked from any thread)
     // Files being added to a Sound card's folder on Android (FolderChoice::add_button), under mutex_: the row, whether
     // the picker is open or the files are being copied, and how many the last time added (-1: none yet)
     struct FolderAdd {
@@ -748,8 +831,8 @@ private:
     std::string pictures_choice() const;  // ([games] pictures, else the collection's default_pictures)
     bool title_pictures() const;
     bool cover_pictures() const;  // (Filter & Sort > Pictures > Cover: tall tiles, covers.h)
-    int cover_choice(const std::string& id) const;  // (the game's cover chosen in its pane, from 0)
-    int covers_to_choose(const Slot& game) const;   // (how many it has to choose from: 0 or 1, no choice)
+    std::vector<std::filesystem::path> covers_of(const Slot& game) const;  // (a game's covers there are to choose from)
+    std::filesystem::path shown_cover(const Slot& game) const;             // (the one its tile shows)
     // Covers (covers.h): the Tools tab's card, and the download of the others (Collection::covers_url) on a thread of its own, a game at a time
     void covers_card(float width);
     void start_covers(bool again);
