@@ -3,9 +3,11 @@
 //
 // The window: SDL3 picture, sound and controls around Port::RunFrame().
 #include "game_info.h"
+#include "mono_sound.h"
 
 #include "bindings.h"
 #include "port.h"
+#include "../runtime/model_panel.h"
 #include "png_write.h"
 #include "present.h"
 #include "socd.h"
@@ -286,25 +288,35 @@ void Port::SideArtFrame() {
     const int cover = std::clamp(choice - covers + 1, 0, 2); // (1 Cover, 2 Two covers)
     if (!sideArtTried) {
         sideArtTried = true;
-        // (pictures made before, for an older list, are shown until the launcher makes them again)
-        if (!cover && !SideArtMade(SideArtFolder(), plan)) {
-            shotSaid = "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
-            shotTicks = kSpeedTicks;
-        }
         sideArt.Load(SideArtFolder());
+        sideArtSay = true;
     }
     if (sideArtWatch && ++sideArtWatchPolls % 30 == 0) {
         if (std::string stamp = OwnSideArtStamp(SideArtFolder()); stamp != sideArtOwnStamp) {
             sideArtOwnStamp = std::move(stamp);
             sideArt.Load(SideArtFolder());
+            sideArtSay = true;
         }
     }
-    if (!cover) {
-        sideArtNoCover = false;
-    } else if (!sideArt.HasCover() && !sideArtNoCover) {
-        sideArtNoCover = true; // (said once each time it is chosen)
-        shotSaid = "NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS";
-        shotTicks = kSpeedTicks;
+    // (said once each time the pictures are looked for, or Cover or Split chosen: what is wrong with the player's own; with
+    // none of theirs shown, that the game has no cover, or that its pictures are to be made on the launcher. Those made
+    // before, for an older list, are shown until then)
+    const bool split = FeatureValue("side_art") == 2;
+    if (const int asked = cover + (split ? 4 : 0); asked != sideArtAsked) {
+        sideArtAsked = asked;
+        sideArtSay = true;
+    }
+    if (sideArtSay) {
+        sideArtSay = false;
+        const bool own = sideArt.HasOwn(split), has = cover ? sideArt.HasCover() : SideArtMade(SideArtFolder(), plan);
+        const char *why = recomp::pictures::Trouble(SideArtPath(SideArtFolder()), split, own || has);
+        if (!why && !own && !has) {
+            why = cover ? recomp::pictures::kNoCover : "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
+        }
+        if (why) {
+            shotSaid = why;
+            shotTicks = kSpeedTicks;
+        }
     }
     int pick = -1;
     std::string left, right;
@@ -319,7 +331,7 @@ void Port::SideArtFrame() {
             }
         }
     }
-    sideArt.Choose(FeatureValue("side_art") == 2, FeatureValue("side_art_size") == 1, pick, left, right, cover);
+    sideArt.Choose(split, FeatureValue("side_art_size") == 1, pick, left, right, cover);
 #endif
 }
 
@@ -701,7 +713,8 @@ int RunWindowed(Port &port) {
     // The custom soundtrack (soundtrack.h): a stream of its own, at its files' rate, opened when it first plays
     SDL_AudioStream *music = nullptr;
     SDL_AudioSpec musicSpec{SDL_AUDIO_F32, 2, 0};
-    std::vector<float> musicMade;
+    std::vector<float> musicMade, musicHeard; // (Heard: Mono sound's, mono_sound.h)
+    std::vector<int16_t> heard;
     bool musicSilent = false;
 
     std::vector<SDL_Gamepad *> gamepads; // (those connected, in the order they came)
@@ -855,6 +868,7 @@ int RunWindowed(Port &port) {
     std::vector<uint32_t> touchPicture;
     // (online in the window look: the menu over the game, which goes on, drawn at the screen's size on the overlay)
     std::vector<uint32_t> onlineMenuPicture, onlineMenuWhite;
+    std::string modelPanelKey; // (what the model viewer's panel on the overlay shows)
     int onlineMenuWidth = 0, onlineMenuHeight = 0;
     Uint64 onlineMenuNext = 0;
     bool onlineMenuShown = false;
@@ -1158,6 +1172,14 @@ int RunWindowed(Port &port) {
                         c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
                     }
                     port.Said(said.c_str());
+                    continue;
+                }
+            }
+            // The menu's colour wheel: the keys typed on it, and a theme's file dropped on the menu (menu_sdl.h's MouseEvent)
+            if (port.menu.IsOpen() && !port.net && (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_DROP_FILE)) {
+                recomp::Menu::Chosen chosen;
+                if (recomp::sdl::MouseEvent(ev, window, menuPlace, port.menu.Shared(), chosen)) {
+                    menuDirty = true;
                     continue;
                 }
             }
@@ -1667,6 +1689,7 @@ int RunWindowed(Port &port) {
         if (touch.TakePicture(touchPicture, touchWidth, touchHeight)) {
             touchKeptWidth = touchWidth;
             touchKeptHeight = touchHeight;
+            modelPanelKey.clear(); // (drawn with them)
             if (!onlineMenuShown) {
                 presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchWidth, touchHeight);
             }
@@ -1674,6 +1697,9 @@ int RunWindowed(Port &port) {
         // (online, the game goes on under the menu. In the CRT look the menu is drawn on the game's own picture, at the
         // board's size (Port::Overlays); in the window look over it, at the screen's size, on the overlay: drawn over
         // black and over white, the two telling each pixel's alpha, a few times a second for what it shows that changes)
+        // The model viewer's panel, at the screen's size too (drawn again when what it shows changes), with the touch
+        // controls where it is not
+        const bool modelPanel = !port.menu.IsOpen() && !FastForward() && !port.PanelOnPicture() && cps3recomp::model::ShownPanel().Any();
         if (port.net && port.menu.OnlineOpen() && !port.menu.Compact()) {
             const float scale = std::min(1.0f, 1080.0f / static_cast<float>(std::max(1, height)));
             const int ow = std::max(1, static_cast<int>(width * scale)), oh = std::max(1, static_cast<int>(height * scale));
@@ -1698,10 +1724,30 @@ int RunWindowed(Port &port) {
                 presenter.SetOverlay(onlineMenuPicture.data(), ow, oh);
                 onlineMenuShown = true;
             }
+            modelPanelKey.clear();
             menuPlace = {0, 0, static_cast<float>(width), static_cast<float>(height), ow, oh}; // (Set up buttons' mouse)
+        } else if (modelPanel) {
+            const float scale = std::min(1.0f, 1080.0f / static_cast<float>(std::max(1, height)));
+            const int ow = std::max(1, static_cast<int>(width * scale)), oh = std::max(1, static_cast<int>(height * scale));
+            const std::string key = cps3recomp::model::ShownPanel().Key() + "|" + std::to_string(ow) + "x" + std::to_string(oh) + "|" +
+                                    std::to_string(where.x) + "," + std::to_string(where.y) + "," + std::to_string(where.w);
+            if (key != modelPanelKey) {
+                modelPanelKey = key;
+                port.ModelPanelOverlay(onlineMenuPicture, ow, oh, {where.x * scale, where.y * scale, where.w * scale, where.h * scale});
+                for (int y = 0; y < oh && !touchPicture.empty(); y++) {
+                    const uint32_t *from = &touchPicture[static_cast<size_t>(y * touchKeptHeight / oh) * touchKeptWidth];
+                    uint32_t *to = &onlineMenuPicture[static_cast<size_t>(y) * ow];
+                    for (int x = 0; x < ow; x++) {
+                        to[x] = to[x] >> 24 ? to[x] : from[x * touchKeptWidth / ow];
+                    }
+                }
+                presenter.SetOverlay(onlineMenuPicture.data(), ow, oh);
+            }
+            onlineMenuShown = true;
         } else {
             if (onlineMenuShown) {
                 onlineMenuShown = false;
+                modelPanelKey.clear();
                 presenter.SetOverlay(touchPicture.empty() ? nullptr : touchPicture.data(), touchKeptWidth, touchKeptHeight);
             }
             if (port.net && port.menu.OnlineOpen()) {
@@ -1873,7 +1919,14 @@ int RunWindowed(Port &port) {
                         static_cast<unsigned long long>(port.frame), waiting * 1000, audioLeast * 1000, ratio, audioDropped);
                 audioLeast = 1;
             }
-            SDL_PutAudioStreamData(audio, made.data(), static_cast<int>(made.size() * sizeof(int16_t)));
+            // (Mono sound: what is heard only, not the video being recorded)
+            const bool mono = FeatureValue("mono_sound") != 0;
+            if (mono) {
+                heard.assign(made.begin(), made.end());
+                MixToMono(heard.data(), heard.size() / 2);
+            }
+            const std::vector<int16_t> &out = mono ? heard : made;
+            SDL_PutAudioStreamData(audio, out.data(), static_cast<int>(out.size() * sizeof(int16_t)));
         }
         // (the video being recorded: the game's sound as heard; the soundtrack's below)
         const bool recording = ran && port.recorder.Recording();
@@ -1914,7 +1967,13 @@ int RunWindowed(Port &port) {
                 }
                 const double ratio = (1.0 + std::clamp((waiting - kAudioWaiting) * 0.5, -0.02, 0.02)) * pace;
                 SDL_SetAudioStreamFrequencyRatio(music, static_cast<float>(ratio));
-                SDL_PutAudioStreamData(music, musicMade.data(), static_cast<int>(musicMade.size() * sizeof(float)));
+                const bool mono = FeatureValue("mono_sound") != 0;
+                if (mono) {
+                    musicHeard.assign(musicMade.begin(), musicMade.end());
+                    MixToMono(musicHeard.data(), musicHeard.size() / 2);
+                }
+                const std::vector<float> &out = mono ? musicHeard : musicMade;
+                SDL_PutAudioStreamData(music, out.data(), static_cast<int>(out.size() * sizeof(float)));
             }
         }
         if (recording) {

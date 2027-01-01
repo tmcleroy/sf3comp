@@ -153,6 +153,9 @@ struct Game {
     // no such choice.
     bool (*joined)(int player) = nullptr;
     uint32_t credits = 0;
+    // Set by the port in a run for the launcher's side art, whose pictures are taken at frames written down with free play
+    // as it was: credits held in, the title at once
+    bool sideArtRun = false;
     // With the board's timing (the port's arcade_timing feature) the game's own code runs in place of the readable
     // rewrites, whose time is only what their originals' takes without the board's waits: unless this says the
     // rewrites are needed now (training mode, a mode of the sources' own, widescreen, a cheat that works inside

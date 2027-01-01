@@ -3,7 +3,7 @@
 #pragma once
 // Covers: a tall picture (2:3) for each game's tile in the Library, with Filter & Sort > Pictures > Cover
 // ([games] pictures=cover). None is shipped: a cover is the player's own PNG, put in the covers folder and named after
-// the game's id ("vsav.png"), or one the launcher downloads for the player from where the port says
+// the game's id ("vsav.png", and more to choose from as "vsav-2.png"), or one the launcher downloads for the player from where the port says
 // (Collection::covers_url, a game's CollectionGame::cover_name: a collection of the games' flyers, say), kept in that
 // folder's downloaded/. Their own comes first. A game with neither shows its other picture, whole.
 
@@ -16,16 +16,23 @@ namespace launcher {
 
 // The folder covers are kept in, in the player's folder (a collection's: its own)
 std::filesystem::path covers_folder(const std::filesystem::path& player_folder);
-// A game's cover, by its id: the player's own, else the one downloaded that the player chose (`choice`, from 0), else its
-// first; empty if it has none
-std::filesystem::path find_cover(const std::filesystem::path& covers, const std::string& id, int choice = 0);
 // Where a cover downloaded for a game is kept: its first ("sf2.png"), and the others there are to choose from ("sf2-2.png")
 std::filesystem::path downloaded_cover(const std::filesystem::path& covers, const std::string& id, int choice = 0);
-// Whether the player has a cover of their own for a game (covers/<id>.png): then it is the one shown, and none is chosen
-bool own_cover(const std::filesystem::path& covers, const std::string& id);
-// Every cover of a game there is, the one shown first: the player's own alone, else the downloaded one chosen and then the
-// others of its `count`, from the next on (what the game itself is told of: src/game_covers.h)
-std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, int choice, int count);
+// Where a cover of the player's own is: covers/<id>.png, and more of them <id>-2.png to <id>-9.png (kMostOwnCovers)
+constexpr int kMostOwnCovers = 9;
+std::filesystem::path own_cover(const std::filesystem::path& covers, const std::string& id, int choice = 0);
+// Every cover of a game that is there, in the order its pane goes through them: the player's own, then the downloaded ones
+// of the `count` it has at the place
+std::vector<std::filesystem::path> covers_there(const std::filesystem::path& covers, const std::string& id, int count);
+// Which of those (covers_there) is shown, for what launcher.ini's [covers] <id> says: a downloaded one's number, from 1, which
+// gives way to the player's own; or the file chosen while there are own ones ("sf2-2.png", "downloaded/sf2.png"). Else the first.
+size_t chosen_cover(const std::vector<std::filesystem::path>& there, const std::filesystem::path& covers, const std::string& id,
+                    const std::string& choice);
+// What launcher.ini is to say for the one at `at` to be shown
+std::string cover_choice(const std::vector<std::filesystem::path>& there, const std::filesystem::path& covers, const std::string& id, size_t at);
+// Every cover of a game there is, the one shown first and then the others, round (what the game itself is told of:
+// src/game_covers.h); none: it has none
+std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, const std::string& choice, int count);
 // A game's covers' names at the place (CollectionGame::cover_name), several apart by "||", the first the one shown first
 std::vector<std::string> cover_names(const std::string& list);
 // A cover's address: the place's, and the game's file name there with ".png", as a URL takes it ("Final%20Fight%20(World).png");

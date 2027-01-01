@@ -53,8 +53,8 @@ namespace {
         static const char *const kOrder[] = {
             "free_play", "run_ahead", "early_frame", "one_frame_less", "rewind", "rewind_countdown", "practice_point", "rapid_fire", "play_as_gill",       // Game
             "display_shader", "display_shape", "display_scaling", "widescreen", "widescreen_walls", "zoom",
-            "display_bezel", "input_lag", "fps_counter", "frame_time_graph",                                                                         // Display
-            "custom_soundtrack", "custom_soundtrack_volume", "fight_music",                                                                   // Sound
+            "display_bezel", "input_lag", "fps_counter", "frame_time_graph", "overlay_text",                                                                         // Display
+            "custom_soundtrack", "custom_soundtrack_volume", "fight_music", "mono_sound",                                                                   // Sound
             "hit_boxes", "frame_data", "frame_meter", "input_display", "damage_readout", "health_refill", "gauge_refill",
             "parry_readout", "stun_readout", "red_parry_drill", "hit_confirm_drill", "restart_at", "frame_log",                                                                         // Training
         };
@@ -148,7 +148,7 @@ void Menu::Configure(bool withStates) {
     // Display category in the settings; only the menu's page for them is this one)
     config.pages.push_back({kBezelsPage, recomp::layout::kDisplay, "What fills the window beside the picture: bezels, the game's own pictures, or a blur of the game.", false});
     // (the shader's own settings, a page under Display; with no shader it has no rows, and is not there)
-    config.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
+    config.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageSharedDescription, false});
     rows.actions = {
         {recomp::MenuRow::Action, kCoin, recomp::layout::kInsertCoin, "Puts a coin in the first slot."},
         {recomp::MenuRow::Action, kStart2, recomp::layout::kPlayer2Joins,

@@ -19,7 +19,7 @@ prints them all with their descriptions. Online, the host's choices of the ones 
 | Scene export | Save scene (Shift+F12), record clip (Ctrl+F12) and its length, show the scenes folder |
 | Video | Record video (Alt+F12), video size, save replay (Alt+Shift+F12) and its length, show the videos folder |
 | Online | Ping and input delay shown, names hidden |
-| Display | Input lag readout, FPS counter, Frame time graph |
+| Display | Input lag readout, FPS counter, Frame time graph, Overlay text |
 | Replays | Keep my matches (the Replays page lists them to watch and to play on from) |
 
 The table is the definitive version's (3rd Strike, 990512). 3rd Strike 990608 and 4rd Strike have
@@ -138,7 +138,7 @@ SDL's renderer (linear halvings). Nothing is read back and no pixel is blurred o
 It takes the bezels' place (the bezels are not drawn while it is on), and only fills what lies outside the picture, with
 widescreen and zoom as with the other choices. The Bezels and Side art rows are on their own page under Display.
 
-Your own `left.png`, `right.png` or `split.png` in `side-art/` is shown in place of what was made. Side art is
+Your own `left`, `right` or `split` in `side-art/` (a PNG, JPG, GIF or BMP) is shown in place of what was made. Side art is
 painted over the bezel, where there is one, and with it on the window opens 16:9. Not on Android, where the game
 cannot run itself again. Each game's moments: 3rd Strike (and its later set) the title, 12 pictures
 from the opening (Gill, Akuma, Dudley, Sean, the handshake, Elena, Remy, Urien, Twelve, Yun, Yang, Chun-Li) and all 19

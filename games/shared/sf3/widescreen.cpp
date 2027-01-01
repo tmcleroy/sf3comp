@@ -36,7 +36,12 @@ namespace {
     constexpr int kMargin = 64;
     constexpr int kBoardWidth = 495;      // (the board's wide picture: its timing registers' 0x76 to 0x265)
     constexpr uint32_t kWideSetting = 0x20; // (the settings' byte: 1 the board's wide picture, Facts::boardWide)
-    constexpr uint64_t kSettingsRead = 60;  // (the game's RAM copy of its settings made by then: at frame 42, traced)
+    constexpr uint64_t kSettingsRead = 60;  // (never asked before: the RAM copy is made at frame 42 at the soonest, traced)
+    // ... and a byte the game's copy of the settings ends with, the first of its date (95 05 23 in New Generation), eight
+    // after the wide picture's: there once the copy is whole. How long the start-up takes is the board's timing's (the
+    // copy is made at frame 42, and near 120 with the arcade timing), so no frame number says it (issue #125: asked
+    // before the copy was made, the board was started again for ever)
+    constexpr uint32_t kDateSetting = 0x28;
     struct State {
         int16_t left = 0, right = 0;       // the stage's own camera limits, as the game set them
         int16_t setLeft = 0, setRight = 0; // what they were made
@@ -81,16 +86,18 @@ void WidescreenBeforeFrame(Machine &m) {
     const bool on = FeatureOn("widescreen");
     if (f.boardWide) {
         // The setting written as the board starts, only when it is not what is asked (with widescreen never on, nothing
-        // is changed). Once the game has read its settings (frame 42 in both games, after the memory checks that go
-        // through all of RAM), what it runs with is its RAM copy: not what is asked (switched in the menu, or a first
+        // is changed). Once the game has read its settings (kDateSetting, after the memory checks that go through all of
+        // RAM), what it runs with is its RAM copy: not what is asked (switched in the menu, or a first
         // start, whose settings the game writes its defaults over as it reads them), the setting is written and the
         // board started again, as a training session's start does; one started then is still choosing its way through
         // the start-up, and goes on. (A choice made from the state and the features alone: rollback and run-ahead make
         // the same.)
         const uint8_t wide = on ? 1 : 0;
+        const uint8_t date = Ram8(f.boardWide + kDateSetting - kWideSetting);
+        const bool read = m.frame >= kSettingsRead && date && date == sf3::SettingsByte(m, kDateSetting);
         if (m.frame == 0 && sf3::SettingsByte(m, kWideSetting) != wide) {
             sf3::SetSettingsByte(m, kWideSetting, wide);
-        } else if (m.frame >= kSettingsRead && Ram8(f.boardWide) != wide) {
+        } else if (read && Ram8(f.boardWide) != wide) {
             sf3::SetSettingsByte(m, kWideSetting, wide);
             m.Reset();
         }

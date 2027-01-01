@@ -4,7 +4,7 @@
 // Switchres, the frames synced to the screen's refreshes, and a frame delay. The same in every arcade port (taken from
 // cps2recomp's: its PRs #417 and #420).
 //
-//   Make the mode at the board's rate (Windows): with the Full screen resolution at the board's or Super, full screen has
+//   Make the mode at the board's rate (Windows; Linux on X11): with the Full screen resolution at the board's or Super, full screen has
 //     Switchres (GroovyMAME's modeline generator, GPL-2.0-or-later, downloaded at build time: switchres.cmake) make that
 //     mode at exactly the board's rate within the Monitor preset's ranges, switch the desktop to it, and go full screen
 //     on that desktop; the desktop comes back at the end. On failure: the modes the system lists, as without it.
@@ -26,7 +26,7 @@
 //   is up, and Close at the end (the desktop's mode as it was). A board whose picture changes while playing (a console's
 //   video mode: its lines, or its rate with its dot clock) says so with SetBoard.
 //
-// The port compiles arcade_screen.cpp, and on Windows links Switchres: include(recomp-common/switchres.cmake) and
+// The port compiles arcade_screen.cpp, and on Windows and Linux links Switchres: include(recomp-common/switchres.cmake) and
 // recomp_switchres(<target>).
 #pragma once
 
@@ -50,7 +50,7 @@ struct MadeMode {
     double vfreq = 0, hfreq = 0; // (hertz)
     bool exact = false;          // its refresh is the one asked for (else the nearest the monitor's ranges allow)
 };
-// Whether this build has Switchres (Windows)
+// Whether this build has Switchres (Windows, Linux)
 bool SwitchresBuilt();
 // The desktop of the screen `screen` (0 the main one, then the order the system lists them) switched to a mode of
 // `width` x `height` at `rate` hertz, made by Switchres for the monitor `monitor` (one of kMonitorPresets); false and
@@ -59,13 +59,16 @@ bool SwitchresMake(int screen, const char *monitor, int width, int height, doubl
                    bool interlaced = false);
 // The picture's size and place on a CRT, in steps either way of kCrtGeometrySteps: Switchres's geometry, the mode's own
 // timings (the picture is never scaled): `width` 2% a step (h_size), `across` 2 of the board's columns a step to the
-// right (h_shift), `down` a line a step (v_shift). A monitor's, so the machine's: one for every port and game
+// right (h_shift), `down` a line a step (v_shift). Narrower goes furthest (25: about four fifths of the usual width, the
+// sync as it was); a place past what the mode has room for is held at the last that fits (SwitchresHeld). A monitor's, so the machine's: one for every port and game
 struct CrtGeometry {
     int width = 0, across = 0, down = 0;
     bool operator==(const CrtGeometry &other) const { return width == other.width && across == other.across && down == other.down; }
     bool operator!=(const CrtGeometry &other) const { return !(*this == other); }
 };
-constexpr int kCrtGeometrySteps = 10;
+constexpr int kCrtGeometrySteps = 25;
+constexpr int kCrtWiderSteps = 10; // (wider than this, the blanking is shorter than a TV expects)
+CrtGeometry CrtGeometryWithin(const CrtGeometry &geometry);
 // The machine's (crt.ini in recomp's own folder: SDL_GetPrefPath("recomp", "CRT")); none: all 0
 CrtGeometry LoadCrtGeometry();
 void SaveCrtGeometry(const CrtGeometry &geometry);
@@ -74,6 +77,11 @@ double CrtHSize(const CrtGeometry &geometry);
 int CrtHShift(const CrtGeometry &geometry, int columns, int boardWidth);
 // The geometry the next mode Switchres makes has
 void SwitchresGeometry(const CrtGeometry &geometry, int columns, int boardWidth);
+// `asked` as the mode made last has it: across and down held where Switchres had no room for them; `asked` itself where it
+// did, or where no mode is made
+CrtGeometry SwitchresHeld(const CrtGeometry &asked);
+// ... from the shifts asked of Switchres and the ones it used
+CrtGeometry CrtGeometryHeld(const CrtGeometry &asked, int columns, int boardWidth, int usedAcross, int usedDown);
 // The mode Switchres made, made again with the geometry given (SwitchresGeometry) while it is up: false and `error`
 // if it could not be (it is then as it was, or the desktop's)
 bool SwitchresAdjust(MadeMode &made, std::string &error);

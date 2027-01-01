@@ -734,22 +734,9 @@ int Machine::Compose(bool native, std::vector<uint32_t> &pixels, int &width, int
         m_renderer.drawGroupContext = this;
         m_renderer.drawGroup = [](void *self, uint16_t, uint32_t object) {
             const Machine &me = *static_cast<Machine *>(self);
-            return !me.hideObject(me.board, object) && !(me.frontObject && me.frontObject(me.board, object));
+            return !me.hideObject(me.board, object);
         };
         DrawLayers(native, m_renderer, board, pixels, width, height);
-        if (frontObject) {
-            // (the second pass: the objects in front, over the rest)
-            const bool text = m_renderer.text;
-            m_renderer.text = false;
-            m_renderer.overlay = true;
-            m_renderer.drawGroup = [](void *self, uint16_t, uint32_t object) {
-                const Machine &me = *static_cast<Machine *>(self);
-                return !me.hideObject(me.board, object) && me.frontObject(me.board, object);
-            };
-            DrawLayers(native, m_renderer, board, pixels, width, height);
-            m_renderer.overlay = false;
-            m_renderer.text = text;
-        }
         m_renderer.drawGroup = nullptr;
     } else {
         DrawLayers(native, m_renderer, board, pixels, width, height);
@@ -930,6 +917,29 @@ void Machine::SetStageBoard(std::unique_ptr<RomSet> set) {
         AttachSecond(*m_stage);
         m_stagePcm = std::make_unique<Pcm>(*m_stage);
     }
+}
+
+void Machine::DrawObjectsOnly(bool (*object)(const machine::Machine &board, uint32_t object), uint32_t over, std::vector<uint32_t> &pixels) {
+    Renderer &r = m_renderer;
+    const bool text = r.text;
+    const uint32_t behind = r.backdrop;
+    r.text = false;
+    r.overlay = false;
+    r.backdrop = over;
+    struct Chosen {
+        const Machine *machine;
+        bool (*object)(const machine::Machine &board, uint32_t object);
+    } chosen{this, object};
+    r.drawGroupContext = &chosen;
+    r.drawGroup = [](void *context, uint16_t, uint32_t one) {
+        const Chosen &c = *static_cast<const Chosen *>(context);
+        return c.object(c.machine->board, one);
+    };
+    int w = m_width, h = m_height;
+    DrawLayers(ShownNative(), r, board, pixels, w, h);
+    r.drawGroup = nullptr;
+    r.backdrop = behind;
+    r.text = text;
 }
 
 void Machine::DrawStageOnly(std::vector<uint32_t> &pixels) {

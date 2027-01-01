@@ -8,6 +8,51 @@
   players need this version.
 - **How a mode ended is shown again** (3rd Strike): which team won, and survival's and ring out's results, were never
   seen, as the text over the picture went when the last round was decided.
+- **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
+  for a button on it again. A button on another controller chooses that one.
+- **Menu button can be Off** (Controllers page): no gamepad button opens the in-game menu, Start and Select together included.
+  Esc, F1 and a key or button given to Open the menu still do.
+- **CRT launcher**: with CRT output on, the launcher opens on the CRT as a 240p list of the games, for a stick and buttons alone.
+  Start up's CRT launcher switch turns it off.
+- **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
+  widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's exact rate as it starts, as on
+  Windows, and puts the desktop back at the end. CRT picture works there too. Before, it only took a mode the system listed.
+- **Launcher: IP addresses are hidden** on the Online page until you turn on **Show IP addresses**.
+- **SOCD cleaner online is each player's own**: a player who joined got the host's choice in place of theirs, so it was off
+  unless the host had it on. The player who joins needs this version; the host doesn't.
+- **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
+  Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
+  or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.
+- **Side art on Windows with an accent in your user name**: covers, your own pictures and the ones the launcher makes were not
+  read or not written.
+- **Shader settings are the same in every game**: what you change under Display > Shader settings is kept for that shader in
+  the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
+  first game you play with that shader.
+- **The online text is larger, and you choose its size**: names, the score, network stats, notices and chat, and the FPS counter, were in tiny
+  letters. **Overlay text** (Display) has Small, Medium (the usual), Large and Extra large, all made of the game's own
+  pixels, so they read on a CRT too, each letter with a dark outline.
+- **Network stats take up less room**: Simple is one line at the bottom, the ping and how much it varies (JIT). Detailed adds
+  the rollbacks and the input delay.
+- **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
+  a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
+  these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
+- **New Generation and 2nd Impact start with Widescreen and Arcade timing both on** (issue #125): the screen stayed black,
+  the board started again every second. Found and traced by marvin-jung.
+- **Window size 1x** (Display, issue #55): the board's own 224 lines, for a program that enlarges the window itself.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
+- **Scene export: JoJo and Red Earth fights in parts**, as the Street Fighter III games' are: the stage, each fighter
+  (with their Stand, weapon and magic), shadows and sparks, and the health bars, each a layer of its own.
+- **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
+  a frame at a time (each with how long the game shows it), move the view, hide the panel, and save the picture or the
+  whole animation (PNGs, a sheet, an animated PNG and a GIF). Start hands you the character, and Start again gives the panel
+  back. White, black, grey and green backgrounds, sizes up to 25x, and the viewer starts afresh each time.
+- **Model viewer**: with the arcade timing on, and in 3rd Strike 990608 and 4rd Strike, attacks and throws no longer meet the
+  other player, kept unseen beside the character, which stopped an animation in the middle.
+- **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
+  (softer, the colours bleeding) and with scanlines.
+- **Mono sound** (Sound): left and right played together, the same in both ears, so that with one earbud in nothing is
+  missed. Recordings stay stereo.
 - **A Linux ARM64 download**: `SF3comp-linux-arm64.tar.gz`, for ARM boards and handhelds that run Linux.
 - Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
 
@@ -16,6 +61,9 @@
   given to something does that alone, so a stick can be turned a quarter for a screen held upright.
 - **Set up buttons in the launcher keeps the right stick**, which a layout saved before has not got (Reset to default, or
   set it up again).
+- **Free play is the board's own** in the Street Fighter III games (issue #92): the attract mode plays again, with FREE PLAY
+  over it. Credits held in did it before, and with a credit in the board stays at its title. The coin setting of the
+  game's test menu is kept, for when Free play is switched off.
 
 ## 1.0.0
 

@@ -5,6 +5,10 @@
 with every file each one uses (its passes, what they #include, its textures, the presets it #references), into a
 folder at the same places: the game's shaders/ (port/shading.h). The presets are kShaderPresets in port/main.cpp.
 
+A preset of retro-crisis/ or cathode/ is this repository's own copy (shaders/retro-crisis/, from Retro Crisis' pack, whose
+passes are slang-shaders'; shaders/cathode/, nativeshvc's Cathode), put beside slang-shaders' folders. A LICENSE and a
+NOTICE beside such a preset go with it.
+
   shaders.py SLANG_SHADERS OUT
 """
 
@@ -13,6 +17,7 @@ import re
 import shutil
 import sys
 
+OWN = ("retro-crisis", "cathode")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -24,11 +29,11 @@ def presets():
     return re.findall(r'"([^"]+)"', table)
 
 
-def uses(path):
-    """The files a preset or a shader names, as paths beside it"""
+def uses(path, file):
+    """The files a preset or a shader (at `path`, read from `file`) names, as paths beside it"""
     here = os.path.dirname(path)
     found = []
-    with open(path, encoding="utf-8", errors="replace") as f:
+    with open(file, encoding="utf-8", errors="replace") as f:
         lines = f.read().splitlines()
     if path.endswith(".slangp"):
         values = {}
@@ -60,24 +65,30 @@ def main():
         sys.exit(__doc__)
     source, out = (os.path.abspath(a) for a in sys.argv[1:])
     waiting = [os.path.join(source, p) for p in presets()]
-    copied = set()
+    copied = {}  # (each file's place in slang-shaders: where it is read from)
     while waiting:
         path = waiting.pop()
         if path in copied:
             continue
-        if not os.path.isfile(path):
+        file = path
+        if os.path.relpath(path, source).split(os.sep)[0] in OWN:
+            file = os.path.join(ROOT, "shaders", os.path.relpath(path, source))
+            for name in ("LICENSE", "NOTICE"):
+                if os.path.isfile(os.path.join(os.path.dirname(file), name)):
+                    waiting.append(os.path.join(os.path.dirname(path), name))
+        if not os.path.isfile(file):
             sys.exit(f"shaders.py: {os.path.relpath(path, source)} is not in {source}")
         if os.path.commonpath([path, source]) != source:
             sys.exit(f"shaders.py: {path} is outside {source}")
-        copied.add(path)
+        copied[path] = file
         if path.endswith((".slangp", ".slang", ".h", ".inc", ".glsl")):
-            waiting.extend(uses(path))
+            waiting.extend(uses(path, file))
     if os.path.isdir(out):
         shutil.rmtree(out)
-    for path in sorted(copied):
+    for path, file in sorted(copied.items()):
         to = os.path.join(out, os.path.relpath(path, source))
         os.makedirs(os.path.dirname(to), exist_ok=True)
-        shutil.copyfile(path, to)
+        shutil.copyfile(file, to)
     print(f"shaders.py: {len(presets())} presets, {len(copied)} files in {out}")
 
 

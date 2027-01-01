@@ -128,6 +128,9 @@ namespace {
         if (name == "run_ahead" || name == "early_frame" || name == "one_frame_less" || name == "input_lag") {
             return Share::Own; // (each player's own picture/latency; never changes the match's game state)
         }
+        if (name == "socd") {
+            return Share::Own; // (on the Game page, but it cleans this machine's own controls before they are sent: port/socd.h)
+        }
         if (name == "custom_colours") {
             return Share::Off; // (custom colours: each player's own library, which the other side has not)
         }

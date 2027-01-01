@@ -159,6 +159,10 @@ std::string App::big_picture_name(const BigPictureGame& game) const {
 }
 
 void App::open_big_picture() {
+    if (crt_launcher_wanted()) {
+        open_crt_launcher();
+        return;
+    }
     if (!collection_ || big_picture_.on) {
         return;
     }
@@ -177,6 +181,10 @@ void App::close_big_picture() {
         return;
     }
     big_picture_.on = false;
+    if (big_picture_.crt) {
+        big_picture_.crt = false;
+        crt_close();
+    }
     stop_live_picture();
     big_picture_.clip.close();
     if (interactive_ && !big_picture_.was_full_screen) {
@@ -268,6 +276,9 @@ int App::big_picture_action(SDL_Scancode key, int button) const {
 bool App::big_picture_event(const SDL_Event& event) {
     if (!big_picture_.on) {
         return false;
+    }
+    if (big_picture_.crt) {
+        return crt_event(event);
     }
     int action = -1;
     if (event.type == SDL_EVENT_KEY_DOWN) {
@@ -373,6 +384,13 @@ void App::big_picture_pads() {
         big_picture_.repeat_at = now + kRepeatFirst;
     }
     big_picture_.held = held;
+    if (big_picture_.crt) {
+        if (step & kLeft) crt_action(kBigLeft);
+        if (step & kRight) crt_action(kBigRight);
+        if (step & kUp) crt_action(kBigUp);
+        if (step & kDown) crt_action(kBigDown);
+        return;
+    }
     if (step & kLeft) big_picture_move(-1, 0);
     if (step & kRight) big_picture_move(1, 0);
     if (step & kUp) big_picture_move(0, -1);
@@ -381,7 +399,7 @@ void App::big_picture_pads() {
 
 // A picture for Big Picture, loaded once and again when its file changes (looked at every few seconds); its blurred
 // copy made with it where `blurred`
-const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred) {
+const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred, int upright) {
     if (path.empty()) {
         return nullptr;
     }
@@ -408,8 +426,7 @@ const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::pa
         picture.blur = nullptr;
     }
     picture.time = time;
-    const auto name = path.u8string();
-    SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()));
+    SDL_Surface* surface = load_screen(path, upright);
     if (!surface) {
         return nullptr;
     }
@@ -444,54 +461,62 @@ const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::pa
     return picture.texture ? &picture : nullptr;
 }
 
-// A game's title screen, as the game made it (Collection::title_picture), with its pixels' shape (side-art.txt)
-const App::BigPicturePicture* App::big_picture_title(size_t which) {
+// A game's title screen, as the game made it (Collection::title_picture); its game's for a version without; or none
+std::filesystem::path App::big_picture_title_file(size_t which) const {
     if (!collection_ || !collection_->title_picture) {
-        return nullptr;
+        return {};
     }
     const Slot& one = *slots_[which];
     std::error_code error;
     for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
         const std::filesystem::path path = in / collection_->title_picture;
         if (std::filesystem::is_regular_file(path, error)) {
-            return big_picture_picture(path, title_aspect(path), false);
+            return path;
         }
     }
     const size_t base = mod_base(which);
-    return base != std::string::npos ? big_picture_title(base) : nullptr;
+    return base != std::string::npos ? big_picture_title_file(base) : std::filesystem::path();
+}
+
+// (with its pixels' shape: side-art.txt)
+const App::BigPicturePicture* App::big_picture_title(size_t which) {
+    const std::filesystem::path path = big_picture_title_file(which);
+    return path.empty() ? nullptr : big_picture_picture(path, title_aspect(path), false);
+}
+
+// A game's last screen, else its newest screenshot, or none
+std::filesystem::path App::big_picture_screen_file(size_t which) const {
+    const Slot& one = *slots_[which];
+    std::filesystem::path best;
+    std::filesystem::file_time_type best_time{};
+    std::error_code error;
+    for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
+        if (std::filesystem::is_regular_file(in / "picture.png", error)) {
+            return in / "picture.png";
+        }
+    }
+    for (const std::filesystem::path& in : {one.folder / "saves" / "screenshots", one.folder / "screenshots"}) {
+        for (std::filesystem::directory_iterator it(in, error), end; !error && it != end; it.increment(error)) {
+            const auto time = it->last_write_time(error);
+            if (!error && it->path().extension() == ".png" && (best.empty() || time > best_time)) {
+                best = it->path();
+                best_time = time;
+            }
+        }
+        error.clear();
+    }
+    return best;
 }
 
 // A game's picture: its last screen, else its newest screenshot, else its title (looked for every few seconds)
 const App::BigPicturePicture* App::big_picture_screen(size_t which) {
-    const Slot& one = *slots_[which];
     const Uint64 now = SDL_GetTicks();
     auto found = big_picture_.screens.find(which);
     if (found == big_picture_.screens.end() || now - found->second.second > 3000) {
-        std::filesystem::path best;
-        std::filesystem::file_time_type best_time{};
-        std::error_code error;
-        for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
-            if (std::filesystem::is_regular_file(in / "picture.png", error)) {
-                best = in / "picture.png";
-                break;
-            }
-        }
-        if (best.empty()) {
-            for (const std::filesystem::path& in : {one.folder / "saves" / "screenshots", one.folder / "screenshots"}) {
-                for (std::filesystem::directory_iterator it(in, error), end; !error && it != end; it.increment(error)) {
-                    const auto time = it->last_write_time(error);
-                    if (!error && it->path().extension() == ".png" && (best.empty() || time > best_time)) {
-                        best = it->path();
-                        best_time = time;
-                    }
-                }
-                error.clear();
-            }
-        }
-        big_picture_.screens[which] = {best, now ? now : 1};
+        big_picture_.screens[which] = {big_picture_screen_file(which), now ? now : 1};
         found = big_picture_.screens.find(which);
     }
-    if (const BigPicturePicture* picture = big_picture_picture(found->second.first, 1.0, true)) {
+    if (const BigPicturePicture* picture = big_picture_picture(found->second.first, 1.0, true, slots_[which]->upright_turn)) {
         return picture;
     }
     return big_picture_title(which);
@@ -544,7 +569,12 @@ void App::big_picture_live(size_t which) {
         if (wanted && SDL_GetTicks() - big_picture_.chosen_at >= kSettle) {
             big_picture_.preview_for = which;
             big_picture_.live_serial = 0;
-            if (!big_picture_.preview.start(slots_[which]->program(), preview_arguments(which), slots_[which]->folder)) {
+            // (a game never played has no folder yet, and a program can't be started in one that isn't there: the
+            // launcher's own then, since a preview saves nothing)
+            std::error_code error;
+            const std::filesystem::path& own = slots_[which]->folder;
+            const std::filesystem::path& start_in = std::filesystem::is_directory(own, error) ? own : folder_;
+            if (!big_picture_.preview.start(slots_[which]->program(), preview_arguments(which), start_in)) {
                 big_picture_.preview_failed.insert(which);
                 big_picture_.preview_for = static_cast<size_t>(-1);
             }

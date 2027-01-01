@@ -131,10 +131,12 @@ parry windows, the stun gauge) were taken as facts from Grouflon's
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.92.9b | MIT | The launcher's interface |
 | [Inter](https://rsms.me/inter/) 4.1 | SIL Open Font License 1.1 | The launcher's font |
 | [FAAC](https://github.com/knik0/faac) 2.2 | LGPL-2.1-or-later. Copyright (C) 2001 Menno Bakker, (C) 2002-2017 Krzysztof Nikiel, and its other authors (its `AUTHORS`) | The video recording's sound (AAC), compiled into every game's program from its release's sources (its `libfaac/`, but for the SSE2 quantizer) with `cps3recomp/port/faac_config.h` |
-| [Switchres](https://github.com/antonioginer/switchres) 2.2.2 | GPL-2.0-or-later (used here under GPL-3.0). Copyright 2010-2021 Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse | The Windows games' Arcade monitor modes made at the board's exact rate (`cps3recomp/recomp-common/arcade_screen.h`): its common and Windows sources, as published, compiled into the program |
+| [Switchres](https://github.com/antonioginer/switchres) 2.2.2 | GPL-2.0-or-later (used here under GPL-3.0). Copyright 2010-2021 Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse | The Windows and Linux games' Arcade monitor modes made at the board's exact rate (`cps3recomp/recomp-common/arcade_screen.h`): its common sources and that system's, as published, compiled into the program |
+| [stb](https://github.com/nothings/stb) `stb_image` 2.34 (its JPEG, BMP and GIF readers, downloaded: `recomp-common/own_pictures.cmake`), by Sean Barrett | Public domain, or MIT |
 | [zlib](https://zlib.net) | zlib | Reading a ROM set's zip, screenshots |
 | [librashader](https://github.com/SnowflakePowered/librashader) 0.12.1 | MPL-2.0 or GPL-3.0 (used under GPL-3.0) | The Display page's shaders |
-| [slang-shaders](https://github.com/libretro/slang-shaders) | each file its own, stated at its top | The shader presets |
+| [slang-shaders](https://github.com/libretro/slang-shaders) | each file its own, stated at its top; CRT DOS (`shaders/retro-crisis/`): presets by [Retro Crisis](https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC) (2026.09.27) GPL-3.0, their paths changed, drawing with guest(r) and Dr. Venom's NTSC CRT Guest, GPL-2.0-or-later, whose three NTSC passes say only that they are based on Themaister's NTSC shader | The shader presets |
+| [Cathode](https://github.com/jeff-strutb/nativeshvc), nativeshvc 6.43.1 (commit `4bd8899`) | **AGPL-3.0**. Copyright (C) 2026 Jeffrey Wilbur. Its license and notice are beside it (`LICENSE`, `NOTICE`) and go with every build | The Shader's Cathode: `cps3recomp/shaders/cathode/`, its CRT made into a slang preset (`cathode.slangp` says what changed). Shader files read as the game runs, not compiled into any program; the GPL-3.0's section 13 allows the two together |
 
 The release archives carry these licence texts in `licenses/`, and `SOURCE.txt` points to this version's source.
 

@@ -239,7 +239,25 @@ void RedEarthTrainingState(Archive &ar) {
     session::State(ar);
 }
 
+// What an object of the frame is, for the scene export's parts (Game::scenePart), by its palette: each side has 100 of its
+// own, the fighter's, its weapon's and magic's and what they flash in (player 1's from 0x0B8, player 2's from 0x11C); below
+// 0x40 the shadows and sparks, and from there the stage's. The panel is the text layer, not objects
+int ScenePartOf(const uint32_t *words, bool guest) {
+    const uint32_t palette = words[0] & 0x1FF;
+    if (guest || (words[2] & 3) == 0) { // (a guest stage's, or a tilemap)
+        return kPartStage;
+    }
+    if (palette >= 0x0B8 && palette < 0x11C) {
+        return kPartPlayer1;
+    }
+    if (palette >= 0x11C && palette < 0x180) {
+        return kPartPlayer2;
+    }
+    return palette >= 0x40 && palette < 0x0B8 ? kPartStage : kPartOther;
+}
+
 void RegisterRedEarthTraining(Game &game) {
+    game.scenePart = ScenePartOf;
     session::Description d;
     d.player[0] = kPlayer[0];
     d.player[1] = kPlayer[1];

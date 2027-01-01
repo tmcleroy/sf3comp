@@ -6,6 +6,7 @@
 // and 2nd Impact are built from this; 3rd Strike has the same in its own sources (games/sfiii3/src/sfiii3.cpp,
 // board.cpp, training.cpp), from before the others were games of their own.
 #include "facts.h"
+#include "free_play.h"
 #include "training.h"
 #include "widescreen.h"
 
@@ -108,9 +109,7 @@ namespace {
                 SetFastForward(false);
             }
         }
-        if (FeatureOn("free_play") && Ram8(f.credits) < 2) {
-            SetRam8(f.credits, 2); // (two: a second player can always join)
-        }
+        sf3::FreePlayBeforeFrame(m, FeatureOn("free_play"), f.credits);
         if (InRound()) {
             const uint8_t clock = Ram8(f.clock);
             if (FeatureOn("infinite_time") && clock > 0 && clock < 99) {

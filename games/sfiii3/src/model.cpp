@@ -1,36 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy
 //
-// The model viewer (the Alternative modes page, as the CPS-2 ports have it): a character alone on a stage, or on plain
-// white or black, drawn at a size chosen, moved with player 1's controls. It is a training session (fight/session.h)
-// with its character written through the choice (kChosen), the stage chosen (kStage), the panel (the text layer) not
-// drawn, player 2's fighter not drawn (its objects' palettes 0x10-0x17; player 1's are 0x08-0x0F: seen by leaving each
-// range out), and the picture zoomed about the character's feet.
+// The model viewer (the Alternative modes page, as the other ports have it): a character alone on a stage, or on a plain
+// colour, at a size chosen, moved with player 1's controls or going through any of its animations, a frame at a time if
+// wanted; and saved as pictures. It is worked from a panel on the picture (runtime/model_panel.h). It is a training
+// session (fight/session.h) with its character written through the choice (kChosen), the stage chosen (kStage), the
+// panel (the text layer) not drawn, player 2's fighter not drawn (its objects' palettes 0x10-0x17; player 1's are
+// 0x08-0x0F: seen by leaving each range out), and player 1's drawn by itself over the stage, at its size.
+// The colour editor is the same with a panel of its own, the whole picture zoomed about the character's feet.
 #include "game.h"
+#include "lift.h"
+#include "program.h"
 #include "session.h"
 #include "sfiii3.h"
 #include "state.h"
 #include "system.h"
 
+#include "../../../cps3recomp/port/image_files.h"
+#include "../../../cps3recomp/runtime/model_panel.h"
 #include "../../../cps3recomp/recomp-common/text.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
-#include <map>
-#include <random>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <iterator>
+#include <map>
+#include <mutex>
+#include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace cps3recomp {
+
+bool ModelViewerOn();
 
 namespace {
     const char *const kCharacters[] = {"Gill", "Alex", "Ryu", "Yun", "Dudley", "Necro", "Hugo", "Ibuki", "Elena", "Oro", "Yang",
                                        "Ken", "Sean", "Urien", "Akuma", "Akuma (red)", "Chun-Li", "Makoto", "Q", "Twelve", "Remy"};
     constexpr int kCount = static_cast<int>(std::size(kCharacters));
-    const double kSizes[] = {1, 1.5, 2, 3, 4, 6, 8, 0.5, 0.75};
+    const double kSizes[] = {1, 1.5, 2, 3, 4, 6, 8, 12, 16, 25, 0.25, 0.5, 0.75};
+    // The plain backgrounds, after the stages (the green for a video editor's key), as the board's backdrop: 0x01BBGGRR
+    const uint32_t kPlain[] = {0x01FFFFFFu, 0x01000000u, 0x01808080u, 0x0100B140u};
+    const char *const kPlainNames[] = {"White", "Black", "Grey", "Green"};
+    constexpr int kPlainCount = static_cast<int>(std::size(kPlain));
     struct State {
         bool on = false;
         bool editing = false;        // the colour editor (the viewer with its panel)
@@ -77,7 +93,8 @@ namespace {
     // cell is shown for (below 0x100: a command instead; 0xFAFF holds it), the fourth the picture. The record's +0x200 is
     // the animation playing, +0x204 the cell (in fours of bytes), +0x214 the frames left of it (0x06089848 advances it).
     constexpr int kLists = 10, kMostInList = 160;
-    constexpr uint32_t kAnimation = 0x200, kCell = 0x204, kCellLeft = 0x214;
+    constexpr uint32_t kAnimation = 0x200, kCell = 0x204, kCellLeft = 0x214, kCellType = 0x215, kFacing = 0x0A, kPicture = 0x21A, kCellCancel = 0x221, kCellCancels = 0x230;
+    constexpr uint32_t kAfterHitStopOk = 0x45C;
     constexpr int kBeside = 120;           // how far right of the character the viewer keeps player 2 (not seen)
     constexpr uint32_t kNamedFor = 120;    // frames an animation's name is shown for after it changes (the CPS-2 ports' viewer's)
     constexpr uint32_t kLongestFrame = 180; // frames a frame is held before it counts as the animation's end
@@ -155,7 +172,7 @@ namespace {
     bool Plain() {
         return FeatureValue("model_background") >= kCount;
     }
-    // Player 2's fighter (and, on plain white or black, the stage) not drawn
+    // Player 2's fighter (and, on a plain colour, the stage) not drawn
     bool Hidden(const machine::Machine &board, uint32_t object) {
         const uint32_t *list = board.SpriteList();
         const bool tilemap = (list[object * 4 + 2] & 3) == 0;
@@ -187,20 +204,31 @@ namespace {
     bool HideAll(const machine::Machine &, uint32_t) {
         return true;
     }
-    // Player 1's fighter (its objects' palettes 0x08-0x0F), drawn over the stage's pieces in front of the fighters
-    // ("Stage in front": Behind)
+    // Player 1's fighter (its objects' palettes 0x08-0x0F)
     bool Front(const machine::Machine &board, uint32_t object) {
         const uint32_t *list = board.SpriteList();
         const uint32_t palette = list[object * 4] & 0x1FF;
         return (list[object * 4 + 2] & 3) != 0 && palette >= 0x08 && palette <= 0x0F;
     }
-    void Start(Machine &machine) {
+    // Everything but the stage: the viewer's picture before the character is drawn over it, its shadow too (it would stay
+    // where the character stands, at its own size)
+    bool NotStage(const machine::Machine &board, uint32_t object) {
+        const uint32_t *list = board.SpriteList();
+        const bool tilemap = (list[object * 4 + 2] & 3) == 0;
+        return Hidden(board, object) || Front(board, object) || (!tilemap && (list[object * 4] & 0x1FF) == 0 && ((list[object * 4] >> 10) & 1));
+    }
+    void ForgetViewer(bool again);
+    void Begin(Machine &machine, bool again) {
         session::StartSession(machine);
         v = {};
+        ForgetViewer(again);
         v.on = true;
         v.session = session::Starts(); // (another session started after it, training's: the viewer is over)
         v.character = FeatureValue("model_character");
         v.background = FeatureValue("model_background");
+    }
+    void Start(Machine &machine) {
+        Begin(machine, false);
     }
     void StartEditor(Machine &machine) {
         Start(machine);
@@ -255,11 +283,11 @@ namespace {
             v.blinking = false;
         }
     }
-    // The animation chosen played over and over (each time it ends, or holds, after the repeat's wait); the ones a
+    // The editor's animation chosen played over and over (each time it ends, or holds, after the repeat's wait); the ones a
     // character has not got passed over in the direction the choice moved
     void Animate(Machine &m) {
-        int choice = FeatureValue(v.editing ? "colours_animation" : "model_animation");
-        const char *name = v.editing ? "colours_animation" : "model_animation";
+        const char *name = "colours_animation";
+        int choice = FeatureValue(name);
         if (choice > 0 && !AnimationOf(choice)) {
             const int way = choice >= v.choice ? 1 : -1;
             int next = choice;
@@ -303,18 +331,6 @@ namespace {
         }
         static const int kRepeat[] = {0, 60, 120, 180, 240, 300};
         const uint32_t wait = static_cast<uint32_t>(kRepeat[std::clamp(FeatureValue("model_repeat"), 0, 5)]);
-        if (v.ended && v.frames - v.endedAt >= wait && FeatureOn("model_all") && !v.editing) {
-            // (play all: on to the next the character has)
-            int next = choice + 1;
-            for (int n = 0; n < kLists * kMostInList && !AnimationOf(next); n++) {
-                next = next >= kLists * kMostInList ? 1 : next + 1;
-            }
-            SetFeatureValue(name, next);
-            v.choice = next;
-            v.target = 0;
-            v.ended = false;
-            return;
-        }
         if (getenv("SFIII3_MODEL_LOG") && (startNow || v.frames % 30 == 0)) { // (debugging aid)
             fprintf(stderr, "model: frame %u choice %d animation %08X (it plays %08X, cell %u, left %u)%s\n", v.frames, choice, animation,
                     Ram32(base + kAnimation), Ram16(base + kCell), Ram8(base + kCellLeft), startNow ? " new" : "");
@@ -523,7 +539,7 @@ namespace {
             Save();
             StepChoice("model_character", kCount, by); // (the viewer goes to the new one)
             break;
-        case kRowBackground: StepChoice("model_background", kCount + 2, by); break;
+        case kRowBackground: StepChoice("model_background", kCount + kPlainCount, by); break;
         case kRowSize: StepChoice("model_size", static_cast<int>(std::size(kSizes)), by); break;
         case kRowAnimation: SetFeatureValue("colours_animation", AnimationStep(FeatureValue("colours_animation"), by)); break;
         case kRowSet:
@@ -666,7 +682,7 @@ namespace {
             case kRowCharacter: value = Character(); break;
             case kRowBackground: {
                 const int background = FeatureValue("model_background");
-                value = background >= kCount ? (background == kCount ? "White" : "Black") : Fit(kCharacters[background] + std::string("'s"), kValueMost);
+                value = background >= kCount ? kPlainNames[std::min(background - kCount, kPlainCount - 1)] : Fit(kCharacters[background] + std::string("'s"), kValueMost);
                 break;
             }
             case kRowSize: {
@@ -745,6 +761,852 @@ namespace {
     }
 } // namespace
 
+// --- The viewer ---
+// (neogecomp's, by way of cps2recomp's model/model.cpp: a panel worked with player 1's controls, the animation gone
+// through by the viewer itself, a frame at a time if wanted, and saved as pictures)
+namespace {
+    constexpr int kFramesASecond = 60;
+    constexpr int kSettledFor = 24;                    // frames a character or stage chosen is left alone before it is gone to
+    constexpr int kFasterAfter = 90, kFasterEvery = 3; // a direction held for longer still
+    constexpr int kHintFor = 4 * kFramesASecond, kSavedFor = 4 * kFramesASecond;
+    constexpr int kHeldFrame = kFramesASecond;         // frames a frame the game holds for good is shown for
+    constexpr int kMostFrames = 256, kMostSteps = 4096;
+    constexpr int kSettleFrames = 3;                   // frames each frame is shown for before its picture is taken
+    constexpr int kSheetAcross = 8;
+    constexpr int kPanelShift = 44, kPictureShift = 96, kPanStep = 3; // (as cps2recomp's)
+    constexpr int kExportSizes[] = {1, 2, 3, 4, 6, 8, 12, 16};
+    constexpr int kSlowBy[] = {1, 2, 4, 8}, kRepeat[] = {0, 60, 120, 180, 240, 300};
+    constexpr uint32_t kKey = 0x030201;                // a colour the board has not got (its levels are 8 apart): nothing drawn
+
+    template<size_t N> int Pick(const int (&from)[N], int value) {
+        return from[std::clamp(value, 0, static_cast<int>(N) - 1)];
+    }
+
+    struct AnimationFrame {
+        int choice;    // the animation it is in (another's, where the one shown goes on into it)
+        int cell;      // its place there, in longs
+        int time;      // frames it is shown for
+        uint32_t at;   // its address
+    };
+    struct Viewer {
+        int choice = 0; // the animation shown (0: standing)
+        std::vector<AnimationFrame> frames;
+        int from = 0, frame = 0, left = 0, held = 0; // where it goes on from after its last; shown; its time left; the last's hold
+        std::vector<int> all;                        // every animation the character has
+        int standing = 0;                            // the one it stood in before the first
+        int named = 0, changedFor = 0;
+        int background = 0; // the background shown (a plain colour needs no other stage)
+        int exportWanted = 0, saving = -1, settle = 0; // (1: the picture, 2: the animation; the frame being taken, and for how long yet)
+        std::string said;
+        int saidFor = 0;
+        std::vector<uint32_t> model; // the character by itself, as last drawn (kKey: nothing), and where it stood
+        int width = 0, anchorX = 0, anchorY = 0;
+        bool seen = false;
+        uint32_t placed = 0; // the frame last put in the character's record
+    } w;
+    enum ViewerRow { kViewCharacter, kViewBackground, kViewSize, kViewAnimation, kViewFrame, kViewAll, kViewSpeed, kViewRepeat, kViewPicture,
+                     kViewSave, kViewRows };
+    // What the player does with the panel, kept as the viewer begins again with another character
+    struct Ui {
+        bool playing = false, paused = false, hidden = false; // (playing: the controls are the character's)
+        int row = kViewAnimation;
+        int panX = 0, panY = 0;
+        uint32_t before = ~0u, way = 0;
+        int wayFor = 0, hintFor = 0;
+    } ui;
+
+    // The animation's frames, as the game's char_move goes through them: a cell's first word is the frames it is shown
+    // for (its high byte) or, below 0x100, a command. What the commands do was seen from the game running them: 1 and 2
+    // go back to the start; 3 and 4 on to an animation (its list, its place there, the frame from 1); 5 the same, to come
+    // back at 6; 12 and 13 go round what is between them so many times; 49 and 50 so many frames on or back; 25 and 69
+    // leave it for a place noted before. The others (sounds, speeds, tests of the lever and of the fight) go on to the
+    // next cell: a test is taken as failed, as it is with nobody playing.
+    std::vector<AnimationFrame> FramesOf(int choice, int &from) {
+        std::vector<AnimationFrame> frames;
+        from = 0;
+        struct Place {
+            int choice, cell;
+        };
+        std::vector<Place> back;
+        struct Round {
+            int choice, cell, left;
+        };
+        std::vector<Round> rounds;
+        const auto animationOf = [](int c) {
+            const uint32_t list = Ram32(sfiii3::kPlayer[0] + 0x1AC + 4 * static_cast<uint32_t>((c - 1) / kMostInList));
+            return Peek32(list + 4 * static_cast<uint32_t>((c - 1) % kMostInList));
+        };
+        int cell = 0;
+        uint32_t animation = AnimationOf(choice);
+        int size = animation ? Peek16(animation - 8) : 0;
+        for (int steps = 0; animation && steps < kMostSteps && static_cast<int>(frames.size()) < kMostFrames; steps++) {
+            const uint32_t at = animation + static_cast<uint32_t>(cell) * 4;
+            const uint16_t word = Peek16(at);
+            if (word >= 0x100) {
+                const auto seen = rounds.empty() && back.empty() ? std::find_if(frames.begin(), frames.end(), [&](const AnimationFrame &s) { return s.at == at; }) : frames.end();
+                if (seen != frames.end()) {
+                    from = static_cast<int>(seen - frames.begin()); // (round again, from there)
+                    break;
+                }
+                static const bool quick = getenv("SFIII3_REPORT_MODEL") != nullptr; // (the check: only as long as it takes to be seen)
+                const int time = quick ? std::min(word >> 8, 3) : word >> 8;
+                const bool holds = word >= 0xF000;
+                frames.push_back({choice, cell, holds && !quick ? kHeldFrame : time, at});
+                if (holds) {
+                    break; // (held for good)
+                }
+                cell += size;
+                continue;
+            }
+            const int a = Peek16(at + 2), b = Peek16(at + 4), c = Peek16(at + 6);
+            const auto go = [&](int list, int index, int frame) {
+                const int to = list * kMostInList + index + 1;
+                const uint32_t lists = list < kLists ? Ram32(sfiii3::kPlayer[0] + 0x1AC + 4 * static_cast<uint32_t>(list)) : 0;
+                if (lists < 0x06000000u || index >= ListCount(lists)) {
+                    return false;
+                }
+                choice = to;
+                animation = animationOf(to);
+                size = Peek16(animation - 8);
+                cell = std::max(frame - 1, 0) * size;
+                return size == 2 || size == 4 || size == 6;
+            };
+            bool on = true;
+            switch (word) {
+            case 1:
+            case 2:
+            case 25:
+            case 69: on = false; break;
+            case 3:
+            case 4: on = go(a, b, c); break;
+            case 5:
+                back.push_back({choice, cell + size});
+                on = back.size() < 8 && go(a, b, c);
+                break;
+            case 6:
+                if (back.empty()) {
+                    on = false;
+                    break;
+                }
+                choice = back.back().choice;
+                cell = back.back().cell;
+                back.pop_back();
+                animation = animationOf(choice);
+                size = Peek16(animation - 8);
+                break;
+            case 12:
+                cell += size;
+                rounds.push_back({choice, cell, c - 1});
+                break;
+            case 13:
+                if (!rounds.empty() && rounds.back().choice == choice && rounds.back().left-- > 0) {
+                    cell = rounds.back().cell;
+                } else {
+                    if (!rounds.empty()) {
+                        rounds.pop_back();
+                    }
+                    cell += size;
+                }
+                break;
+            case 49: cell += c * size; break;
+            case 50:
+                cell -= c * size;
+                on = cell >= 0;
+                break;
+            default: cell += size; break;
+            }
+            if (!on) {
+                break;
+            }
+        }
+        return frames;
+    }
+
+    // An animation is one of the character's if it has frames
+    int NextAnimation(int choice, int by) {
+        if (w.all.empty()) {
+            return 0;
+        }
+        const auto at = std::lower_bound(w.all.begin(), w.all.end(), choice);
+        if (by > 0) {
+            const auto next = at != w.all.end() && *at == choice ? at + 1 : at;
+            return next == w.all.end() ? w.all.front() : *next;
+        }
+        return at == w.all.begin() ? w.all.back() : *(at - 1);
+    }
+    std::string AnimationName(int choice) {
+        return std::string(1, static_cast<char>('A' + (choice - 1) / kMostInList)) + std::to_string((choice - 1) % kMostInList);
+    }
+    int SlowBy() {
+        return Pick(kSlowBy, FeatureValue("model_speed"));
+    }
+    // (for this run only, as the panel changes them many times a second: nothing is written)
+    void SetChoice(const char *name, int value) {
+        SetFeatureForNow(name, value);
+    }
+
+    void Take(int choice) {
+        const uint32_t base = sfiii3::kPlayer[0];
+        if (!w.choice && !w.standing) {
+            w.standing = static_cast<int16_t>(Ram16(base + kRoutine)) * kMostInList + static_cast<int16_t>(Ram16(base + kIndex)) + 1;
+        }
+        const bool was = w.choice != 0;
+        w.frames.clear();
+        w.frame = w.from = w.left = w.held = 0;
+        w.choice = 0;
+        if (choice) {
+            w.frames = FramesOf(choice, w.from);
+        }
+        if (!w.frames.empty()) {
+            w.choice = choice;
+            w.left = w.frames[0].time;
+            w.named = static_cast<int>(kNamedFor);
+        } else if (const uint32_t standing = was ? AnimationOf(w.standing) : 0) {
+            BeginAnimation(base, w.standing, standing); // (back to standing)
+        }
+    }
+    // The frame put in the character's record, if it is not the one there: the one before it as if just over, so that the
+    // game's char_move takes it up, with all that comes with it; and then held there
+    void PutFrame() {
+        const uint32_t base = sfiii3::kPlayer[0];
+        // (in place, and facing right: a dash or a jump does not take the character, or the camera, away, and a throw does not
+        // turn it round, where it would have player 2's palettes; nor is it cancelled into anything)
+        SetRam8(base + kFacing, 1);
+        SetRam16(base + sfiii3::kX, static_cast<uint16_t>(v.holdX));
+        SetRam16(base + sfiii3::kY, 0);
+        SetRam8(base + kCellType, 0);
+        SetRam8(base + kCellCancel, 0);
+        SetRam16(base + kCellCancels, 0);
+    }
+    // The game's own char_move, about to go on a frame with an animation: with the character shown, the viewer's frame is what
+    // it finds. One not there yet is put before it, to be taken up now; one that is, is kept (its time never up). So whatever
+    // the game has done with the record since (another animation begun in it, a light attack sent back to its start), the
+    // frame shown is the viewer's. A hook, and not in the rewrites, which do not run with the arcade timing on.
+    void AnimationHook(Guest &g) {
+        const uint32_t base = sfiii3::kPlayer[0];
+        if (g.R(4) != base || !w.choice || !v.arrived || v.editing || !ModelViewerOn()) {
+            return;
+        }
+        const AnimationFrame &shown = w.frames[static_cast<size_t>(w.frame)];
+        const uint32_t animation = Peek32(Ram32(base + 0x1AC + 4 * static_cast<uint32_t>((shown.choice - 1) / kMostInList)) +
+                                          4 * static_cast<uint32_t>((shown.choice - 1) % kMostInList));
+        const bool here = Ram32(base + kAnimation) == animation;
+        SetRam8(base + kNextFrame, 0);
+        SetRam8(base + kAfterHitStopOk, 0); // (the animation a move goes on with after its hit's stop)
+        if (here && w.placed == shown.at && static_cast<int16_t>(Ram16(base + kCell)) == shown.cell) {
+            SetRam8(base + kCellLeft, 2);
+            return;
+        }
+        if (!here) {
+            BeginAnimation(base, shown.choice, animation);
+        }
+        w.placed = shown.at;
+        SetRam16(base + kCell, static_cast<uint16_t>(shown.cell - static_cast<int16_t>(Ram16(base + kFrameSize))));
+        SetRam8(base + kCellLeft, 1);
+    }
+    // Player 2's fighter, kept unseen beside the character, is met by nothing of the character's (an attack that hit it would
+    // stop them both). Lifts of their own beside the rewrites' own test for it (fight_hits.cpp), as with the arcade timing on
+    // the rewrites do not run. (false: the game's own test)
+    bool Unmet(Guest &g) {
+        if ((g.R(4) != sfiii3::kPlayer[1] && g.R(5) != sfiii3::kPlayer[1]) || !ModelViewerOn()) {
+            return false;
+        }
+        g.R(0) = 0;
+        g.Return(20);
+        return true;
+    }
+    void ShowAnimation(Machine &m, bool ahead) {
+        const bool all = FeatureOn("model_all") && !ui.playing;
+        const int slowBy = SlowBy();
+        if (w.saving >= 0) {
+            w.frame = w.saving; // (being saved: a frame after another, each until its picture is taken)
+        } else if (!ahead) {
+            int choice = ui.playing ? 0 : std::clamp(FeatureValue("model_animation"), 0, kLists * kMostInList);
+            // (one the character has not got: the next it has; "Play all" with nothing chosen: the first)
+            if (choice ? !std::binary_search(w.all.begin(), w.all.end(), choice) : all) {
+                choice = NextAnimation(choice, 1);
+                SetChoice("model_animation", choice);
+            }
+            if (choice != w.choice) {
+                Take(choice);
+                w.left *= slowBy;
+            } else if (w.choice && !ui.paused) {
+                const auto go = [&](int frame) {
+                    w.frame = frame;
+                    w.left = w.frames[static_cast<size_t>(frame)].time * slowBy;
+                };
+                w.left = std::min(w.left, w.frames[static_cast<size_t>(w.frame)].time * slowBy); // (made faster in its middle)
+                const int wait = Pick(kRepeat, FeatureValue("model_repeat"));
+                const auto over = [&] {
+                    if (all) {
+                        choice = NextAnimation(choice, 1);
+                        SetChoice("model_animation", choice);
+                        Take(choice);
+                        w.left *= slowBy;
+                    } else {
+                        go(wait ? 0 : w.from);
+                    }
+                };
+                if (w.held > 0) {
+                    if (--w.held == 0) {
+                        over();
+                    }
+                } else if (--w.left <= 0) {
+                    if (w.frame + 1 < static_cast<int>(w.frames.size())) {
+                        go(w.frame + 1);
+                    } else if (wait) {
+                        w.held = wait;
+                    } else {
+                        over();
+                    }
+                }
+            }
+        }
+        if (w.choice) {
+            PutFrame();
+            m.players[0] = 0; // (the controls would start moves of the game's own)
+        }
+    }
+
+    // --- the panel ---
+    int ChoiceCount(const char *name) {
+        for (const Feature &feature : TheGame().features) {
+            if (!strcmp(feature.name, name)) {
+                return feature.choices.empty() ? 2 : static_cast<int>(feature.choices.size());
+            }
+        }
+        return 1;
+    }
+    std::string ChoiceName(const char *name) {
+        const int value = FeatureValue(name);
+        for (const Feature &feature : TheGame().features) {
+            if (!strcmp(feature.name, name) && !feature.choices.empty()) {
+                return feature.choices[static_cast<size_t>(std::clamp(value, 0, static_cast<int>(feature.choices.size()) - 1))];
+            }
+        }
+        return value ? "On" : "Off";
+    }
+    void Turn(const char *name, int by) {
+        const int count = ChoiceCount(name);
+        SetChoice(name, ((FeatureValue(name) + by) % count + count) % count);
+    }
+    // The size chosen, by its place from the smallest, and another
+    void TurnSize(int by) {
+        const auto place = [](double size) { return static_cast<int>(std::count_if(std::begin(kSizes), std::end(kSizes), [&](double s) { return s < size; })); };
+        const int count = static_cast<int>(std::size(kSizes));
+        const int wanted = std::clamp(place(kSizes[std::clamp(FeatureValue("model_size"), 0, count - 1)]) + by, 0, count - 1);
+        for (int n = 0; n < count; n++) {
+            if (place(kSizes[n]) == wanted) {
+                SetChoice("model_size", n);
+            }
+        }
+    }
+    void ChangeRow(int row, int by) {
+        switch (row) {
+        case kViewCharacter: Turn("model_character", by); break;
+        case kViewBackground: Turn("model_background", by); break;
+        case kViewSize: TurnSize(by); break;
+        case kViewAnimation:
+            // (standing is before the first and after the last)
+            if (!w.all.empty()) {
+                const int count = static_cast<int>(w.all.size()) + 1;
+                const int now = w.choice ? static_cast<int>(std::lower_bound(w.all.begin(), w.all.end(), w.choice) - w.all.begin()) + 1 : 0;
+                const int next = ((now + by) % count + count) % count;
+                SetChoice("model_animation", next ? w.all[static_cast<size_t>(next) - 1] : 0);
+            }
+            break;
+        case kViewFrame:
+            if (w.choice) {
+                const int count = static_cast<int>(w.frames.size());
+                ui.paused = true;
+                w.held = 0;
+                w.frame = ((w.frame + by) % count + count) % count;
+                w.left = w.frames[static_cast<size_t>(w.frame)].time * SlowBy();
+            }
+            break;
+        case kViewAll: Turn("model_all", by); break;
+        case kViewSpeed: Turn("model_speed", by); break;
+        case kViewRepeat: Turn("model_repeat", by); break;
+        default: break;
+        }
+    }
+    void Centre() {
+        const int middle = (Signed16(sfiii3::kCameraLeft[0]) + Signed16(sfiii3::kCameraRight[0])) / 2;
+        SetRam16(sfiii3::kPlayer[0] + sfiii3::kX, static_cast<uint16_t>(middle - kBeside / 2));
+        v.holdX = static_cast<int16_t>(middle - kBeside / 2);
+    }
+
+    // Player 1's controls, a frame of them: the panel's, or none of them while the character is being played
+    void Steer(Machine &m) {
+        const uint32_t held = m.players[0], pressed = held & ~ui.before;
+        ui.before = held;
+        ui.hintFor = std::max(ui.hintFor - 1, 0);
+        m.players[0] &= static_cast<uint16_t>(~kStart); // (never the game's)
+        if (w.saving >= 0) {
+            return;
+        }
+        if (pressed & kStart) {
+            ui.playing = !ui.playing;
+            ui.paused = false;
+            ui.hintFor = kHintFor;
+            m.players[0] = 0;
+            if (!ui.playing) {
+                v.holdX = Signed16(sfiii3::kPlayer[0] + sfiii3::kX); // (shown where it was left)
+            }
+        }
+        if (ui.playing) {
+            return;
+        }
+        const uint32_t stick = held & (kUp | kDown | kLeft | kRight);
+        if (held & kPunch2) {
+            // (held: the stick moves the view)
+            const int most = static_cast<int>(120 * kSizes[std::clamp(FeatureValue("model_size"), 0, static_cast<int>(std::size(kSizes)) - 1)]);
+            ui.panX = std::clamp(ui.panX + (stick & kRight ? -kPanStep : stick & kLeft ? kPanStep : 0), -most, most);
+            ui.panY = std::clamp(ui.panY + (stick & kDown ? -kPanStep : stick & kUp ? kPanStep : 0), -most, most);
+            ui.way = stick;
+            ui.wayFor = 0;
+            return;
+        }
+        if (pressed & kKick1) {
+            ui.hidden = !ui.hidden;
+            ui.hintFor = kHintFor;
+        }
+        if (pressed & kPunch3) {
+            ui.panX = ui.panY = 0;
+            Centre();
+        }
+        const bool shown = !ui.hidden;
+        if (pressed & kPunch1) {
+            if (shown && ui.row == kViewPicture) {
+                w.exportWanted = 1;
+            } else if (shown && ui.row == kViewSave) {
+                w.exportWanted = 2;
+            } else if (w.choice) {
+                ui.paused = !ui.paused;
+            }
+        }
+        // (one direction at a time: at a press, and again while held, faster after a while)
+        const bool one = stick == kUp || stick == kDown || stick == kLeft || stick == kRight;
+        const bool fresh = one && stick != ui.way;
+        ui.wayFor = one && !fresh ? ui.wayFor + 1 : 0;
+        ui.way = stick;
+        const int every = ui.wayFor >= kFasterAfter ? kFasterEvery : kHeldEvery;
+        if (!fresh && !(one && ui.wayFor >= kHeldFirst && (ui.wayFor - kHeldFirst) % every == 0)) {
+            return;
+        }
+        const int across = stick == kRight ? 1 : stick == kLeft ? -1 : 0, down = stick == kDown ? 1 : stick == kUp ? -1 : 0;
+        if (!shown) {
+            ChangeRow(across ? (ui.paused ? kViewFrame : kViewAnimation) : kViewSize, across ? across : -down);
+        } else if (across) {
+            ChangeRow(ui.row, across);
+        } else {
+            do { // (past the rows with nothing to change just now)
+                ui.row = (ui.row + down + kViewRows) % kViewRows;
+            } while (!w.choice && (ui.row == kViewFrame || ui.row == kViewSave));
+        }
+    }
+
+    void MakePanel() {
+        model::Panel p;
+        p.shown = !ui.playing && !ui.hidden;
+        if (w.saidFor > 0) {
+            p.note = w.said;
+        }
+        if (ui.playing) {
+            if (ui.hintFor) {
+                p.hints = {{"START", "Back to the viewer"}};
+            }
+        } else if (!p.shown) {
+            if (ui.hintFor) {
+                p.hints = {{"LK", "Panel"}, {"<>", ui.paused ? "Frame" : "Animation"}, {"^v", "Size"}, {"LP", ui.paused ? "Play" : "Pause"}};
+            }
+            if (w.named > 0 && w.choice && p.note.empty()) {
+                p.note = AnimationName(w.choice);
+            }
+        } else {
+            const bool save = ui.row == kViewPicture || ui.row == kViewSave;
+            p.hints = {{"LP", save ? "Save" : ui.paused ? "Play" : "Pause"}, {"MP+stick", "Move"}, {"HP", "Centre"}, {"LK", "Hide"}, {"START", "Control them"}};
+            p.title = "Model viewer";
+            std::string frame = "-";
+            if (w.choice) {
+                frame = std::to_string(w.frame + 1) + "/" + std::to_string(w.frames.size()) + "  " +
+                        std::to_string(w.frames[static_cast<size_t>(w.frame)].time) + "f" + (ui.paused ? "  Paused" : "");
+                for (const AnimationFrame &f : w.frames) {
+                    p.times.push_back(f.time);
+                }
+                p.frame = w.frame;
+                p.paused = ui.paused;
+            }
+            p.chosen = ui.row;
+            p.rows.resize(kViewRows);
+            const int place = static_cast<int>(std::lower_bound(w.all.begin(), w.all.end(), w.choice) - w.all.begin()) + 1;
+            p.rows[kViewCharacter] = {"Character", ChoiceName("model_character")};
+            p.rows[kViewBackground] = {"Background", ChoiceName("model_background")};
+            p.rows[kViewSize] = {"Size", ChoiceName("model_size")};
+            p.rows[kViewAnimation] = {"Animation", w.choice ? AnimationName(w.choice) + "  " + std::to_string(place) + "/" + std::to_string(w.all.size()) : "Standing", false, true};
+            p.rows[kViewFrame] = {"Frame", frame, !w.choice};
+            p.rows[kViewAll] = {"Play all", ChoiceName("model_all")};
+            p.rows[kViewSpeed] = {"Speed", ChoiceName("model_speed")};
+            p.rows[kViewRepeat] = {"Repeat after", ChoiceName("model_repeat")};
+            p.rows[kViewPicture] = {"Save picture", "", false, true};
+            p.rows[kViewSave] = {"Save animation", "", !w.choice};
+            for (const auto &[row, choice] : {std::pair{kViewCharacter, "model_character"}, {kViewBackground, "model_background"}, {kViewSize, "model_size"},
+                                              {kViewAnimation, "model_animation"}, {kViewAll, "model_all"}, {kViewSpeed, "model_speed"},
+                                              {kViewRepeat, "model_repeat"}}) {
+                p.rows[static_cast<size_t>(row)].changed = FeatureValue(choice) != 0;
+            }
+            p.rows[kViewFrame].changed = w.choice && ui.paused;
+        }
+        model::ShownPanel() = std::move(p);
+    }
+
+    // --- the exports: the picture shown, or every frame of the animation, as files in the player's folder ---
+    struct Taken {
+        std::vector<uint32_t> pixels;
+        int anchorX, anchorY, time;
+        uint32_t at;
+    };
+    std::vector<Taken> g_taken;
+    std::mutex g_sayLock;
+    std::string g_toSay;
+    bool g_saying = false;
+    std::atomic<bool> g_writing{false}; // (an export's files are being written)
+    void SaySaved(const std::string &text) {
+        const std::lock_guard<std::mutex> lock(g_sayLock);
+        g_toSay = text;
+        g_saying = true;
+        fprintf(stderr, "model viewer: %s\n", text.c_str());
+    }
+    void TakeSaid() {
+        const std::lock_guard<std::mutex> lock(g_sayLock);
+        if (g_saying) {
+            w.said = g_toSay;
+            w.saidFor = g_writing ? 1 << 30 : kSavedFor; // ("saving" stays until it is done)
+            g_saying = false;
+        }
+    }
+    std::string ExportFolder() {
+        const std::string &settings = SettingsPath();
+        const size_t slash = settings.find_last_of("/\\");
+        return (slash == std::string::npos ? "" : settings.substr(0, slash + 1)) + "exports/";
+    }
+    std::filesystem::path PathOf(const std::string &text) {
+        return std::filesystem::path(std::u8string(text.begin(), text.end()));
+    }
+    std::string ExportName() {
+        return std::string(kCharacters[std::clamp(v.character, 0, kCount - 1)]) + (w.choice ? " " + AnimationName(w.choice) : "");
+    }
+    // A name of its own under exports/ ("name", or "name 2" and on if there is one already)
+    std::string NewName(const std::string &name, const char *ending) {
+        std::error_code error;
+        std::string file = name;
+        for (int n = 2; std::filesystem::exists(PathOf(ExportFolder() + file + ending), error); n++) {
+            file = name + " " + std::to_string(n);
+        }
+        return file;
+    }
+    // Frames taken as pictures of one size, the character standing in the same place in each: as small as holds them all
+    std::vector<image_files::Picture> Cut(const std::vector<Taken> &taken, int width, int &anchorX, int &anchorY) {
+        const int height = Video::kHeight;
+        int left = 1 << 20, top = 1 << 20, right = -(1 << 20), bottom = -(1 << 20); // (from the anchor)
+        for (const Taken &one : taken) {
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    if (one.pixels[static_cast<size_t>(y) * width + x] != kKey) {
+                        left = std::min(left, x - one.anchorX);
+                        right = std::max(right, x - one.anchorX);
+                        top = std::min(top, y - one.anchorY);
+                        bottom = std::max(bottom, y - one.anchorY);
+                    }
+                }
+            }
+        }
+        std::vector<image_files::Picture> pictures;
+        if (right < left) {
+            return pictures; // (nothing drawn in any of them)
+        }
+        anchorX = -left;
+        anchorY = -top;
+        for (const Taken &one : taken) {
+            image_files::Picture picture;
+            picture.width = right - left + 1;
+            picture.height = bottom - top + 1;
+            picture.pixels.assign(static_cast<size_t>(picture.width) * picture.height, 0);
+            for (int y = 0; y < picture.height; y++) {
+                const int fromY = y + top + one.anchorY;
+                for (int x = 0; x < picture.width; x++) {
+                    const int fromX = x + left + one.anchorX;
+                    if (fromX < 0 || fromX >= width || fromY < 0 || fromY >= height) {
+                        continue;
+                    }
+                    if (const uint32_t pixel = one.pixels[static_cast<size_t>(fromY) * width + fromX]; pixel != kKey) {
+                        picture.pixels[static_cast<size_t>(y) * picture.width + x] = (pixel & 0xFFFFFFu) | 0xFF000000u;
+                    }
+                }
+            }
+            pictures.push_back(std::move(picture));
+        }
+        return pictures;
+    }
+    int ExportSize() {
+        return Pick(kExportSizes, FeatureValue("model_export_size"));
+    }
+    void ExportPicture() {
+        int anchorX = 0, anchorY = 0;
+        const std::vector<image_files::Picture> pictures = Cut({{w.model, w.anchorX, w.anchorY, 1, 0}}, w.width, anchorX, anchorY);
+        if (pictures.empty()) {
+            SaySaved("NOTHING TO SAVE: THE CHARACTER IS NOT SHOWN");
+            return;
+        }
+        std::error_code error;
+        std::filesystem::create_directories(PathOf(ExportFolder()), error);
+        const std::string file = NewName(ExportName(), ".png"), path = ExportFolder() + file;
+        const int size = ExportSize();
+        bool ok = image_files::WritePng(path + ".png", pictures[0], size);
+        const bool svg = FeatureOn("export_svg"); // (the Game page's SVG pictures too)
+        if (svg) {
+            ok = image_files::WriteSvg(path + ".svg", pictures[0], pictures[0].width * size, pictures[0].height * size) && ok;
+        }
+        SaySaved(ok ? "SAVED  exports/" + file + (svg ? ".png .svg" : ".png") : "NOT SAVED");
+    }
+    // The frames taken, written on a thread of their own: at the larger sizes they take a while, and the viewer goes on
+    void ExportAnimation() {
+        int anchorX = 0, anchorY = 0;
+        std::vector<image_files::Picture> pictures = Cut(g_taken, w.width, anchorX, anchorY);
+        if (pictures.empty()) {
+            SaySaved("NOTHING TO SAVE: THE CHARACTER IS NOT DRAWN IN IT");
+            return;
+        }
+        const std::string name = ExportName(), folderName = NewName(name, ""), folder = ExportFolder() + folderName + "/";
+        std::error_code error;
+        std::filesystem::create_directories(PathOf(folder), error);
+        if (error) {
+            SaySaved("NOT SAVED: NO FOLDER");
+            return;
+        }
+        // (the animated files play at the viewer's speed; the frames' own times, in animation.json, stay the game's)
+        const int slowBy = SlowBy(), size = ExportSize(), count = static_cast<int>(pictures.size());
+        std::vector<int> times;
+        std::string list;
+        for (size_t n = 0; n < pictures.size(); n++) {
+            times.push_back(g_taken[n].time * slowBy);
+            char line[160];
+            snprintf(line, sizeof(line), "%s    {\"file\": \"frame %02d.png\", \"time\": %d, \"address\": \"0x%08X\"}", n ? ",\n" : "", static_cast<int>(n),
+                     g_taken[n].time, g_taken[n].at);
+            list += line;
+        }
+        g_taken.clear();
+        const int across = std::min(count, kSheetAcross), wide = pictures[0].width, tall = pictures[0].height;
+        image_files::Picture sheet;
+        sheet.width = wide * across;
+        sheet.height = tall * ((count + kSheetAcross - 1) / kSheetAcross);
+        sheet.pixels.assign(static_cast<size_t>(sheet.width) * sheet.height, 0);
+        for (int n = 0; n < count; n++) {
+            for (int y = 0; y < tall; y++) {
+                std::copy_n(&pictures[static_cast<size_t>(n)].pixels[static_cast<size_t>(y) * wide], wide,
+                            &sheet.pixels[static_cast<size_t>(n / kSheetAcross * tall + y) * sheet.width + n % kSheetAcross * wide]);
+            }
+        }
+        char head[384];
+        snprintf(head, sizeof(head),
+                 "  \"frames per second\": 60,\n  \"animated files slowed by\": %d,\n  \"scale\": %d,\n  \"width\": %d,\n  \"height\": %d,\n"
+                 "  \"anchor\": {\"x\": %d, \"y\": %d},\n  \"sheet columns\": %d,\n  \"frames\": [\n",
+                 slowBy, size, wide * size, tall * size, anchorX * size, anchorY * size, across);
+        const std::string json = "{\n  \"character\": \"" + std::string(kCharacters[std::clamp(v.character, 0, kCount - 1)]) + "\",\n  \"animation\": \"" +
+                                 AnimationName(w.choice) + "\",\n" + head + list + "\n  ]\n}\n";
+        const bool svg = FeatureOn("export_svg");
+        g_writing = true;
+        SaySaved("SAVING " + std::to_string(count) + " FRAMES...");
+        std::thread([folder, folderName, name, size, json, times, count, svg, pictures = std::move(pictures), sheet = std::move(sheet)] {
+            bool ok = true;
+            const auto write = [&](const std::string &file, const image_files::Picture &picture) {
+                ok = image_files::WritePng(folder + file + ".png", picture, size) && ok;
+                if (svg) {
+                    ok = image_files::WriteSvg(folder + file + ".svg", picture, picture.width * size, picture.height * size) && ok;
+                }
+            };
+            for (int n = 0; n < count; n++) {
+                char file[32];
+                snprintf(file, sizeof(file), "frame %02d", n);
+                write(file, pictures[static_cast<size_t>(n)]);
+            }
+            write("sheet", sheet);
+            ok = image_files::WriteApng(folder + name + ".png", pictures, times, size) && ok;
+            ok = image_files::WriteGif(folder + name + ".gif", pictures, times, size) && ok;
+            ok = image_files::WriteAll(folder + "animation.json", std::vector<uint8_t>(json.begin(), json.end())) && ok;
+            g_writing = false;
+            SaySaved(ok ? "SAVED " + std::to_string(count) + " FRAMES  exports/" + folderName + "/" : "NOT ALL SAVED  exports/" + folderName + "/");
+        }).detach();
+    }
+
+    // --- the check's words (games/sfiii3/checkmodel.sh: SFIII3_REPORT_MODEL=1), as cps2recomp's: each animation as it is
+    // left, the frames it was shown for and how many had nothing drawn; "round" once Play all is back at its first, and an
+    // animation is then saved and the run over; "lost" if the session went away under the viewer ---
+    enum class Reporting { Not, Shown, Round, Saving, Over } g_reporting = Reporting::Not;
+    void ReportLost() {
+        if (g_reporting != Reporting::Not && g_reporting != Reporting::Over) {
+            printf("model: lost\n");
+            fflush(stdout);
+            g_reporting = Reporting::Over;
+            EndProgram(1);
+        }
+    }
+    void Report() {
+        static const bool report = getenv("SFIII3_REPORT_MODEL") != nullptr;
+        static int first = 0, shown = 0, frames = 0, empty = 0;
+        if (!report || g_reporting == Reporting::Over) {
+            return;
+        }
+        if (g_reporting == Reporting::Not) {
+            g_reporting = Reporting::Shown;
+            printf("model: characters %d\n", kCount);
+        }
+        // (the picture the game itself has in the record: the frame shown's, or the viewer has lost hold of it)
+        const uint32_t base = sfiii3::kPlayer[0];
+        if (w.choice && Ram16(base + kPicture) != Peek16(w.frames[static_cast<size_t>(w.frame)].at + 6)) {
+            printf("model: astray %s frame %d (picture %04X, not %04X)\n", AnimationName(w.choice).c_str(), w.frame, Ram16(base + kPicture),
+                   Peek16(w.frames[static_cast<size_t>(w.frame)].at + 6));
+        }
+        frames++;
+        empty += !w.seen;
+        if (w.choice != shown) {
+            if (shown) {
+                printf("model: %s %d %d\n", AnimationName(shown).c_str(), frames, empty);
+                if (g_reporting == Reporting::Shown && w.choice == first) {
+                    printf("model: round\n");
+                    g_reporting = Reporting::Round;
+                }
+            }
+            first = first ? first : w.choice;
+            shown = w.choice;
+            frames = empty = 0;
+        }
+        if (g_reporting == Reporting::Round && w.seen && frames > kSettleFrames) {
+            w.exportWanted = 2;
+            g_reporting = Reporting::Saving;
+        } else if (g_reporting == Reporting::Saving && !w.exportWanted && w.saving < 0 && w.saidFor > 0 && !w.said.starts_with("SAVING")) {
+            fflush(stdout);
+            g_reporting = Reporting::Over;
+            EndProgram(0);
+        }
+    }
+
+    // --- a frame ---
+    void ViewerBeforeFrame(Machine &m) {
+        const bool ahead = RunningAhead();
+        if (w.all.empty()) {
+            for (int choice = 1; choice <= kLists * kMostInList; choice++) {
+                int from;
+                if (AnimationOf(choice) && !FramesOf(choice, from).empty()) {
+                    w.all.push_back(choice);
+                }
+            }
+        }
+        if (!ahead) {
+            Steer(m);
+        }
+        if (!ui.playing) {
+            m.players[0] = 0; // (the controls are the panel's)
+        }
+        if (w.exportWanted == 2 && w.saving < 0 && !ahead) {
+            w.exportWanted = 0;
+            if (g_writing) {
+                SaySaved("STILL SAVING THE LAST ONE");
+            } else if (!w.choice) {
+                SaySaved("CHOOSE AN ANIMATION TO SAVE (STANDING IS THE GAME'S OWN)");
+            } else {
+                g_taken.clear();
+                w.saving = 0;
+                w.settle = kSettleFrames;
+            }
+        }
+        ShowAnimation(m, ahead);
+        // (the animations are slowed by their frames' times, and the panel goes on at its own speed; the game is slowed
+        // while the character is played)
+        SetSlowMotion(ui.playing ? SlowBy() : 1);
+        if (!ahead) {
+            w.named = std::max(w.named - 1, 0);
+            w.saidFor = std::max(w.saidFor - 1, 0);
+            TakeSaid();
+            MakePanel();
+        }
+    }
+
+    // The picture made: the stage (or a plain colour) as the board drew it with no fighters, and the character over all of
+    // it, by itself, at the size wanted
+    void Compose(Machine &m) {
+        const int width = m.PictureWidth(), height = Video::kHeight;
+        const uint32_t base = sfiii3::kPlayer[0];
+        m.DrawObjectsOnly(Front, 0x01000000u | kKey, w.model);
+        w.width = width;
+        w.seen = std::any_of(w.model.begin(), w.model.end(), [](uint32_t pixel) { return pixel != kKey; });
+        w.anchorX = Signed16(base + sfiii3::kX) - Signed16(sfiii3::kCameraX) + width / 2;
+        w.anchorY = height - (Signed16(base + sfiii3::kY) - Signed16(sfiii3::kCameraY)) - 23;
+        const int quarters = static_cast<int>(4 * kSizes[std::clamp(FeatureValue("model_size"), 0, static_cast<int>(std::size(kSizes)) - 1)]);
+        // (its feet stay where they are for the smaller sizes; for the larger ones a place in its middle is put in the
+        // middle of the picture, so that it is not all legs)
+        const bool large = quarters > 8;
+        const int fromX = w.anchorX, fromY = w.anchorY - (large ? 55 : 0);
+        const bool panel = !ui.playing && !ui.hidden;
+        const int toX = width / 2 + ui.panX + (!panel ? 0 : model::PanelOnPicture() ? kPictureShift : quarters > 4 ? kPanelShift : 0);
+        const int toY = (large ? height / 2 : w.anchorY) + ui.panY;
+        const auto back = [quarters](int to, int about, int from) { // (rounded down, for places left of or above `about` too)
+            const int n = (to - about) * 4 + 2;
+            return from + (n >= 0 ? n / quarters : -((-n + quarters - 1) / quarters));
+        };
+        uint32_t *picture = m.Picture();
+        for (int y = 0; y < height; y++) {
+            const int sourceY = back(y, toY, fromY);
+            if (sourceY < 0 || sourceY >= height) {
+                continue;
+            }
+            for (int x = 0; x < width; x++) {
+                const int sourceX = back(x, toX, fromX);
+                if (sourceX >= 0 && sourceX < width) {
+                    if (const uint32_t pixel = w.model[static_cast<size_t>(sourceY) * width + sourceX]; pixel != kKey) {
+                        picture[static_cast<size_t>(y) * width + x] = pixel;
+                    }
+                }
+            }
+        }
+    }
+    void ViewerAfterFrame(Machine &m) {
+        if (!m.drawing || m.frame == v.zoomed) {
+            return; // (once for a picture the machine made)
+        }
+        v.zoomed = m.frame;
+        Compose(m);
+        if (RunningAhead()) {
+            return;
+        }
+        if (w.saving >= 0 && --w.settle <= 0) {
+            const AnimationFrame &shown = w.frames[static_cast<size_t>(w.saving)];
+            g_taken.push_back({w.model, w.anchorX, w.anchorY, shown.time, shown.at});
+            w.settle = kSettleFrames;
+            if (++w.saving >= static_cast<int>(w.frames.size())) {
+                w.saving = -1;
+                ExportAnimation();
+            }
+        } else if (w.exportWanted == 1) {
+            w.exportWanted = 0;
+            ExportPicture();
+        }
+        Report();
+    }
+} // namespace
+
+namespace {
+    void ForgetViewer(bool again) {
+        w = {};
+        w.background = FeatureValue("model_background");
+        if (!again) {
+            ui = {};
+        }
+        ui.before = ~0u; // (what is held as it begins is let go first)
+        model::ShownPanel() = {};
+    }
+} // namespace
+
 bool ModelViewerOn() {
     return v.on && session::InSession();
 }
@@ -758,6 +1620,8 @@ void ModelBeforeFrame(Machine &m) {
     if (v.on && (!session::InSession() || session::Starts() != v.session)) {
         v.on = false; // (the board reset, or another session started: training's)
         v.editing = false;
+        ForgetViewer(false);
+        ReportLost();
     }
     v.frames++;
     ForceCustomColours(v.on && v.editing);
@@ -770,22 +1634,24 @@ void ModelBeforeFrame(Machine &m) {
     }
     const bool on = Showing();
     m.hidePanel = m.hidePanel || on;
-    m.hideObject = on ? Hidden : nullptr;
-    m.frontObject = on && !v.editing && !Plain() && FeatureValue("model_foreground") == 1 ? Front : nullptr;
+    m.hideObject = !on ? nullptr : v.editing || !v.arrived ? Hidden : NotStage;
     const int background = FeatureValue("model_background");
-    m.backdrop = on && Plain() ? (background == kCount ? 0x01FFFFFFu : 0x01000000u) : 0;
+    m.backdrop = on && Plain() ? kPlain[std::min(background - kCount, kPlainCount - 1)] : 0;
     if (ModelVeiled()) {
         m.hideObject = HideAll;
-        m.frontObject = nullptr;
         m.hidePanel = true;
         m.backdrop = 0x01000000u;
     }
     if (!ModelViewerOn()) {
         return;
     }
-    if (v.arrived && (FeatureValue("model_character") != v.character || FeatureValue("model_background") != v.background)) {
+    // (another character or stage chosen while viewing: the viewer goes there, once the panel has left the choice alone for a
+    // moment; a plain colour needs no other stage)
+    const bool another = FeatureValue("model_character") != v.character || (background != v.background && (v.editing || !Plain()));
+    w.changedFor = another ? w.changedFor + 1 : 0;
+    if (v.arrived && w.changedFor > (v.editing ? 0 : kSettledFor)) {
         const bool editing = v.editing;
-        Start(m); // (another character or stage chosen while viewing: the viewer goes there)
+        Begin(m, true);
         v.editing = editing;
         return;
     }
@@ -812,10 +1678,7 @@ void ModelBeforeFrame(Machine &m) {
     }
     if (on && Ram8(sfiii3::kMatchState) == 2) {
         if (!v.arrived) {
-            // (the character put in the middle of the stage, so that the camera has the stage all round it)
-            const int middle = (static_cast<int16_t>(Ram16(sfiii3::kCameraLeft[0])) + static_cast<int16_t>(Ram16(sfiii3::kCameraRight[0]))) / 2;
-            SetRam16(sfiii3::kPlayer[0] + sfiii3::kX, static_cast<uint16_t>(middle - kBeside / 2));
-            v.holdX = static_cast<int16_t>(middle - kBeside / 2);
+            Centre(); // (the character put in the middle of the stage, so that the camera has the stage all round it)
         }
         v.arrived = true; // (the round is on: the entrances and its banners were run at speed)
     }
@@ -840,6 +1703,10 @@ void ModelBeforeFrame(Machine &m) {
     if (framed && v.editing) {
         Editor(m);
     }
+    if (framed && !v.editing) {
+        ViewerBeforeFrame(m);
+        return;
+    }
     if (framed && v.on && v.arrived) {
         Animate(m); // (not after the editor started the viewer again: a set or a character changed)
     }
@@ -855,7 +1722,7 @@ void ModelHud(std::vector<HudLine> &lines, std::vector<HudBox> &boxes) {
         v.named = v.choice;
         v.namedAt = v.frames;
     }
-    if (Framed() && v.choice > 0 && v.frames - v.namedAt < kNamedFor) {
+    if (Framed() && v.editing && v.choice > 0 && v.frames - v.namedAt < kNamedFor) {
         char name[16];
         snprintf(name, sizeof(name), "%c%d", 'A' + (v.choice - 1) / kMostInList, (v.choice - 1) % kMostInList);
         lines.push_back({0.5f, 0.04f, 0, name});
@@ -866,7 +1733,7 @@ namespace {
     void Zoom(Machine &m);
 }
 
-// After the frame: the picture zoomed about the character's feet
+// After the frame: the character drawn over the stage, or the colour editor's picture zoomed
 void ModelAfterFrame(Machine &m) {
     if (ModelVeiled() && m.drawing) {
         // (black whatever drew it: a stage board's stage composed under it too)
@@ -882,11 +1749,11 @@ void ModelAfterFrame(Machine &m) {
         DrawPanel(m); // (the colour editor's panel over the right of the picture)
         return;
     }
-    Zoom(m);
+    ViewerAfterFrame(m);
 }
 
 namespace {
-    // The picture zoomed about the character's feet (the colour editor's: moved left, out from under its panel); once
+    // The colour editor's picture zoomed about the character's feet (moved left, out from under its panel); once
     // for a picture the machine made (a frame not drawn, or run again in slow motion, leaves the zoomed one as it is)
     void Zoom(Machine &m) {
     if (!m.drawing || m.frame == v.zoomed) {
@@ -923,30 +1790,39 @@ namespace {
     // The menu's "Reset options": every choice of the viewer's page back to what it is when nothing is chosen, the menu
     // left open on the page (Command::note). While viewing, the character and the stage are what is being viewed and
     // stay as they are (another of either would start the round again); the rest is applied as it is shown (the size,
-    // standing, full speed, the stage in front).
+    // standing, full speed).
     void ResetChoices(Machine &) {
         const bool viewing = ModelViewerOn();
-        for (const char *choice : {"model_character", "model_background", "model_foreground", "model_size", "model_animation", "model_speed",
-                                   "model_repeat", "model_all"}) {
+        for (const char *choice : {"model_character", "model_background", "model_size", "model_animation", "model_speed", "model_repeat",
+                                   "model_all", "model_export_size"}) {
             if (viewing && (!strcmp(choice, "model_character") || !strcmp(choice, "model_background"))) {
                 continue;
             }
             SetFeatureValue(choice, 0);
         }
+        ui.panX = ui.panY = 0;
     }
 } // namespace
 
 void RegisterModel(Game &game) {
+    constexpr auto &move = sfiii3::program::kCharMove;
+    AddHook("ModelAnimation", move.address, move.size, move.hash, AnimationHook);
+    constexpr auto &after = sfiii3::program::kCharMoveAfterHit;
+    AddHook("ModelAnimationAfterHit", after.address, after.size, after.hash, AnimationHook);
+    constexpr auto &boxes = sfiii3::program::kBoxesMeet, &bodies = sfiii3::program::kBodiesMeet;
+    static const Lift kUnmet[] = {{"ModelUnmet", boxes.address, boxes.size, boxes.hash, Unmet},
+                                  {"ModelBodiesUnmet", bodies.address, bodies.size, bodies.hash, Unmet}};
+    RegisterLifts(kUnmet, std::size(kUnmet));
     static const char *const kPage = "Model viewer";
     game.commands.push_back({"model_start", kPage, "Start",
-                             "Shows the character chosen below alone, moved with player 1's controls (every move works), on a stage or "
-                             "plain white or black, at the size chosen. Reset ends it.",
+                             "Shows the character chosen below alone, on a stage or a plain colour, with a panel worked with player 1's "
+                             "controls. Start hands them to the character (every move works) and takes them back. Reset ends it.",
                              Start});
     game.commands.push_back({"model_reset", kPage, "Reset options",
                              "Every choice on this page back to what it is when nothing is chosen (while viewing, the character and "
                              "stage stay), shown at once; the menu stays open.",
                              ResetChoices, kKeyNone, "The viewer's options are back as they first were."});
-    game.features.push_back({"model_character", kPage, "Character", "Who is shown. Changing it while viewing goes to the new one.", kFeatureMenuChoices,
+    game.features.push_back({"model_character", kPage, "Character", "Who is shown. Changing it while viewing goes to the new one.", kFeatureMenuChoices | kFeatureSession,
                              {std::begin(kCharacters), std::end(kCharacters)}});
     static std::vector<std::string> names;
     if (names.empty()) {
@@ -958,20 +1834,15 @@ void RegisterModel(Game &game) {
     for (const std::string &name : names) {
         backgrounds.push_back(name.c_str());
     }
-    backgrounds.push_back("White");
-    backgrounds.push_back("Black");
+    backgrounds.insert(backgrounds.end(), std::begin(kPlainNames), std::end(kPlainNames));
     game.features.push_back({"model_background", kPage, "Background",
-                             "What is behind the character: one of the stages, or plain white or black. Changing it while viewing goes to the new one.",
-                             kFeatureMenuChoices, backgrounds});
-    game.features.push_back({"model_foreground", kPage, "Stage in front",
-                             "What the stage has in front of the fighters: in front of the character too, as in a fight, or behind it so "
-                             "that all of it is seen. Not in the colour editor.",
-                             0, {"In front", "Behind"}});
-    game.features.push_back({"model_size", kPage, "Size", "How large the character is drawn (not in the colour editor).", 0,
-                             {"1x", "1.5x", "2x", "3x", "4x", "6x", "8x", "0.5x", "0.75x"}});
+                             "What is behind the character: one of the stages, or a plain colour (green to cut it out of a video).",
+                             kFeatureMenuChoices | kFeatureSession, backgrounds});
+    game.features.push_back({"model_size", kPage, "Size", "How large the character is drawn.", kFeatureSession,
+                             {"1x", "1.5x", "2x", "3x", "4x", "6x", "8x", "12x", "16x", "25x", "0.25x", "0.5x", "0.75x"}});
     static std::vector<std::string> animations;
     if (animations.empty()) {
-        animations.push_back("Standing (you control it)");
+        animations.push_back("Standing");
         for (int list = 0; list < kLists; list++) {
             for (int n = 0; n < kMostInList; n++) {
                 animations.push_back(std::string(1, static_cast<char>('A' + list)) + std::to_string(n));
@@ -983,17 +1854,28 @@ void RegisterModel(Game &game) {
         choices.push_back(one.c_str());
     }
     game.features.push_back({"model_animation", kPage, "Animation",
-                             "What the character does: stands as in a fight, moved with player 1's controls, or goes through one of its "
-                             "animations over and over. They are named by the character's ten lists of them and a number (B12); the "
-                             "ones a character has not got are passed over. Its name is shown at the top when it changes.",
-                             kFeatureMenuChoices, choices});
-    game.features.push_back({"model_speed", kPage, "Speed", "How fast the character moves: slow motion, to look at a move frame by frame.",
-                             0, {"Full", "1/2", "1/4", "1/8"}});
-    game.features.push_back({"model_repeat", kPage, "Repeat after", "How long an animation's end is held before it starts again.", 0,
+                             "What the character does: stands as in a fight, or goes through one of its animations over and over. They are "
+                             "named by the character's ten lists of them and a number (B12); the ones a character has not got are "
+                             "passed over.",
+                             kFeatureMenuChoices | kFeatureSession, choices});
+    game.features.push_back({"model_speed", kPage, "Speed", "How fast the character moves. The panel's Frame row goes through an animation a frame at a time.",
+                             kFeatureSession, {"Full", "1/2", "1/4", "1/8"}});
+    game.features.push_back({"model_repeat", kPage, "Repeat after", "How long an animation's end is held before it starts again.", kFeatureSession,
                              {"At once", "1 second", "2 seconds", "3 seconds", "4 seconds", "5 seconds"}});
     game.features.push_back({"model_all", kPage, "Play all",
                              "Goes through all of the character's animations, one after another: each shown once (and its end held for "
-                             "\"Repeat after\"), then the next."});
+                             "\"Repeat after\"), then the next.",
+                             kFeatureSession});
+    game.commands.push_back({"model_save_picture", kPage, "Save picture",
+                             "While viewing: the character as it is shown now, by itself on nothing, as a PNG in the exports folder beside "
+                             "your saves.",
+                             [](Machine &) { w.exportWanted = Framed() && !v.editing ? 1 : 0; }});
+    game.commands.push_back({"model_save_animation", kPage, "Save animation",
+                             "While viewing: every frame of the animation shown, by itself on nothing, in a folder of its own in the "
+                             "exports folder: a PNG each, a sheet of them, an animated PNG and a GIF, and their times.",
+                             [](Machine &) { w.exportWanted = Framed() && !v.editing ? 2 : 0; }});
+    game.features.push_back({"model_export_size", kPage, "Saved size", "How large the saved pictures are.", 0,
+                             {"1x", "2x", "3x", "4x", "6x", "8x", "12x", "16x"}});
 
     game.commands.push_back({"colours_start", "Colour editor", "Start",
                              "The model viewer's character with a panel worked with player 1's controls. Changes are saved to the "

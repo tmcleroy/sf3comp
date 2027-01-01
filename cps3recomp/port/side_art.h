@@ -29,8 +29,8 @@
 // (recomp-common/game_covers.h: its arcade flyers, downloaded for the player, or the player's own): the one the
 // Library shows, on both sides, or with "Two covers" the next one on the right; they are only read where they are. The
 // pictures go to the game's folder (side-art/: <name>.png, and side-art.txt, which says which game.cfg's moments they
-// were made for and each one's pixel shape). A player's own left.png or right.png there is shown in that side's place
-// instead of what was made, and split.png for Split. Painted into the backdrop under the picture (the bezel's:
+// were made for and each one's pixel shape). A player's own left or right there (PNG, JPEG, BMP or GIF) is shown in that side's place
+// instead of what was made, and split for Split. Painted into the backdrop under the picture (the bezel's:
 // bezel.h, present.h SetBackdrop), over the bezel where there is one; never over the picture, never read by or written
 // to the board.
 #pragma once
@@ -38,6 +38,7 @@
 #include <SDL3/SDL.h>
 
 #include "game_covers.h"
+#include "own_pictures.h"
 #include "png_write.h"
 
 #include <algorithm>
@@ -200,17 +201,10 @@ inline std::filesystem::path SideArtPath(const std::string &folder) {
     return std::filesystem::path(std::u8string(folder.begin(), folder.end()));
 }
 
-// The player's own pictures as they are now (left.png, right.png, split.png: each one's time, or none), to see one
-// put in the folder or changed after Show side art folder opened it, and show it at once
+// The pictures in the folder as they are now, the player's own (left, right, split) among them, to see one put there or
+// changed after Show side art folder opened it, and show it at once
 inline std::string OwnSideArtStamp(const std::string &folder) {
-    std::string stamp;
-    for (const char *name : {"left.png", "right.png", "split.png"}) {
-        std::error_code e;
-        const auto when = std::filesystem::last_write_time(SideArtPath(folder) / name, e);
-        stamp += e ? std::string("-") : std::to_string(static_cast<long long>(when.time_since_epoch().count()));
-        stamp += ' ';
-    }
-    return stamp;
+    return recomp::pictures::Stamp(SideArtPath(folder));
 }
 
 // Whether the folder has pictures made for this plan (side-art.txt's first line its key)
@@ -262,7 +256,8 @@ inline bool SaveSideArt(const std::string &folder, const SideArtMoment &m, const
     }
     std::error_code e;
     std::filesystem::create_directories(SideArtPath(folder), e);
-    const std::string path = (SideArtPath(folder) / m.file).string();
+    const std::u8string name = (SideArtPath(folder) / m.file).u8string();
+    const std::string path(name.begin(), name.end()); // (UTF-8, as WritePng takes it)
     return WritePng(path.c_str(), cut.data(), static_cast<uint32_t>(cw), static_cast<uint32_t>(ch));
 }
 
@@ -319,8 +314,8 @@ public:
         }
     }
 
-    // The pictures in the folder: those made, in game.cfg's order, and the player's own (left.png, right.png,
-    // split.png), and its covers (the first two); false: none
+    // The pictures in the folder: those made, in game.cfg's order, and the player's own (left, right,
+    // split), and its covers (the first two); false: none
     bool Load(const std::string &folder) {
         m_made.clear();
         m_names.clear();
@@ -348,15 +343,19 @@ public:
                 }
             }
         }
-        Read(SideArtPath(folder) / "left.png", 1, m_left);
-        Read(SideArtPath(folder) / "right.png", 1, m_right);
-        Read(SideArtPath(folder) / "split.png", 1, m_whole);
+        Read(recomp::pictures::Own(SideArtPath(folder), "left"), 1, m_left);
+        Read(recomp::pictures::Own(SideArtPath(folder), "right"), 1, m_right);
+        Read(recomp::pictures::Own(SideArtPath(folder), "split"), 1, m_whole);
         m_changed = true;
         return Any();
     }
     bool Any() const {
         return std::any_of(m_made.begin(), m_made.end(), [](const Art &a) { return !a.pixels.empty(); }) || !m_left.pixels.empty() ||
                !m_right.pixels.empty() || !m_whole.pixels.empty() || HasCover();
+    }
+    // Whether a picture of the player's own is shown On (left or right) or, with `split`, across both sides
+    bool HasOwn(bool split) const {
+        return split ? !m_whole.pixels.empty() : !m_left.pixels.empty() || !m_right.pixels.empty();
     }
     bool HasCover() const {
         return !m_covers.empty();
@@ -469,16 +468,7 @@ private:
     }
 
     static bool Read(const std::filesystem::path &path, double aspect, Art &art) {
-        std::error_code e;
-        if (!std::filesystem::is_regular_file(path, e)) {
-            return false;
-        }
-        SDL_Surface *loaded = SDL_LoadPNG(path.string().c_str());
-        if (!loaded) {
-            return false;
-        }
-        SDL_Surface *rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ABGR8888); // (red in the low byte)
-        SDL_DestroySurface(loaded);
+        SDL_Surface *rgba = recomp::pictures::Load(path); // (red in the low byte; PNG, JPEG, BMP or GIF)
         if (!rgba) {
             return false;
         }

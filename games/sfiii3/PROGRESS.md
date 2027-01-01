@@ -46,7 +46,10 @@
   animation's address: Alex's 0x061DE53C on); an animation is cells of 16 bytes (the first word's high byte the
   frames shown, below 0x100 a command, 0xFAFF holds; the fourth the picture); the record's +0x200 is the animation
   playing, +0x204 its cell (in fours of bytes), +0x214 the frames left of it, +0x20C the step; 0x06089848 advances it.
-  The model viewer plays one chosen (A0..J159, the ones a character lacks passed over), or all in turn.
+  The model viewer (2026-12-24, neogecomp's) is worked from a panel (cps3recomp/runtime/model_panel.h, drawn by the port):
+  an animation (A0..J159, the ones a character lacks passed over) played, stepped a frame at a time, or all in turn, and
+  saved. A hook at the game's char_move (AnimationHook) has it find the viewer's frame, whatever the game has begun in the
+  record meanwhile. checkmodel.sh runs every animation of every character (GAME=sfiii3n and sfiii4n too).
 - Stage viewer (the Alternative modes' mode; the training page's own entry removed 2026-11-06): Machine::onlyStage draws
   the board's own stage objects and no text layer (or the stage board's picture alone). 3rd Strike's 20 stages and New
   Generation's and 2nd Impact's 28 (2026-11-08; checkviewer.sh).
@@ -95,6 +98,9 @@
   the two pictures). Checks: checkguests.sh (the jitter, the layers against each stage game's own match, the sessions),
   checkpictures.sh (3rd Strike's own stages: the jitter in training sessions and the endless battle's stage behind, the
   layers against its own fights), both run by checkstages.sh.
+- The coin setting (test menu, system settings): EEPROM byte 0x01, 0-17 coins and credits, 18 FREE PLAY. The game makes a
+  flag of it at start-up, the byte at 0x0200000C in main RAM in all five Street Fighter III programs; Free play sets that
+  flag and nothing else (`games/shared/sf3/free_play.h`).
 - The board's sound (test menu, system settings, SOUND): EEPROM byte 0x07, 1 JAMMA (mono, the default) or 0 EXTERNAL
   (stereo), read at start-up into the driver's stereo byte 0x02079C5B. The port sets EXTERNAL (board_sound: Stereo) since
   2026-11-06: in JAMMA the driver gives every voice both sides, so the knock-out's boom (voices 10 and 11, one sample

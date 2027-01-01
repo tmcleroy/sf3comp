@@ -3,6 +3,7 @@
 //
 // 3rd Strike's own sources: its features (runtime/game.h).
 #include "sfiii3.h"
+#include "../../shared/sf3/free_play.h"
 
 #include "game.h"
 #include "session.h"
@@ -77,9 +78,8 @@ namespace {
         // (attract mode: the board's show, which it runs only with no coin in)
         if (AttractOn()) {
             SetRam8(sfiii3::kCredits, 0);
-        } else if (FeatureOn("free_play") && Ram8(sfiii3::kCredits) < 2) {
-            SetRam8(sfiii3::kCredits, 2); // (two: a second player can always join)
         }
+        sf3::FreePlayBeforeFrame(m, FeatureOn("free_play") && !AttractOn(), sfiii3::kCredits);
         // (only while the byte holds a running clock: what it holds outside a fight is not known yet)
         const uint8_t clock = Ram8(sfiii3::kClock);
         if (FeatureOn("infinite_time") && clock > 0 && clock < 99) {
@@ -184,7 +184,9 @@ void RegisterGame() {
     game.focusLift = 44;
     game.focusTall = 120;
     RegisterColours(game);
-    game.noRunAhead = BattleOn; // (a mode with a spare machine: its frames are not run ahead)
+    // (a mode with a spare machine, or the model viewer, which keeps its own place in an animation: their frames are not run
+    // ahead)
+    game.noRunAhead = [] { return BattleOn() || ModelViewerOn(); };
     // (with arcade timing: the readable rewrites where the port's own features work inside them)
     game.rewritesNeeded = [] { return BattleOn() || session::InSession(); };
     // The menu's pages for the ways of playing beyond the board's own (as the CPS-2 ports have them)

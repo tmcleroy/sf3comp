@@ -103,11 +103,16 @@ namespace {
         static Own own;
         return own;
     }
+    // (a path as UTF-8, as SDL takes it: string() is not that on Windows)
+    std::string SaidPath(const std::filesystem::path &path) {
+        const auto text = path.u8string();
+        return std::string(text.begin(), text.end());
+    }
     bool LoadOwn(const std::string &folder) {
         std::error_code error;
         std::vector<std::filesystem::path> found;
-        for (const auto &entry : std::filesystem::directory_iterator(folder, error)) {
-            std::string extension = entry.path().extension().string();
+        for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(std::u8string(folder.begin(), folder.end())), error)) {
+            std::string extension = SaidPath(entry.path().extension());
             std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             if (extension == ".png" || extension == ".bmp") {
                 found.push_back(entry.path());
@@ -122,7 +127,7 @@ namespace {
             return false;
         }
         std::sort(found.begin(), found.end());
-        const std::string path = found.front().string();
+        const std::string path = SaidPath(found.front());
         const auto time = std::filesystem::last_write_time(found.front(), error);
         if (path == own.path && time == own.time && own.width > 0) {
             return true;
@@ -130,7 +135,7 @@ namespace {
         own = Own{};
         own.path = path;
         own.time = time;
-        const bool png = std::tolower(static_cast<unsigned char>(found.front().extension().string()[1])) == 'p'; // (.png, else .bmp)
+        const bool png = std::tolower(static_cast<unsigned char>(SaidPath(found.front().extension())[1])) == 'p'; // (.png, else .bmp)
         SDL_Surface *loaded = png ? SDL_LoadPNG(path.c_str()) : SDL_LoadBMP(path.c_str());
         SDL_Surface *surface = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ABGR8888) : nullptr;
         if (loaded) {

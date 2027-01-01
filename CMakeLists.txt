@@ -88,9 +88,11 @@ if (UNIX AND NOT APPLE)
     target_link_libraries(video_encoders PRIVATE m)
 endif ()
 
-# (Switchres, GPL-2.0-or-later, downloaded and linked in on Windows: the Arcade monitor's modes made at the board's
+# (Switchres, GPL-2.0-or-later, downloaded and linked in on Windows and Linux: the Arcade monitor's modes made at the board's
 # exact rate, recomp-common's arcade_screen.h)
 include(${CR}/recomp-common/switchres.cmake)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h: stb_image, downloaded)
+include(${CR}/recomp-common/own_pictures.cmake)
 if (WIN32)
     # (what the program is, whose and which version: cps3recomp/port/windows/)
     include(${CR}/port/windows/resources.cmake)
@@ -110,7 +112,7 @@ set(PORT_SOURCES
     +${CR}/port/replay.cpp ${CR}/port/menu.cpp ${CR}/port/hud.cpp +${CR}/port/touch.cpp +${CR}/port/netplay.cpp
     ${CR}/port/soundtrack.cpp ${CR}/port/decoders.cpp ${CR}/port/content.cpp ${CR}/port/dreamcast.cpp ${CR}/port/native_gpu.cpp
     ${CR}/recomp-common/launcher/src/online.cpp ${CR}/recomp-common/launcher/src/run_program.cpp
-    ${CR}/recomp-common/menu.cpp ${CR}/recomp-common/settings.cpp ${CR}/recomp-common/arcade_screen.cpp
+    ${CR}/recomp-common/menu.cpp ${CR}/recomp-common/settings.cpp ${CR}/recomp-common/arcade_screen.cpp ${CR}/recomp-common/own_pictures.cpp
     ${CR}/runtime/game.cpp ${CR}/runtime/system.cpp ${CR}/runtime/soundtrack.cpp ${CR}/runtime/spare.cpp ${CR}/fight/frames.cpp ${CR}/fight/training.cpp ${CR}/fight/session.cpp
     +GAME_SOURCES)
 if (APPLE)
@@ -127,6 +129,7 @@ function(cps3_port_settings target)
     target_include_directories(${target} PRIVATE ${CR}/runtime ${CR}/port ${CR}/fight)
     target_link_libraries(${target} PRIVATE cps3machine SDL3::SDL3 video_encoders)
     recomp_switchres(${target})
+    recomp_own_pictures(${target})
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-label -Wno-unused-variable)
     target_compile_definitions(${target} PRIVATE RECOMP_VERSION="${RECOMP_VERSION}"
         RECOMP_COLLECTION_NAME="${COLLECTION_name}" RECOMP_COLLECTION_EXE="${COLLECTION_exe}")

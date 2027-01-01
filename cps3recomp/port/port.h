@@ -84,6 +84,8 @@ struct Options {
     std::string sound;         // driver | z80 | check (default: driver when the game's sound program is a known one)
     std::string stateSave, stateLoad; // FRAME:path
     uint64_t frames = 0;       // stop after this many (0: run on)
+    uint64_t windowShotEvery = 0;
+    std::string windowShotPrefix;
     uint64_t shotEvery = 0;
     uint64_t autoSeed = 0;     // --auto: made-up input from this seed
     uint64_t soundTest = 0;    // --sound-test SEED[:EVERY]: every song and command sent to the sound side
@@ -172,7 +174,8 @@ struct Port {
     std::unique_ptr<ArtScan> artScan; // (--art-scan: looked at every few frames, in Port::Tick's frame hook)
     // The Display page's Side art (side_art.h): its pictures, made only by the launcher, and the folder
     SideArt sideArt;
-    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
+    bool sideArtTried = false, sideArtSay = false; // (looked for; to be said why nothing, or not the player's, is shown)
+    int sideArtAsked = -1; // (Cover and Split as they were when that was last looked at)
     // (after Show side art folder: the player's own pictures looked at every 30th time, shown as soon as one is put there)
     bool sideArtWatch = false;
     unsigned sideArtWatchPolls = 0;
@@ -366,6 +369,13 @@ struct Port {
     // ... with `over` drawn in the menu's place (Set up buttons: recomp-common's button_panel.h)
     void MenuOverlay(std::vector<uint32_t> &overlay, uint32_t &width, uint32_t &height, int wantWidth, int wantHeight,
                      const std::function<void(uint32_t *pixels, int width, int height)> &over) const;
+    // The model viewer's panel (runtime/model_panel.h) over a picture of this size; and as an overlay of `width` x `height` with
+    // the picture at `where` (each colour multiplied by its alpha: Presenter::SetOverlay). It is drawn on the board's own
+    // picture (ShownOver) where the menu is, and with no window (its pictures); else over the window, at the screen's size
+    bool PanelOnPicture() const;
+    void WindowShot(const std::string &path) const; // (--window-shots)
+    void DrawModelPanel(uint32_t *px, int W, int H, bool crt) const;
+    void ModelPanelOverlay(std::vector<uint32_t> &pixels, int width, int height, const SDL_FRect &where) const;
     // What Shown puts over a picture (the readout, the lines at the bottom, online's names and chat)
     void ShownOver(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels = nullptr, bool notices = true) const;
     mutable std::vector<uint32_t> m_probeBlack, m_probeWhite;
@@ -432,7 +442,8 @@ struct Port {
     std::filesystem::path OwnShadersShared() const;
     std::string shaderProblem;
     // The shader's own settings (the menu's Shader settings page, recomp-common/shader_params.h): kept for each shader in
-    // settings.ini by its key (the Shader's choice, "crt-lottes"; Your own's preset, "own:" and its name; --shader's file,
+    // the launcher's shader_settings.ini, the same in every game,
+    // by its key (the Shader's choice, "crt-lottes"; Your own's preset, "own:" and its name; --shader's file,
     // "file:" and its name). The frontend gives each shader loaded (ShaderLoaded; none: nullptr, the presenter closed) and
     // the way to set a value in it (setShaderParameter); the menu's rows are made from them. shaderRowsStale: the rows to
     // be made again for another shader, once the menu has done with what it is doing (never from inside its callbacks)
