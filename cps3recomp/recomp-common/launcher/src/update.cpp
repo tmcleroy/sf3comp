@@ -485,7 +485,7 @@ void Updater::install_work() {
 }
 
 bool Updater::do_check() {
-    const std::string manifest_name = std::string("update-") + platform() + ".txt";
+    const std::string list_name = manifest_name.empty() ? std::string("update-") + platform() + ".txt" : manifest_name;
     const char* other = std::getenv("RECOMP_UPDATE_RELEASES");
     const std::string list_url = other && *other ? other : "https://api.github.com/repos/" + repo_ + "/releases?per_page=30";
     std::string text;
@@ -566,7 +566,7 @@ bool Updater::do_check() {
         }
         std::string url;
         for (const Json& asset : release["assets"].items) {
-            if (asset["name"].text == manifest_name) {
+            if (asset["name"].text == list_name) {
                 url = asset["browser_download_url"].text;
             }
         }
@@ -613,24 +613,42 @@ bool Updater::do_check() {
                                      "version from the releases page.");
         return true;
     }
+    find_needed();
+    const Also more = also ? also(best_version) : Also{};
+    const size_t n = needed_.size() + more.files;
+    if (n == 0 && leave_out) {
+        set(State::UpToDate, "This is the newest version.");  // (nothing this player has is changed by it)
+        return true;
+    }
+    const uint64_t size = (needed_.empty() ? 0 : next_.archive_size) + more.bytes;
+    // (in the player's language: i18n.h)
+    set(State::Available, n == 1 ? recomp::i18n::TrFormat("You have {}. The download is {}; 1 file changes.", {version_, megabytes(size)})
+                                 : recomp::i18n::TrFormat("You have {}. The download is {}; {} files change.",
+                                                          {version_, megabytes(size), std::to_string(n)}));
+    return true;
+}
+
+void Updater::find_needed() {
+    std::error_code error;
     needed_.clear();
     for (size_t i = 0; i < next_.files.size(); i++) {
         const Entry& entry = next_.files[i];
         const fs::path here = top_ / fs::u8path(entry.path);
-        if (!fs::is_regular_file(here, error) || fs::file_size(here, error) != entry.size || sha256_of_file(here) != entry.sha256) {
+        const bool there = fs::is_regular_file(here, error);
+        if (!there && leave_out && leave_out(entry)) {
+            continue;
+        }
+        if (!there || fs::file_size(here, error) != entry.size || sha256_of_file(here) != entry.sha256) {
             needed_.push_back(i);
         }
     }
-    const size_t n = needed_.size();
-    // (in the player's language: i18n.h)
-    set(State::Available, n == 1 ? recomp::i18n::TrFormat("You have {}. The download is {}; 1 file changes.", {version_, megabytes(next_.archive_size)})
-                                 : recomp::i18n::TrFormat("You have {}. The download is {}; {} files change.",
-                                                          {version_, megabytes(next_.archive_size), std::to_string(n)}));
-    return true;
 }
 
 bool Updater::do_install() {
     std::error_code error;
+    if (leave_out) {
+        find_needed();  // (again: a game may have been installed or removed since the check)
+    }
     const fs::path staging = top_ / ".update";
     fs::remove_all(staging, error);
     if (!fs::create_directories(staging / "old", error) || error) {
@@ -645,24 +663,31 @@ bool Updater::do_install() {
     };
     // 1. The archive, downloaded and checked, unpacked, and every file that differs checked
     const fs::path archive = staging / next_.archive, unpacked = staging / "new";
-    if (const int code = download(archive_url_, archive, next_.archive_size); code != 0) {
-        return fail(curl_problem(code) + ".");
+    if (!(leave_out && needed_.empty())) {  // (none of this folder's: only what the port brings itself)
+        if (const int code = download(archive_url_, archive, next_.archive_size); code != 0) {
+            return fail(curl_problem(code) + ".");
+        }
+        if (fs::file_size(archive, error) != next_.archive_size || sha256_of_file(archive) != next_.archive_sha256) {
+            return fail("the download was not what the release says it is.");
+        }
+        set(State::Installing, "Unpacking…");
+        fs::create_directories(unpacked, error);
+        if (int status = unpack_archive(archive, unpacked); status != 0) {
+            return fail("the download could not be unpacked (" + std::to_string(status) + ").");
+        }
+        fs::remove(archive, error);
     }
-    if (fs::file_size(archive, error) != next_.archive_size || sha256_of_file(archive) != next_.archive_sha256) {
-        return fail("the download was not what the release says it is.");
-    }
-    set(State::Installing, "Unpacking…");
-    fs::create_directories(unpacked, error);
-    if (int status = unpack_archive(archive, unpacked); status != 0) {
-        return fail("the download could not be unpacked (" + std::to_string(status) + ").");
-    }
-    fs::remove(archive, error);
     const fs::path from = unpacked / fs::u8path(next_.top);
     for (size_t index : needed_) {
         const Entry& entry = next_.files[index];
         const fs::path file = from / fs::u8path(entry.path);
         if (!fs::is_regular_file(file, error) || fs::file_size(file, error) != entry.size || sha256_of_file(file) != entry.sha256) {
             return fail(entry.path + " was not what the release says it is.");
+        }
+    }
+    if (before_replacing) {
+        if (const std::string why = before_replacing(); !why.empty()) {
+            return fail(why);
         }
     }
     // 2. All of them put in place: what was there is moved aside first (a running program can be moved, on Windows

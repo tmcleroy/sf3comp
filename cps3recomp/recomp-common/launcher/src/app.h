@@ -86,8 +86,8 @@ SDL_Surface* load_screen(const std::filesystem::path& path, int upright);
 
 class App {
 public:
-    // waiting: called again and again while the games' programs are asked for their features, on the main thread
-    // (the window drawn meanwhile: draw_loading_screen); none, for pictures, which wait without drawing
+    // waiting: called again and again, on the main thread, while the launcher gets its games ready (the window drawn
+    // meanwhile: draw_loading_screen); none, for pictures, which wait without drawing
     explicit App(SDL_Window* window, const std::function<void()>& waiting = {});
     ~App();
     // Window events the launcher handles itself (dropped files, a key or button being chosen); false: pass to ImGui.
@@ -157,7 +157,7 @@ private:
         launcher::Preview preview;
         launcher::clips::Player clip;  // (the game's video, made by Tools' Videos for Big Picture: shown before the live one)
         Uint64 clip_started = 0;
-        std::map<size_t, std::pair<bool, Uint64>> clip_files;  // (whether a game has one, and when it was looked for)
+        std::map<size_t, std::pair<std::filesystem::path, Uint64>> clip_files;  // (a game's, "" for none, and when it was looked for)
         size_t preview_for = static_cast<size_t>(-1);
         Uint64 chosen_at = 0;                // (when the game or version shown last changed)
         std::set<size_t> preview_failed;     // (whose program ended without a frame: not started again)
@@ -695,6 +695,7 @@ private:
     struct SavedThings {
         std::vector<SavedScene> scenes;
         std::vector<SavedReplay> replays;
+        std::map<size_t, std::string> custom;  // (the recorded clip a game's own Big Picture video was made from: its folder's name)
     };
     struct Opened {  // (a scene's page, written on a thread: opened in the browser once it is, by saved_step)
         std::filesystem::path page;
@@ -706,6 +707,14 @@ private:
     void saved_look();
     void saved_step();
     void open_scene(const recomp::scenes::Saved& scene);
+    // A recorded clip made its game's Big Picture video (clips.h), on a thread; and that video taken away
+    void use_clip(const SavedScene& one);
+    void remove_clip(size_t which);
+    void clip_step();
+    std::future<std::string> clip_making_;  // (why it could not be, or "")
+    std::filesystem::path clip_scene_;      // (the clip it is made from)
+    size_t clip_slot_ = 0;
+    std::atomic<bool> clip_stop_{false};
     bool saved_shown(size_t which) const { return saved_game_.empty() || slots_[which]->id == saved_game_; }
     SDL_Texture* scene_picture(const std::filesystem::path& path);
     SavedThings saved_;

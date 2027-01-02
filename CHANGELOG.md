@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Your own clip in Big Picture**: Tools, Saved scenes: Use in Big Picture on a recorded clip plays it there for that game.
+  Remove from Big Picture goes back.
 - **Online Tag team battle is played in rounds** (3rd Strike), in both styles: when a team has nobody left it wins the
   round, and the next one begins with both teams whole again, up to the board's rounds between two players (two to win).
   It was a match by itself, and the board started again after it. The rounds won are shown at the top. Online, both

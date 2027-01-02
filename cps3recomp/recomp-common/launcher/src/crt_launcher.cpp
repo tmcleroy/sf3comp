@@ -427,6 +427,9 @@ void App::crt_frame() {
         model.versions = game.versions.size() > 1;
         if (model.versions) {
             model.version = which == game.base ? big_picture_base_label(game) : short_name(which);
+            if (const std::string& name = model.version; name.size() > 2 && name.front() == '(' && name.find(')') == name.size() - 1) {
+                model.version = name.substr(1, name.size() - 2);  // ("Japan" of "(Japan)")
+            }
         }
         if (one.game.running()) {
             model.note = Tr("Playing");
