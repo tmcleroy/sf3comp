@@ -866,6 +866,9 @@ void ArcadeScreen::SetFullscreen(SDL_Window *window, const ArcadeChoices &choice
                     made.vfreq, made.hfreq / 1000, made.exact ? "" : ", not the board's rate: the monitor's ranges allow no nearer",
                     monitor);
             SDL_PumpEvents(); // (the system's word that the desktop changed)
+            // (the screen named to SDL again: as this one's mode changes, Windows moves a window hanging over onto the next
+            // screen, as one larger than a 15 kHz screen does, to that one, and it would go full screen there)
+            CentreOnScreen(window, choices.screen);
             SDL_SetWindowFullscreenMode(window, nullptr);
             return;
         }

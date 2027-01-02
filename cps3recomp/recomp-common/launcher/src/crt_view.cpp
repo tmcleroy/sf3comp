@@ -65,7 +65,9 @@ Fit fit_screen(int width, int height, int turn) {
     const bool square = height > kLowLines || upended;
     const int step = std::max(1, fit.height / (upended ? 320 : 240));
     const int down = fit.height / step;
-    const int across = fit.width / (square ? step : std::max(1, static_cast<int>(std::lround(fit.width / 320.0))));
+    // (a medium resolution monitor's 384 lines or so are too few to halve: as many more columns, or it would be taller than wide)
+    const double columns = down > 300 ? down * 4 / 3.0 : 320;
+    const int across = fit.width / (square ? step : std::max(1, static_cast<int>(std::lround(fit.width / columns))));
     const bool quarter = fit.turn % 180 != 0;
     fit.w = quarter ? down : across;
     fit.h = quarter ? across : down;

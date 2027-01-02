@@ -109,20 +109,27 @@ std::vector<App::BigPictureGame> App::big_picture_games() const {
 }
 
 // The game's own name among its versions': what it has past the words it shares with them ("Ver 1.5" of "... Ver 1.0"),
-// else its name
+// else its name; "Original" where theirs are all of its name and more ("... 2 (Japan)" of "... 2")
 std::string App::big_picture_base_label(const BigPictureGame& game) const {
     const std::string& own = slots_[game.base]->name;
     size_t cut = 0;
+    bool more = false, all_more = true;
     for (size_t version : game.versions) {
         if (version == game.base) {
             continue;
         }
         const std::string& other = slots_[version]->name;
+        const bool its = other.size() > own.size() && other.compare(0, own.size(), own) == 0 && other[own.size()] == ' ';
+        more = more || its;
+        all_more = all_more && its;
         for (size_t i = 0; i < own.size() && i < other.size() && own[i] == other[i]; i++) {
             if (own[i] == ' ') {
                 cut = std::max(cut, i + 1);
             }
         }
+    }
+    if (more && all_more) {
+        return recomp::Tr("Original");
     }
     return cut == 0 || cut >= own.size() ? own : own.substr(cut);
 }
@@ -528,25 +535,86 @@ SDL_Texture* App::big_picture_clip(size_t which, int& w, int& h) {
     auto found = big_picture_.clip_files.find(which);
     if (found == big_picture_.clip_files.end() || now - found->second.second > 3000) {
         std::error_code error;
-        const bool has = std::filesystem::is_regular_file(slots_[which]->folder / launcher::clips::kFile, error);
-        big_picture_.clip_files[which] = {has, now ? now : 1};
+        std::filesystem::path file;
+        for (const char* name : {launcher::clips::kCustomFile, launcher::clips::kFile}) {  // (the player's own first)
+            if (file.empty() && std::filesystem::is_regular_file(slots_[which]->folder / name, error)) {
+                file = slots_[which]->folder / name;
+            }
+        }
+        big_picture_.clip_files[which] = {file, now ? now : 1};
         found = big_picture_.clip_files.find(which);
-        if (!has && big_picture_.clip.path().parent_path() == slots_[which]->folder) {
+        if (file.empty() && big_picture_.clip.path().parent_path() == slots_[which]->folder) {
             big_picture_.clip.close();  // (taken away)
         }
     }
-    if (!found->second.first || clips_.running) {
+    const std::filesystem::path path = found->second.first;
+    if (path.empty() || (clips_.running && path.filename() == launcher::clips::kFile)) {
         return nullptr;  // (none, or being made: the file may be the new one any moment)
     }
-    const std::filesystem::path path = slots_[which]->folder / launcher::clips::kFile;
     if (big_picture_.clip.path() != path) {
         if (!big_picture_.clip.open(path)) {
-            big_picture_.clip_files[which] = {false, now ? now : 1};
+            // (one of the player's own that can't be read: the one made, if there is one)
+            std::error_code error;
+            const std::filesystem::path made = slots_[which]->folder / launcher::clips::kFile;
+            const bool other = path != made && std::filesystem::is_regular_file(made, error);
+            big_picture_.clip_files[which] = {other ? made : std::filesystem::path(), now ? now : 1};
             return nullptr;
         }
         big_picture_.clip_started = now;
     }
     return big_picture_.clip.frame(SDL_GetRenderer(window_), now - big_picture_.clip_started, w, h);
+}
+
+// A recorded clip as the game's video (the saved scenes' Use in Big Picture)
+void App::use_clip(const SavedScene& one) {
+    if (clip_making_.valid()) {
+        return;
+    }
+    scene_error_.clear();
+    clip_scene_ = one.scene.folder;
+    clip_slot_ = one.slot;
+    clip_making_ = std::async(std::launch::async, [this, scene = one.scene.folder, out = slots_[one.slot]->folder / launcher::clips::kCustomFile] {
+        std::string why;
+        if (launcher::clips::make_from_scene(scene, out, clip_stop_, why)) {
+            why.clear();
+        } else if (why.empty()) {
+            why = "it could not be made";
+        }
+        return why;
+    });
+}
+
+void App::remove_clip(size_t which) {
+    std::error_code error;
+    big_picture_.clip.close();
+    std::filesystem::remove(slots_[which]->folder / launcher::clips::kCustomFile, error);
+    scene_error_ = error ? error.message() : "";
+    if (!error) {
+        saved_.custom.erase(which);
+    }
+    big_picture_.clip_files.clear();
+    saved_looked_ = 0;
+}
+
+// Each frame: what the thread has done
+void App::clip_step() {
+    if (!clip_making_.valid()) {
+        return;
+    }
+    if (clip_making_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        ui::request_frames(2);
+        return;
+    }
+    const std::string why = clip_making_.get();
+    if (why.empty()) {
+        saved_.custom[clip_slot_] = recomp::scenes::detail::Utf8(clip_scene_.filename());
+        big_picture_.clip.close();  // (the one before it may be the one playing)
+        big_picture_.clip_files.clear();
+    } else {
+        scene_error_ = recomp::i18n::TrFormat("The Big Picture video could not be made: {}", {why});
+    }
+    clip_scene_.clear();
+    saved_looked_ = 0;
 }
 
 void App::stop_live_picture() {

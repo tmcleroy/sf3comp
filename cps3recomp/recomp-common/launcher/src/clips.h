@@ -8,6 +8,10 @@
 // machine goes: the frames from kFrom to kTo of those it sends (two board frames each), kept as JPEGs in the game's
 // player folder, big-picture.clip: "RCCL", the count of frames and the frames a second (32-bit, little-endian), then
 // each frame: its size in bytes (32-bit) and the JPEG.
+//
+// A game can have one of the player's own in its place, big-picture-custom.clip: a clip recorded in the game (a folder of
+// src/scene_page.h's kind, its picture/ the frames as shown). The same file, with the folder's name after the frames, then
+// the name's length (32-bit) and "RCCS". Making the videos never touches it.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -24,11 +28,18 @@ inline constexpr int kFps = 30;
 inline constexpr int kFrom = 15 * kFps;  // (past the title, into the show: most games' demonstration is under way)
 inline constexpr int kTo = 30 * kFps;
 inline constexpr const char* kFile = "big-picture.clip";
+inline constexpr const char* kCustomFile = "big-picture-custom.clip";
 
 // One game's video made: its program run with `arguments` (its preview, fast) until kTo frames, written to `out`.
 // `progress` from 0 to kTo as it goes; `stop` set ends it with nothing written. False and `why`: none made.
 bool make(const std::filesystem::path& program, const std::vector<std::string>& arguments, const std::filesystem::path& folder,
           const std::filesystem::path& out, std::atomic<bool>& stop, std::atomic<int>& progress, std::string& why);
+
+// The player's own, from the clip recorded in `scene`, written to `out` whole or not at all; false and `why`: it was not
+bool make_from_scene(const std::filesystem::path& scene, const std::filesystem::path& out, std::atomic<bool>& stop, std::string& why);
+
+// The name of the recorded clip's folder that a video was made from; "": none, or no such video
+std::string made_from(const std::filesystem::path& video);
 
 // A video played: its frames decoded as they are shown, round and round
 class Player {

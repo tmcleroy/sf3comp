@@ -431,9 +431,9 @@ int main(int argc, char** argv) {
 
     ui::set_dark(system_dark());
     ui::apply_style(content_scale(window) * saved_ui_scale());
-    // The window shown before the games' programs are asked for their features (App::App), with "Loading games…"
-    // drawn while they answer: a collection's dozens of programs took half a minute on Windows, where each one's first
-    // start is scanned, and the window was not there until they were done. (Pictures: nothing shown, nothing drawn.)
+    // The window shown before the launcher gets its games ready (App::App), with "Loading games…" drawn meanwhile: a
+    // window with nothing drawn in it is black, and with a slow disk or controller it looked like one that had stopped.
+    // (Pictures: nothing shown, nothing drawn.)
     bool closed_while_loading = false;
     std::function<void()> waiting;
     if (screenshot_prefix.empty()) {
